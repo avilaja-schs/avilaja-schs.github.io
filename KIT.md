@@ -14,7 +14,7 @@ The block is identical everywhere; only the settings on `<div id="kit-bar" ...>`
 
 **Dark mode chosen with the bar's button** is saved as `avila-theme` and shared by the tools that use `data-dark="kit"`.
 
-## Current settings (Nov 3, 2026)
+## Current settings (updated Dec 5, 2026)
 
 | Repo | data-adopt | data-dark |
 |---|---|---|
@@ -31,6 +31,12 @@ The block is identical everywhere; only the settings on `<div id="kit-bar" ...>`
 | experimental-design | — | none |
 | video-response | — | always |
 | avilaja-schs.github.io (this home page) | — | kit (All tools link hidden) |
+| Food-webs, Population-Ecology, sampling-methods | — (bar re-added Dec 5, 2026) | tool / tool / kit |
+| microscope | — | tool |
+| HAB | — | tool |
+| AP-biology-genetics | — | tool |
+| seaweed-id (folder in this repo) | — · data-repo is `avilaja-schs.github.io/edit/main/seaweed-id/index.html?` so Edit code opens the right file | tool |
+| marine-organism-of-the-week, bio-organims-of-the-week | no bar on purpose: full-screen projector slides | — |
 
 ## Adding a new tool
 1. Paste the kit block right after `<body>` (or after the first `</style>` if the file has no `<body>` tag).
