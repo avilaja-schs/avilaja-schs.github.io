@@ -46,7 +46,13 @@ function doGet() {
 
 function tab_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(TAB) || ss.insertSheet(TAB);
+  var sheet = ss.getSheetByName(TAB);
+  if (!sheet) {
+    // first run: reuse the starter tab if it is empty or already has our headers
+    var first = ss.getSheets()[0];
+    if (first.getLastRow() === 0 || first.getRange(1, 1).getValue() === "Time") { first.setName(TAB); sheet = first; }
+    else sheet = ss.insertSheet(TAB);
+  }
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
