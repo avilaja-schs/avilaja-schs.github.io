@@ -916,6 +916,7 @@ function renderPrep(){
       P.name = $("#cName").value.trim(); P.period = $("#cPer").value.trim();
       if (!P.name){ $("#cName").focus(); return; }
       makeCertificate(P.name, P.period, score);
+      sendScore(P, score);
     };
   }
 }
@@ -942,6 +943,30 @@ function popup(html, tone, buttons){
     $("#modalBtns").append(b);
   });
   $("#modal").hidden = false; $("#modalBtns").firstChild.focus();
+}
+
+/* ---------- send the score to Ms. Avila's Google Sheet ----------
+   SCORE_URL = the Apps Script web app link (score-collector/Code.gs in this repo).
+   Leave it empty to turn sending off. Sends once per passed test prep. */
+const SCORE_URL = "";
+const SEND_T = {
+  en:{sending:"Sending your score to Ms. Avila…", sent:"✓ Score sent to Ms. Avila.", fail:"Could not send your score. Copy your certificate into your Google Doc instead."},
+  es:{sending:"Enviando tu puntaje a la Sra. Avila…", sent:"✓ Puntaje enviado a la Sra. Avila.", fail:"No se pudo enviar tu puntaje. Copia tu certificado en tu Google Doc."},
+  vi:{sending:"Đang gửi điểm cho cô Avila…", sent:"✓ Đã gửi điểm cho cô Avila.", fail:"Không gửi được điểm. Hãy dán giấy chứng nhận vào Google Doc của bạn."},
+};
+async function sendScore(P, score){
+  if (!SCORE_URL) return;
+  const L = SEND_T[S.lang] || SEND_T.en;
+  let msg = document.getElementById("sendMsg");
+  if (!msg){ msg = document.createElement("p"); msg.id = "sendMsg"; msg.className = "note"; msg.setAttribute("role","status"); $("#certOut").prepend(msg); }
+  if (P.sentAs === P.name + "|" + P.period){ msg.textContent = L.sent; return; }
+  msg.textContent = L.sending;
+  try {
+    // text/plain + no-cors: the browser sends it without a pre-check; the reply cannot be read, so success = the request went out
+    await fetch(SCORE_URL, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({lab:"Seaweed ID Lab", name:P.name, period:P.period, score, total:PREP_Q, passed:true, lang:S.lang})});
+    P.sentAs = P.name + "|" + P.period; msg.textContent = L.sent;
+  } catch (e) { msg.textContent = L.fail; }
 }
 
 /* ---------- certificate picture ---------- */
