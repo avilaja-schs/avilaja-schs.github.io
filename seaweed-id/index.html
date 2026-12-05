@@ -1,0 +1,992 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Seaweed ID Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
+<style>
+/* Layout: a tide-pool field guide. Header bar, mode tabs, one working panel at a time.
+   Phylum colors (green / brown / red) carry meaning, not decoration. */
+:root{
+  --bg:#eef4f2; --panel:#ffffff; --ink:#14302c; --muted:#4d6964; --line:#c9dbd6;
+  --sea:#0f5c57; --sea-ink:#ffffff; --soft:#dcebe7;
+  --green:#2f8a3a; --brown:#8a5a1c; --red:#b0304a; --plant:#2f6f80;
+  --ok:#1d7a3e; --ok-bg:#dff3e4; --bad:#b3261e; --bad-bg:#fbe3e1;
+  --prep:#f5c518; --prep-ink:#2b2200; --prep-bg:#fff6cc;
+  --photo-bg:#d9e6e2;
+  --f-display:"Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  --f-body:"Atkinson Hyperlegible", Verdana, sans-serif;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1a19; --panel:#132624; --ink:#e3f0ed; --muted:#9bb7b1; --line:#2a4642;
+  --sea:#4fb3a8; --sea-ink:#06201d; --soft:#1b3431;
+  --green:#6fcf74; --brown:#d9a35c; --red:#ef7f95; --plant:#7cc3d3;
+  --ok:#7fdc9a; --ok-bg:#163a24; --bad:#ff8f86; --bad-bg:#3d1714;
+  --prep-bg:#2e2808; --photo-bg:#1b3431; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1a19; --panel:#132624; --ink:#e3f0ed; --muted:#9bb7b1; --line:#2a4642;
+  --sea:#4fb3a8; --sea-ink:#06201d; --soft:#1b3431;
+  --green:#6fcf74; --brown:#d9a35c; --red:#ef7f95; --plant:#7cc3d3;
+  --ok:#7fdc9a; --ok-bg:#163a24; --bad:#ff8f86; --bad-bg:#3d1714;
+  --prep-bg:#2e2808; --photo-bg:#1b3431; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.5}
+body.prepmode{background:var(--prep-bg)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 48px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+h1{font-family:var(--f-display);font-weight:800;font-size:clamp(1.6rem,4vw,2.3rem);margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-family:var(--f-display);font-weight:600;font-size:1.35rem;margin:0 0 .4rem;text-wrap:balance}
+h3{font-family:var(--f-display);font-weight:600;font-size:1.1rem;margin:0}
+.sub{color:var(--muted);margin:.2rem 0 0;font-size:.95rem}
+.spacer{flex:1}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:10px;border:2px solid var(--line);background:var(--panel);padding:.5rem .9rem;min-height:44px}
+button:hover{border-color:var(--sea)}
+button:focus-visible,select:focus-visible,input:focus-visible,label:focus-visible,.flipper:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--sea);color:var(--sea-ink);border-color:var(--sea);font-weight:700}
+.big{font-size:1.1rem;padding:.7rem 1.2rem;min-height:52px}
+.go{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
+.prepbtn{background:var(--prep);color:var(--prep-ink);border-color:#c79d00;font-weight:800;letter-spacing:.04em;font-family:var(--f-display)}
+.prepbtn:hover{border-color:var(--prep-ink)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools select{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);padding:0 .5rem}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 14px;border-bottom:2px solid var(--line);padding-bottom:8px}
+.tabs button{border-color:transparent;background:transparent;font-weight:700;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--sea);color:var(--sea-ink)}
+.tabs button.testtab[aria-selected="true"]{background:var(--bad);color:#fff}
+.tabs button:disabled{opacity:.35}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+body.prepmode .panel{border:3px solid var(--prep)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;background:var(--panel)}
+.card .body{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.stn{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.phrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.phlabel{font-weight:700}
+.pill{display:inline-block;border-radius:999px;padding:.1rem .6rem;font-weight:700;font-size:.92rem;border:2px solid currentColor}
+.ph-Chlorophyta{color:var(--green)} .ph-Phaeophyta{color:var(--brown)} .ph-Rhodophyta{color:var(--red)} .ph-none{color:var(--plant)}
+.sci{font-style:italic;color:var(--muted);font-size:.9rem}
+.nottested{font-size:.75rem;color:var(--muted);font-style:normal}
+.common{font-family:var(--f-display);font-weight:800;font-size:1.25rem;line-height:1.2}
+.gloss{color:var(--muted);font-size:.92rem}
+.clue{font-size:.95rem}
+.warn{background:var(--prep-bg);border-left:4px solid var(--prep);padding:.3rem .6rem;border-radius:6px;font-size:.92rem}
+/* photo strip */
+.strip{position:relative;background:var(--photo-bg)}
+.scroller{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.scroller::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;aspect-ratio:4/3;position:relative;min-width:0}
+.slide img{width:100%;height:100%;object-fit:cover;display:block}
+.nav{position:absolute;top:50%;transform:translateY(-50%);min-height:38px;min-width:38px;padding:0;border-radius:50%;background:rgba(255,255,255,.92);color:#14302c;border:none;font-weight:800;font-size:1.2rem}
+.nav.prev{left:6px}.nav.next{right:6px}
+.count{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.62);color:#fff;font-size:.75rem;padding:.1rem .45rem;border-radius:6px}
+.say{min-height:36px;padding:.2rem .6rem;font-size:.9rem;align-self:flex-start}
+/* questions */
+.qwrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.qwrap{grid-template-columns:1fr}}
+.qimg{border-radius:var(--r);overflow:hidden;background:var(--photo-bg);aspect-ratio:4/3}
+.qimg img{width:100%;height:100%;object-fit:contain;display:block}
+.qprompt{font-weight:700;margin:0 0 8px}
+.choices{display:grid;gap:8px}
+.choice{text-align:left;border-width:2px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:.55rem .8rem}
+.choice .ph{font-weight:700;min-width:7.2em}
+.choice .plus{color:var(--muted)}
+.choice .cn{font-weight:700}
+.choice[aria-pressed="true"]{border-color:var(--sea);background:var(--soft)}
+.choice.right{border-color:var(--ok);background:var(--ok-bg)}
+.choice.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.choice:disabled{opacity:1;cursor:default}
+.choice.na{font-style:italic}
+.fb{border-radius:10px;padding:.7rem .9rem;margin-top:10px}
+.fb.ok{background:var(--ok-bg);border:2px solid var(--ok)}
+.fb.no{background:var(--bad-bg);border:2px solid var(--bad)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.stat{font-variant-numeric:tabular-nums;color:var(--muted);margin:0 0 10px}
+.banner{background:var(--prep);color:var(--prep-ink);border-radius:10px;padding:.6rem .9rem;font-weight:700;display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.banner.test{background:var(--bad);color:#fff}
+.dots{display:flex;gap:4px;flex-wrap:wrap}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;display:inline-block}
+.dots i.ok{background:var(--ok);border-color:var(--ok)}.dots i.no{background:#5a0d08;border-color:#5a0d08}.dots i.now{background:#fff}
+/* flashcards: a card that turns over */
+.flash{max-width:560px;margin:0 auto}
+.flipper{perspective:1400px;cursor:pointer;border-radius:var(--r)}
+.flip-inner{position:relative;display:grid;transition:transform .6s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}
+.flipper.flipped .flip-inner{transform:rotateY(180deg)}
+.face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:2px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel)}
+.face.back{transform:rotateY(180deg);padding:18px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.face.front .qimg{border-radius:0}
+.face .hintline{padding:10px 14px;color:var(--muted);font-size:.95rem;text-align:center}
+@media (prefers-reduced-motion:reduce){.flip-inner{transition:none}}
+/* label parts on real photos */
+.lab{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px}
+@media (max-width:760px){.lab{grid-template-columns:1fr}}
+.labpic{position:relative;border-radius:var(--r);overflow:hidden;background:var(--photo-bg);align-self:start}
+.labpic img{width:100%;display:block}
+.ldot{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#ffd84d;color:#2b2200;border:3px solid #2b2200;display:grid;place-items:center;font-weight:800;box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+.lrow{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.lnum{width:34px;height:34px;border-radius:50%;background:#ffd84d;color:#2b2200;display:grid;place-items:center;font-weight:800;flex:none;border:2px solid #2b2200}
+.lrow select{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);padding:0 .5rem;flex:1;min-width:0}
+.lrow.right select{border-color:var(--ok);background:var(--ok-bg)}
+.lrow.wrong select{border-color:var(--bad);background:var(--bad-bg)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips button[aria-pressed="true"]{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}
+/* teacher */
+.tstation{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumb{position:relative;width:128px;display:grid;gap:4px;font-size:.8rem}
+.thumb img{width:128px;height:96px;object-fit:cover;border-radius:8px;display:block;background:var(--photo-bg)}
+.thumb .tb{display:flex;gap:4px}
+.thumb button{min-height:30px;padding:0 .45rem;font-size:.78rem}
+.thumb .badge{position:absolute;top:4px;left:4px;background:var(--bad);color:#fff;border-radius:6px;padding:0 .35rem;font-size:.72rem;font-weight:700}
+.note{color:var(--muted);font-size:.92rem}
+.uplabel{display:inline-flex;align-items:center;border-radius:10px;padding:.5rem .9rem;min-height:44px;cursor:pointer}
+.tstation input[type=text]{min-height:40px;border-radius:8px;border:2px solid var(--line);background:var(--panel);padding:0 .5rem;max-width:100%}
+/* certificate + pop-ups */
+.cert{text-align:center;display:grid;gap:12px;justify-items:center}
+.cert input{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);padding:0 .6rem;width:min(320px,100%)}
+.cert img{max-width:100%;border:1px solid var(--line);border-radius:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:50;padding:16px}
+.modal .box{background:var(--panel);border-radius:var(--r);padding:20px;max-width:460px;display:grid;gap:12px}
+.modal .box.red{border:4px solid var(--bad)}
+.modal .box.green{border:4px solid var(--ok)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+/* photo button on cards + full-size photo viewer */
+.photobtn{position:relative;display:block;width:100%;padding:0;border:none;border-radius:0;background:var(--photo-bg);aspect-ratio:4/3;overflow:hidden}
+.photobtn img{width:100%;height:100%;object-fit:cover;display:block}
+.photobtn .open{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;border-radius:8px;padding:.35rem .6rem;font-weight:700;font-size:.95rem;text-align:center}
+.photobtn:hover .open,.photobtn:focus-visible .open{background:rgba(15,92,87,.95)}
+.zoombtn{position:relative;display:block;width:100%;padding:0;border:none;background:var(--photo-bg);border-radius:var(--r);overflow:hidden;aspect-ratio:4/3}
+.zoombtn img{width:100%;height:100%;object-fit:contain;display:block}
+.zoombtn .open{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;border-radius:8px;padding:.2rem .55rem;font-size:.85rem;font-weight:700}
+.viewer{position:fixed;inset:0;z-index:70;background:rgba(6,20,19,.97);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 10px) max(10px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(10px,env(safe-area-inset-left,0px));color:#fff}
+.viewer .vtop{display:flex;align-items:center;gap:10px;padding:0 4px 8px}
+.viewer .vtitle{font-family:var(--f-display);font-weight:800;font-size:1.2rem;flex:1;min-width:0}
+.viewer .vcount{font-variant-numeric:tabular-nums}
+.viewer .vclose{background:#fff;color:#14302c;border:none;font-weight:800}
+.viewer .vstage{position:relative;flex:1;min-height:0}
+.viewer .vscroll{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.viewer .vscroll::-webkit-scrollbar{display:none}
+.viewer .vslide{flex:0 0 100%;min-width:0;height:100%;scroll-snap-align:center;display:grid;place-items:center}
+.viewer .vslide img{max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:6px}
+.viewer .vnav{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;border:none;background:rgba(255,255,255,.92);color:#14302c;font-size:1.6rem;font-weight:800;padding:0}
+.viewer .vnav.prev{left:6px}.viewer .vnav.next{right:6px}
+.viewer .vthumbs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding-top:10px}
+.viewer .vthumbs button{padding:0;border:3px solid transparent;border-radius:8px;overflow:hidden;width:64px;height:48px;min-height:0;background:#000}
+.viewer .vthumbs button[aria-current="true"]{border-color:#f5c518}
+.viewer .vthumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+
+<canvas id="confetti" hidden></canvas>
+<div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-label="Photos" hidden></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Seaweed ID Lab</h1>
+      <p class="sub" id="subtitle"></p>
+    </div>
+    <button class="prepbtn big" id="prepBtn">TEST PREP</button>
+    <span class="spacer"></span>
+    <div class="tools">
+      <label class="sr" for="lang">Language</label>
+      <select id="lang"><option value="en">English</option><option value="es">Español</option><option value="vi">Tiếng Việt</option></select>
+      <button id="themeBtn">Light / Dark</button>
+    </div>
+  </header>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <main id="main" class="panel" aria-live="polite"></main>
+  <p class="note" id="footnote"></p>
+</div>
+<div id="modal" class="modal" hidden><div class="box" id="modalBox" role="dialog" aria-modal="true"><div id="modalText"></div><div class="row" id="modalBtns"></div></div></div>
+
+<script>
+/* =====================================================================
+   SEAWEED ID LAB
+   - STATIONS: the 12 stations from Jaime's "Algae Lab (2025)" Google Doc.
+   - Students are tested on PHYLUM + COMMON NAME together (one choice =
+     a phylum + common-name pair). Scientific names are reference only.
+   - PHOTOS: real photos from the Algae Lab doc, published next to this
+     page in photos/. Teacher can add more on the page (Teacher tab):
+     those go to the artifact's asset store + db collection "photos".
+   - testOnly photos never show in Stations / Flashcards / Practice, so
+     Test and TEST PREP can show pictures students have never seen.
+   - Station 0 = "Not one of our 12" (teacher uploads). Answer = N/A.
+   ===================================================================== */
+
+const STATIONS = [
+ {n:1, phylum:"Chlorophyta", sci:"Ulva lactuca", common:"Sea Lettuce",
+  gloss:{es:"lechuga de mar", vi:"rau diếp biển"},
+  clue:{en:"Bright green, thin, wavy sheet. Almost see-through.",
+        es:"Hoja verde brillante, delgada y ondulada. Casi transparente.",
+        vi:"Lá mỏng, gợn sóng, màu xanh lá tươi. Gần như trong suốt."}},
+ {n:2, phylum:"Chlorophyta", sci:"Codium fragile", common:"Dead Man's Fingers",
+  gloss:{es:"dedos de muerto", vi:"ngón tay người chết"},
+  clue:{en:"Dark green, round, spongy branches that look like fingers.",
+        es:"Ramas verde oscuro, redondas y esponjosas que parecen dedos.",
+        vi:"Nhánh tròn, xốp, màu xanh đậm, trông giống ngón tay."}},
+ {n:3, phylum:"Phaeophyta", sci:"Egregia menziesii", common:"Feather Boa", parts:["Stipe","Blade"],
+  gloss:{es:"boa de plumas", vi:"khăn lông vũ"},
+  clue:{en:"A long, flat stipe with many small blades and floats along both edges, like a feather boa.",
+        es:"Un estipe largo y plano con muchas hojitas y flotadores a los lados, como una boa de plumas.",
+        vi:"Thân (stipe) dài, dẹt, có nhiều lá nhỏ và phao dọc hai bên, giống khăn lông vũ."}},
+ {n:4, phylum:"Phaeophyta", sci:"Nereocystis luetkeana", common:"Bull Kelp", parts:["Stipe","Blade"],
+  gloss:{es:"kelp toro", vi:"tảo bẹ bò"},
+  clue:{en:"One very long stipe that ends in one big round float, with long blades coming off the float.",
+        es:"Un estipe muy largo que termina en un flotador grande y redondo, con hojas largas que salen del flotador.",
+        vi:"Một thân rất dài, cuối có một phao tròn lớn, từ phao mọc ra nhiều lá dài."}},
+ {n:5, phylum:"Phaeophyta", sci:"Macrocystis pyrifera", common:"Giant Kelp", parts:["Stipe","Blade"],
+  gloss:{es:"kelp gigante", vi:"tảo bẹ khổng lồ"},
+  clue:{en:"Many stipes. Every blade has its own small float at its base. It forms kelp forests.",
+        es:"Muchos estipes. Cada hoja tiene su propio flotador pequeño en la base. Forma bosques de kelp.",
+        vi:"Nhiều thân. Mỗi lá có một phao nhỏ riêng ở gốc. Tạo thành rừng tảo bẹ."}},
+ {n:6, phylum:"Phaeophyta", sci:"Postelsia palmaeformis", common:"Sea Palm", parts:["Stipe","Blade","Holdfast"],
+  gloss:{es:"palmera de mar", vi:"cây cọ biển"},
+  clue:{en:"Looks like a tiny palm tree: bendy stipes with drooping blades on top, held to wave-hit rocks by a holdfast.",
+        es:"Parece una palmera pequeña: estipes flexibles con hojas caídas arriba, pegada a rocas donde golpean las olas con un disco de fijación (holdfast).",
+        vi:"Trông như cây cọ nhỏ: thân dẻo, lá rủ xuống ở trên, bám vào đá nơi sóng đánh bằng rễ bám (holdfast)."}},
+ {n:7, phylum:"Phaeophyta", sci:"Fucus vesiculosus", common:"Rockweed",
+  gloss:{es:"alga de roca", vi:"tảo đá"},
+  clue:{en:"Olive-brown, flat branches with a midrib. The tips are swollen and bumpy.",
+        es:"Ramas planas color café oliva con nervio central. Las puntas están hinchadas y con bultitos.",
+        vi:"Nhánh dẹt màu nâu ô-liu có gân giữa. Đầu nhánh phồng lên và sần sùi."}},
+ {n:8, phylum:"Phaeophyta", sci:"Stephanocystis osmundacea", common:"Bladder Chain",
+  gloss:{es:"cadena de vejigas", vi:"chuỗi phao"},
+  clue:{en:"Small round air bladders in a row, like beads on a chain.",
+        es:"Pequeñas vejigas de aire redondas en fila, como cuentas de un collar.",
+        vi:"Các phao khí tròn nhỏ xếp thành hàng, như hạt trên chuỗi."}},
+ {n:9, phylum:"Rhodophyta", sci:"Calliarthron cheilosporioides", common:"Coralline Red Algae",
+  gloss:{es:"alga roja coralina", vi:"tảo đỏ san hô"},
+  clue:{en:"Pink-purple and hard, with jointed segments. Its cell walls have calcium carbonate (like chalk).",
+        es:"Rosada-morada y dura, con segmentos articulados. Sus paredes tienen carbonato de calcio (como la tiza).",
+        vi:"Màu hồng tím và cứng, có các đốt nối nhau. Thành tế bào có canxi cacbonat (như phấn)."}},
+ {n:10, phylum:"Rhodophyta", sci:"Pyropia perforata", common:"Purple Laver",
+  // Northern California native (wild nori). Older name: Porphyra perforata; newest: Neoporphyra perforata.
+  gloss:{es:"lámina morada (nori silvestre)", vi:"rong tím (nori hoang dã)"},
+  clue:{en:"A very thin, shiny, purple-brown sheet with ruffled edges, often with small holes. It is the wild California cousin of the nori used for sushi.",
+        es:"Una hoja muy delgada y brillante, color morado-café, con orillas onduladas y a veces con hoyitos. Es la prima silvestre de California del nori que se usa para el sushi.",
+        vi:"Lá rất mỏng, bóng, màu nâu tím, mép gợn sóng, thường có lỗ nhỏ. Đây là họ hàng hoang dã ở California của rong nori dùng cuốn sushi."}},
+ {n:11, phylum:"Rhodophyta", sci:"Halosaccion glandiforme", common:"Sea Sac",
+  gloss:{es:"saco de mar", vi:"túi biển"},
+  warn:{en:"Careful! It is a red alga, but it is NOT red. It is usually olive, tan or gold.",
+        es:"¡Cuidado! Es un alga roja, pero NO es roja. Casi siempre es color oliva, café claro o dorado.",
+        vi:"Cẩn thận! Đây là tảo đỏ, nhưng nó KHÔNG có màu đỏ. Thường màu ô-liu, nâu nhạt hoặc vàng."},
+  clue:{en:"Small hollow sacs filled with water, standing up from the rocks.",
+        es:"Sacos pequeños y huecos llenos de agua, parados sobre las rocas.",
+        vi:"Những túi nhỏ rỗng chứa nước, mọc đứng trên đá."}},
+ {n:12, phylum:null, sci:"Phyllospadix scouleri", common:"Surf Grass",
+  gloss:{es:"pasto de oleaje", vi:"cỏ sóng biển"},
+  warn:{en:"No phylum to write. This is the ONLY plant we will see in the ocean.",
+        es:"No se escribe filo. Es la ÚNICA planta que veremos en el océano.",
+        vi:"Không ghi ngành. Đây là thực vật DUY NHẤT ta thấy ở biển."},
+  clue:{en:"Bright green, long, narrow grass blades. It is a real plant with roots, flowers and seeds.",
+        es:"Hojas de pasto verdes, largas y angostas. Es una planta verdadera con raíces, flores y semillas.",
+        vi:"Lá cỏ dài, hẹp, màu xanh lá. Đây là thực vật thật, có rễ, hoa và hạt."}},
+];
+const PHYLA = ["Chlorophyta","Phaeophyta","Rhodophyta"];
+const PH_GLOSS = {
+  Chlorophyta:{en:"green algae",es:"algas verdes",vi:"tảo lục"},
+  Phaeophyta:{en:"brown algae",es:"algas pardas",vi:"tảo nâu"},
+  Rhodophyta:{en:"red algae",es:"algas rojas",vi:"tảo đỏ"},
+};
+const PART_WORDS = {Stipe:{es:"estipe",vi:"thân"},Blade:{es:"hoja (lámina)",vi:"lá"},Holdfast:{es:"disco de fijación",vi:"rễ bám"}};
+
+/* Where each built-in photo lives on claude.ai (the artifact's asset store).
+   Off claude.ai (e.g. a GitHub Pages copy) the page falls back to photos/<name>.jpg. */
+const BLOB = {"s10_w1":"ebf3bb93e453f340a5040a8a3d5d0346","s10_w2":"218af938a6e9af17fa2d70c48b70549b","s03_w1":"bf1080fc1d9b7a20a379381c6e8b021c","s05_w1":"3cd6d9bd087f8066e1e2eed7c96ff63d","s12_w1":"5932c5e34483bc256149a5c7576a2831","na_1": "41a9c815fae05685cb65759398fe9347", "na_2": "a0c743994de1a61ef6effbff41b092fc", "na_3": "9bba773576895a8495063c2338ada060", "na_4": "3cf3cc230f86e56a78e663b3a6c6c903", "na_5": "f7da886dd5fb4aea0de555541ced4281", "na_6": "52fe03112cef1b47d14207d10ae98945", "na_7": "482a05fc23b8713133703e724f001e22", "na_8": "b5bd25af49905373fab3e43051680462", "s01_0": "4979e3638c6dd1a996d0722e180693c2", "s01_1": "391c74a22bfd0c6699cd442e8922a37f", "s01_3": "5f5af0cc43ebad571b6468b30ab0cc38", "s01_n1": "2c3e8cf6e8ee559132476baa38ae41ae", "s01_n2": "46f377a02a4ddee81cccc9a6a388abd2", "s02_a0": "8cb131890734505f157225bb34a3baab", "s02_b0": "a29fa1a43694ecf4c89137707a377558", "s02_n1": "55be8059d36bc7b90b8aff9f69d2ea0b", "s02_n2": "053c9ae26cf5ea61fbfdaf1d28b5e756", "s03_0": "fe1e4ccc96241a22fe18ca4212ffe234", "s03_1": "74390e6eb4602ec66cf03ba5523722e8", "s03_2": "14ef6354ca9364196d57e63458015801", "s04_1": "9e3868e71a26602962b3b13f99baa188", "s04_2": "a16252187b88184cd819f8fc5a3bef44", "s04_n1": "a0b6d07b92fed63423031e98f88ad45c", "s04_x": "393b731c21703c7966d120cbc16c34a3", "s05_0": "1be7a6152647e66eef1b9534d516de80", "s05_1": "55c0b7f79291995b79db74044be35c63", "s05_2": "e65c068a7c206a5bb62e8a4f1ca1b146", "s06_0": "2f47aaf7f9fd5b042d37cee5c11261a2", "s06_1": "1c9fd9cc0505585e5876fbca7dcda6b2", "s06_2": "ac30c4bdc0edce937b61c2a3b1a4eb5f", "s06_x": "e5fc2480403dceb6ed68c31284fca3e7", "s07_0": "9d1a99b8a8e1c53f73a4b75685ba7e10", "s07_1": "72495b7a1681690aadd3d719091d57c4", "s07_2": "38acc24e438aa6f1b89b971e007759a6", "s07_n1": "8b0c84f36785570b6e5783ae5e48e23c", "s07_n2": "31016e6e62d18958d26dc3978d3d069c", "s07_n3": "e2646547098910f53cc94701768e1e3b", "s08_0": "5a568130a260a07adcbdb9e7d45b155c", "s08_1": "2cc3b5a0a65f8ecdddfc43a2a9b83834", "s08_n1": "694f790a7164ec5c4e17af392669fec5", "s08_n2": "7cffd8ef339e0aa5f9339fc938b89cf4", "s09_0": "e12a53946bb90b34a33b585d9e2a23cf", "s09_1": "e3c676024940313f59c1560a8ba571d4", "s09_n1": "1e178c9700e5c86933e8cc060be65fa6", "s09_n2": "39a7c0deb6135ed6ae452663638fbefb", "s10_0": "2f4f3e78b42398d12c3ab3d9541b3dd8", "s10_1": "5f4ff0a8f2ab07916b5898e221ba5338", "s10_2": "938cc558b5f51b1eac13ab22257a1fa8", "s10_n1": "8ce881d7eb9b42ed66d422a6419943f7", "s10_n2": "df05b7d132c4d33320a14f1daccff8b5", "s11_0": "58b9f7b98ac134f7e9076831bf40b19d", "s11_1": "2d1ddcadefd077f4f7e0527921de2455", "s11_2": "2c524d280df919622b2b61b4f170489f", "s11_n1": "b3bab7a6286a17c2de7f0c18b974fea0", "s12_0": "689239e81f64cd19ef1f94ece87de229", "s12_1": "67cf6e310b4fe78b124ed0eb96ac80f6", "s12_2": "e37c5801d7782f69bffe8140bcd7eb47"};
+const photoUrl = f => `photos/${f}.jpg`;  // GitHub copy: always the local photos/ folder
+
+/* Built-in photos (from the Algae Lab doc).
+   Third value 1 = test-only (hidden while studying, so tests can show new pictures). */
+const BUILTIN = [
+ ["s01_n1",1],["s01_n2",1],["s01_0",1],["s01_1",1],["s01_3",1,1],
+ ["s02_n1",2],["s02_n2",2,1],["s02_a0",2],["s02_b0",2],
+ ["s03_w1",3], ["s03_0",3],["s03_1",3],["s03_2",3,1],
+ ["s04_n1",4],["s04_1",4],["s04_2",4],["s04_x",4,1],
+ ["s05_w1",5], ["s05_0",5],["s05_2",5],["s05_1",5,1],
+ ["s06_0",6],["s06_2",6],["s06_1",6],["s06_x",6,1],
+ ["s07_n1",7],["s07_n2",7],["s07_n3",7],["s07_0",7],["s07_2",7],["s07_1",7,1],
+ ["s08_n1",8],["s08_n2",8,1],["s08_0",8],["s08_1",8],
+ ["s09_n1",9],["s09_n2",9,1],["s09_0",9],["s09_1",9],
+ // Station 10: only thin, ruffled sheets (Jaime, 2026-12-04)
+ ["s10_w2",10],["s10_w1",10],["s10_n2",10],["s10_1",10,1],
+ ["s11_n1",11],["s11_0",11],["s11_1",11],["s11_2",11,1],
+ ["s12_w1",12], ["s12_0",12],["s12_2",12],["s12_1",12,1],
+ // Station 0 = NOT one of our 12 (Jaime's N/A pictures). Always test-only; answer is always N/A.
+ // Fourth value = name shown after answering (only where the ID is clear).
+ ["na_1",0,1],["na_2",0,1],["na_3",0,1,"sea grapes (Caulerpa), a green alga"],["na_4",0,1,"feather algae (Caulerpa), a green alga"],
+ ["na_5",0,1,"feather algae (Caulerpa), a green alga"],["na_6",0,1],["na_7",0,1],["na_8",0,1],
+].map(([f,st,t,name]) => ({id:f, station:st, url:photoUrl(f), alt:`photos/${f}.jpg`, testOnly:!!t, builtin:true, name:name||""}));
+
+/* Label parts: one real photo per station; dots are [x%, y%, right word]. */
+const LABEL_PICS = {
+  3:{f:"s03_1", dots:[[12,63,"Stipe"],[86,46,"Blade"]]},
+  4:{f:"s04_1", dots:[[62,64,"Stipe"],[40,18,"Blade"]]},
+  5:{f:"s05_0", dots:[[45,50,"Stipe"],[42,16,"Blade"]]},
+  6:{f:"s06_2", dots:[[63,83,"Holdfast"],[55,65,"Stipe"],[20,45,"Blade"]]},
+};
+
+/* ---------- interface words (EN / ES / VI) ---------- */
+const T = {
+ en:{subtitle:"12 stations · learn the phylum and the common name",
+  tabs:{stations:"Stations",flash:"Flashcards",label:"Label parts",practice:"Practice",test:"Test",teacher:"Teacher: photos"},
+  station:"Station",phylum:"Phylum",common:"Common name",notTested:"(not on the test)",
+  noPhylum:"No phylum",plant:"plant",listen:"🔊 Listen",
+  prompt:"Which phylum + common name matches this picture?",
+  na:"N/A (none of these match)",check:"Check",next:"Next →",hint:"Hint",pickOne:"Pick one answer.",
+  right:"Correct!",notYet:"Not yet.",
+  why:{shown:"The answer is",absent:"The right match was not on the list, so N/A is correct. This is",
+       other:"This seaweed is not one of our 12 stations, so N/A is correct."},
+  streak:"Streak",score:"Right",
+  seePhotos:"Tap to see all {n} photos",bigger:"See full picture",close:"Close",tapFlip:"Tap the card to turn it over",flip:"Turn card",gotIt:"I knew it ✓",again:"Study again",cardsLeft:"cards left",deckDone:"You finished the deck!",restart:"Shuffle and start over",
+  labelIntro:"Pick a station. Then choose the right word for each numbered dot.",
+  labelAll:"All parts are right!",labelSome:"Some parts are not right yet. Fix the red ones.",choose:"Choose…",
+  testIntro:"2 questions. Get BOTH right to win. One wrong answer ends the test.",startTest:"Start test",
+  testWin:"2 out of 2! You got them both.",testLose:"That one is wrong. The test is over.",tryAgain:"Try again",
+  prep:"TEST PREP",leave:"Leave test prep",
+  prepIntro:"10 pictures. Pick the matching phylum + common name, or N/A if none match. You can miss 1. Get 9 or 10 right to earn your certificate.",
+  start:"Start test prep",q:"Question",of:"of",missLeft:"Misses left",
+  missOne:"That one is wrong. You can still pass.",
+  ended:"Test prep ended: 2 misses. Study the stations and try again.",
+  passed:"You passed!",yourScore:"Your score",
+  name:"Your name",period:"Period",makeCert:"Make my certificate",copyCert:"Copy certificate",
+  copied:"Copied! Paste it into your Google Doc.",copyFallback:"Your browser blocked copying. Right-click the picture and choose Copy image.",
+  certTitle:"Test Prep Certificate",certLine:"passed the Seaweed ID test prep",
+  confirmLeave:"Leave test prep? Your progress will be lost.",yes:"Yes, leave",no:"Keep going",
+  footnote:"Photos: Algae Lab station photos. Scientific names are for reference only. Wikimedia Commons: Feather Boa and Giant Kelp photos by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
+ es:{subtitle:"12 estaciones · aprende el filo y el nombre común",
+  tabs:{stations:"Estaciones",flash:"Tarjetas",label:"Partes",practice:"Práctica",test:"Examen",teacher:"Maestra: fotos"},
+  station:"Estación",phylum:"Filo (phylum)",common:"Nombre común",notTested:"(no viene en el examen)",
+  noPhylum:"Sin filo",plant:"planta",listen:"🔊 Escuchar",
+  prompt:"¿Qué filo + nombre común corresponde a esta imagen?",
+  na:"N/A (ninguna corresponde)",check:"Revisar",next:"Siguiente →",hint:"Pista",pickOne:"Elige una respuesta.",
+  right:"¡Correcto!",notYet:"Todavía no.",
+  why:{shown:"La respuesta es",absent:"La pareja correcta no estaba en la lista, así que N/A es correcto. Esta es",
+       other:"Esta alga no es de nuestras 12 estaciones, así que N/A es correcto."},
+  streak:"Racha",score:"Correctas",
+  seePhotos:"Toca para ver las {n} fotos",bigger:"Ver imagen completa",close:"Cerrar",tapFlip:"Toca la tarjeta para voltearla",flip:"Voltear",gotIt:"Me la sé ✓",again:"Repasar otra vez",cardsLeft:"tarjetas quedan",deckDone:"¡Terminaste las tarjetas!",restart:"Mezclar y empezar de nuevo",
+  labelIntro:"Elige una estación. Luego elige la palabra correcta para cada punto con número.",
+  labelAll:"¡Todas las partes están bien!",labelSome:"Algunas partes no están bien. Corrige las rojas.",choose:"Elige…",
+  testIntro:"2 preguntas. Contesta LAS DOS bien para ganar. Un error termina el examen.",startTest:"Empezar examen",
+  testWin:"¡2 de 2! Las dos bien.",testLose:"Esa está mal. El examen terminó.",tryAgain:"Intentar otra vez",
+  prep:"TEST PREP",leave:"Salir de test prep",
+  prepIntro:"10 imágenes. Elige el filo + nombre común que corresponde, o N/A si ninguno corresponde. Puedes fallar 1. Saca 9 o 10 para ganar tu certificado.",
+  start:"Empezar test prep",q:"Pregunta",of:"de",missLeft:"Errores que quedan",
+  missOne:"Esa está mal. Todavía puedes pasar.",
+  ended:"Test prep terminó: 2 errores. Estudia las estaciones e inténtalo otra vez.",
+  passed:"¡Pasaste!",yourScore:"Tu puntaje",
+  name:"Tu nombre",period:"Periodo",makeCert:"Hacer mi certificado",copyCert:"Copiar certificado",
+  copied:"¡Copiado! Pégalo en tu Google Doc.",copyFallback:"Tu navegador no dejó copiar. Haz clic derecho en la imagen y elige Copiar imagen.",
+  certTitle:"Certificado de Test Prep",certLine:"pasó el test prep de Identificación de Algas",
+  confirmLeave:"¿Salir de test prep? Perderás tu progreso.",yes:"Sí, salir",no:"Seguir",
+  footnote:"Fotos: estaciones del Algae Lab. Los nombres científicos son solo de referencia. Wikimedia Commons: Feather Boa and Giant Kelp photos by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
+ vi:{subtitle:"12 trạm · học ngành (phylum) và tên thông thường",
+  tabs:{stations:"Các trạm",flash:"Thẻ học",label:"Gọi tên bộ phận",practice:"Luyện tập",test:"Kiểm tra",teacher:"Giáo viên: ảnh"},
+  station:"Trạm",phylum:"Ngành (phylum)",common:"Tên thông thường",notTested:"(không có trong bài kiểm tra)",
+  noPhylum:"Không có ngành",plant:"thực vật",listen:"🔊 Nghe",
+  prompt:"Ngành + tên thông thường nào đúng với hình này?",
+  na:"N/A (không có đáp án nào đúng)",check:"Kiểm tra",next:"Tiếp →",hint:"Gợi ý",pickOne:"Chọn một đáp án.",
+  right:"Đúng rồi!",notYet:"Chưa đúng.",
+  why:{shown:"Đáp án là",absent:"Cặp đúng không có trong danh sách, nên N/A là đúng. Đây là",
+       other:"Rong này không thuộc 12 trạm của chúng ta, nên N/A là đúng."},
+  streak:"Chuỗi đúng",score:"Đúng",
+  seePhotos:"Chạm để xem cả {n} ảnh",bigger:"Xem toàn bộ hình",close:"Đóng",tapFlip:"Chạm vào thẻ để lật",flip:"Lật thẻ",gotIt:"Mình biết rồi ✓",again:"Học lại",cardsLeft:"thẻ còn lại",deckDone:"Bạn đã học xong bộ thẻ!",restart:"Xáo và bắt đầu lại",
+  labelIntro:"Chọn một trạm. Sau đó chọn từ đúng cho mỗi chấm có số.",
+  labelAll:"Tất cả các bộ phận đều đúng!",labelSome:"Một số chưa đúng. Sửa các ô màu đỏ.",choose:"Chọn…",
+  testIntro:"2 câu hỏi. Phải đúng CẢ HAI để thắng. Sai một câu là kết thúc.",startTest:"Bắt đầu kiểm tra",
+  testWin:"2/2! Bạn đúng cả hai câu.",testLose:"Câu này sai. Bài kiểm tra kết thúc.",tryAgain:"Thử lại",
+  prep:"TEST PREP",leave:"Rời test prep",
+  prepIntro:"10 hình. Chọn cặp ngành + tên thông thường đúng, hoặc N/A nếu không có cặp nào đúng. Được sai 1 lần. Đúng 9 hoặc 10 để nhận giấy chứng nhận.",
+  start:"Bắt đầu test prep",q:"Câu",of:"/",missLeft:"Lượt sai còn lại",
+  missOne:"Câu này sai. Bạn vẫn có thể đạt.",
+  ended:"Test prep kết thúc: sai 2 lần. Hãy ôn các trạm và thử lại.",
+  passed:"Bạn đã đạt!",yourScore:"Điểm của bạn",
+  name:"Tên của bạn",period:"Tiết",makeCert:"Tạo giấy chứng nhận",copyCert:"Sao chép giấy chứng nhận",
+  copied:"Đã sao chép! Dán vào Google Doc của bạn.",copyFallback:"Trình duyệt chặn sao chép. Nhấp chuột phải vào hình và chọn Copy image.",
+  certTitle:"Giấy chứng nhận Test Prep",certLine:"đã đạt test prep Nhận biết Rong biển",
+  confirmLeave:"Rời test prep? Bạn sẽ mất tiến độ.",yes:"Có, rời đi",no:"Tiếp tục",
+  footnote:"Ảnh: các trạm Algae Lab. Tên khoa học chỉ để tham khảo. Wikimedia Commons: Feather Boa and Giant Kelp photos by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
+};
+/* Teacher panel stays in English (teacher-only). */
+const TEACH = {
+  intro:"Add photos to any station. \"Test only\" photos are hidden while students study, so Test and TEST PREP can show pictures they have never seen. Photos in \"Not one of our 12\" are seaweeds from outside the lab; the right answer for them is always N/A.",
+  add:"+ Add photos", remove:"Remove", sure:"Remove?", testOnly:"Test only", study:"Make study",
+  uploading:"Uploading…", added:"Added", builtin:"From the Algae Lab doc (built in)", yours:"Your uploads",
+  none:"No uploads yet.", other:"Not one of our 12 (answer = N/A)", nameHint:"What is it? (optional, shown after answering)",
+  loading:"Loading your photos…",
+};
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const S = { lang: store.get("sw-lang") || "en", tab:"stations", prep:null, uploads:[], db:null, assets:null, canEdit:false, photoStatus:"off" };
+const t = () => T[S.lang];
+const ST = n => STATIONS[n - 1];
+
+function phylumHTML(st){
+  const L = t();
+  if (!st.phylum) return `<span class="phrow"><span class="phlabel">${esc(L.phylum)}:</span> <span class="pill ph-none">${esc(L.noPhylum)}</span> <span class="gloss">(${esc(L.plant)})</span></span>`;
+  return `<span class="phrow"><span class="phlabel">${esc(L.phylum)}:</span> <span class="pill ph-${st.phylum}">${st.phylum}</span> <span class="gloss">${esc(PH_GLOSS[st.phylum][S.lang])}</span></span>`;
+}
+
+/* ---------- read aloud ---------- */
+function speak(text){
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = {en:"en-US",es:"es-US",vi:"vi-VN"}[S.lang]; u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+function stationSpeech(st){
+  const L = t();
+  return `${L.station} ${st.n}. ${L.phylum}: ${st.phylum || L.noPhylum}. ${L.common}: ${st.common}. ${st.clue[S.lang]} ${st.warn ? st.warn[S.lang] : ""}`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) { e.stopPropagation(); speak(stationSpeech(ST(+b.dataset.say))); } }, true);
+
+/* ---------- photos ---------- */
+function allPhotos(){ return [...BUILTIN, ...S.uploads]; }
+function studyPhotosRaw(n){ return allPhotos().filter(p => p.station === n && !p.testOnly); }
+/* Each student gets the photos in their own random order (shuffled once per page load),
+   so the first photo on a station card is different from student to student. */
+const PHOTO_ORDER = {};
+function studyPhotos(n){
+  const list = studyPhotosRaw(n);
+  const key = list.map(p => p.id).join(",");
+  if (!PHOTO_ORDER[n] || PHOTO_ORDER[n].key !== key) PHOTO_ORDER[n] = {key, ids: shuffle(list.map(p => p.id))};
+  const ids = PHOTO_ORDER[n].ids;
+  return list.slice().sort((a,b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
+function testPhotos(n){ return allPhotos().filter(p => p.station === n); }
+function otherPhotos(){ return allPhotos().filter(p => p.station === 0); }
+// if one address fails, try the other one (asset store <-> photos/ folder)
+const imgTag = (p, alt) => `<img src="${esc(p.url)}" alt="${esc(alt)}"${p.alt?` data-alt="${esc(p.alt)}" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.removeAttribute('data-alt')}"`:""}>`;
+function stripHTML(n, alt){
+  // one cover photo; students tap it to open every photo full size in the viewer
+  const pics = studyPhotos(n), L = t();
+  return `<button class="photobtn" data-gallery="${n}" aria-label="${esc(L.seePhotos.replace("{n}", pics.length))}: ${esc(alt)}">${imgTag(pics[0], alt)}
+    <span class="open">🔍 ${esc(L.seePhotos.replace("{n}", pics.length))}</span></button>`;
+}
+/* ---------- full-size photo viewer (in-page pop-up) ---------- */
+let VW = null;
+function openViewer(pics, title, start){
+  VW = {pics, i:start||0, back: document.activeElement};
+  const L = t(), v = $("#viewer");
+  v.innerHTML = `<div class="vtop"><span class="vtitle">${esc(title)}</span><span class="vcount" id="vCount"></span><button class="vclose" id="vClose">✕ ${esc(L.close)}</button></div>
+    <div class="vstage"><div class="vscroll" id="vScroll" tabindex="0">${pics.map(p => `<div class="vslide"><img src="${esc(p.url)}" alt="${esc(title)}"></div>`).join("")}</div>
+    ${pics.length>1?`<button class="vnav prev" id="vPrev" aria-label="Previous picture">‹</button><button class="vnav next" id="vNext" aria-label="Next picture">›</button>`:""}</div>
+    ${pics.length>1?`<div class="vthumbs">${pics.map((p,i) => `<button data-vi="${i}" aria-label="Picture ${i+1}"><img src="${esc(p.url)}" alt=""></button>`).join("")}</div>`:""}`;
+  v.hidden = false; document.body.style.overflow = "hidden";
+  const sc = $("#vScroll");
+  const go = i => { VW.i = Math.max(0, Math.min(pics.length-1, i)); sc.scrollTo({left: sc.clientWidth*VW.i, behavior: reduceMotion ? "auto" : "smooth"}); mark(); };
+  const mark = () => {
+    $("#vCount").textContent = pics.length > 1 ? `${VW.i+1} / ${pics.length}` : "";
+    v.querySelectorAll("[data-vi]").forEach(b => b.setAttribute("aria-current", String(+b.dataset.vi === VW.i)));
+  };
+  sc.addEventListener("scroll", () => { const i = Math.round(sc.scrollLeft / sc.clientWidth); if (i !== VW.i){ VW.i = i; mark(); } }, {passive:true});
+  if ($("#vPrev")){ $("#vPrev").onclick = () => go(VW.i-1); $("#vNext").onclick = () => go(VW.i+1); }
+  v.querySelectorAll("[data-vi]").forEach(b => b.onclick = () => go(+b.dataset.vi));
+  $("#vClose").onclick = closeViewer;
+  VW.go = go;
+  requestAnimationFrame(() => { sc.scrollLeft = sc.clientWidth*VW.i; mark(); });
+  $("#vClose").focus();
+}
+function closeViewer(){
+  $("#viewer").hidden = true; $("#viewer").innerHTML = ""; document.body.style.overflow = "";
+  const back = VW && VW.back; VW = null; back && back.focus && back.focus();
+}
+document.addEventListener("keydown", e => {
+  if (!VW) return;
+  if (e.key === "Escape") closeViewer();
+  if (e.key === "ArrowRight") { e.preventDefault(); VW.go(VW.i+1); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); VW.go(VW.i-1); }
+});
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-gallery]");
+  if (g){ const n = +g.dataset.gallery; return openViewer(studyPhotos(n), `${t().station} ${n}: ${ST(n).common}`); }
+  const z = e.target.closest("[data-zoom]");
+  if (z){ e.stopPropagation(); openViewer([{url: z.dataset.zoom}], t().bigger); }
+}, true);
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-nav]"); if (!b) return;
+  const sc = b.parentElement.querySelector(".scroller");
+  sc.scrollBy({left: sc.clientWidth * +b.dataset.nav, behavior: reduceMotion ? "auto" : "smooth"});
+});
+document.addEventListener("keydown", e => {
+  if (!e.target.classList?.contains("scroller")) return;
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); e.target.scrollBy({left: e.target.clientWidth * (e.key === "ArrowRight" ? 1 : -1)}); }
+});
+
+/* =====================================================================
+   TABS
+   ===================================================================== */
+const TABS = ["stations","flash","label","practice","test","teacher"];
+function renderTabs(){
+  $("#tabs").innerHTML = TABS.filter(k => k !== "teacher" || S.canEdit).map(k =>
+    `<button role="tab" class="${k==="test"?"testtab":""}" data-tab="${k}" aria-selected="${S.tab===k}" ${S.prep?"disabled":""}>${esc(t().tabs[k])}</button>`).join("");
+}
+$("#tabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]"); if (!b || S.prep) return;
+  S.tab = b.dataset.tab; if (S.tab === "test") TS = null; renderAll();
+});
+function renderAll(){
+  document.documentElement.lang = S.lang;
+  $("#subtitle").textContent = t().subtitle;
+  $("#footnote").textContent = t().footnote;
+  $("#prepBtn").textContent = S.prep ? t().leave : t().prep;
+  document.body.classList.toggle("prepmode", !!S.prep);
+  renderTabs();
+  if (S.prep) return renderPrep();
+  ({stations:renderStations, flash:renderFlash, label:renderLabel, practice:renderPractice, test:renderTest, teacher:renderTeacher})[S.tab]();
+}
+
+/* ---------- Stations ---------- */
+function renderStations(){
+  const L = t();
+  $("#main").innerHTML = `<div class="grid">${STATIONS.map(st => `
+    <article class="card">
+      ${stripHTML(st.n, st.common)}
+      <div class="body">
+        <span class="stn">${L.station} ${st.n}</span>
+        ${phylumHTML(st)}
+        <div class="common">${esc(st.common)}</div>
+        ${S.lang!=="en"?`<div class="gloss">${esc(st.gloss[S.lang])}</div>`:""}
+        <div class="sci">${esc(st.sci)} <span class="nottested">${L.notTested}</span></div>
+        <div class="clue">${esc(st.clue[S.lang])}</div>
+        ${st.warn?`<div class="warn">${esc(st.warn[S.lang])}</div>`:""}
+        <button class="say" data-say="${st.n}">${L.listen}</button>
+      </div>
+    </article>`).join("")}</div>`;
+}
+
+/* ---------- Flashcards (the card turns over) ---------- */
+let FL = null;
+function newDeck(){ FL = {deck: shuffle(STATIONS.map(s => s.n)), pic:null}; }
+function renderFlash(){
+  if (!FL) newDeck();
+  const L = t();
+  if (!FL.deck.length){
+    $("#main").innerHTML = `<div class="cert"><h2>${L.deckDone}</h2><button class="primary big" id="fRestart">${L.restart}</button></div>`;
+    $("#fRestart").onclick = () => { newDeck(); renderFlash(); };
+    return;
+  }
+  const st = ST(FL.deck[0]);
+  if (!FL.pic) FL.pic = pick(studyPhotos(st.n));
+  $("#main").innerHTML = `<div class="flash">
+    <p class="stat">${FL.deck.length} ${L.cardsLeft}</p>
+    <div class="flipper" id="flipper" role="button" tabindex="0" aria-label="${esc(L.flip)}">
+      <div class="flip-inner">
+        <div class="face front"><div class="zoombtn" style="border-radius:0">${imgTag(FL.pic,"Seaweed")}<button class="open" data-zoom="${esc(FL.pic.url)}" style="border:none;min-height:0">🔍 ${esc(L.bigger)}</button></div><div class="hintline">${L.tapFlip}</div></div>
+        <div class="face back" aria-hidden="true">
+          ${phylumHTML(st)}
+          <div class="common" style="font-size:1.6rem">${esc(st.common)}</div>
+          ${S.lang!=="en"?`<div class="gloss">${esc(st.gloss[S.lang])}</div>`:""}
+          <div class="clue">${esc(st.clue[S.lang])}</div>
+          ${st.warn?`<div class="warn">${esc(st.warn[S.lang])}</div>`:""}
+          <button class="say" data-say="${st.n}">${L.listen}</button>
+        </div>
+      </div>
+    </div>
+    <div class="row" id="fBtns"></div></div>`;
+  const fl = $("#flipper");
+  const buttons = () => {
+    const on = fl.classList.contains("flipped");
+    $("#fBtns").innerHTML = on
+      ? `<button class="go big" id="fGot">${L.gotIt}</button><button class="big" id="fAgain">${L.again}</button><button id="fFlip">${L.flip}</button>`
+      : `<button class="primary big" id="fFlip">${L.flip}</button>`;
+    $("#fFlip").onclick = turn;
+    if (on){
+      $("#fGot").onclick = () => { FL.deck.shift(); FL.pic = null; renderFlash(); };
+      $("#fAgain").onclick = () => { const n = FL.deck.shift(); FL.deck.splice(Math.min(3, FL.deck.length), 0, n); FL.pic = null; renderFlash(); };
+    }
+  };
+  const turn = () => {
+    const on = fl.classList.toggle("flipped");
+    fl.querySelector(".back").setAttribute("aria-hidden", String(!on));
+    fl.querySelector(".front").setAttribute("aria-hidden", String(on));
+    buttons();
+  };
+  fl.onclick = turn;
+  fl.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); turn(); } };
+  buttons();
+}
+
+/* ---------- Label parts (real photos; practice only) ---------- */
+let LB = {n:3, checked:false, answers:{}};
+function renderLabel(){
+  const L = t(), st = ST(LB.n), lp = LABEL_PICS[LB.n];
+  const words = ["Stipe","Blade","Holdfast"];
+  const wl = w => S.lang==="en" ? w : `${w} (${PART_WORDS[w][S.lang]})`;
+  let allRight = true;
+  const rows = lp.dots.map(([, , ans], i) => {
+    const v = LB.answers[i] || "";
+    if (v !== ans) allRight = false;
+    const cls = LB.checked ? (v === ans ? "right" : "wrong") : "";
+    return `<div class="lrow ${cls}"><span class="lnum">${i+1}</span><label class="sr" for="lb${i}">Dot ${i+1}</label>
+      <select id="lb${i}" data-i="${i}"><option value="">${L.choose}</option>${words.map(w => `<option value="${w}" ${v===w?"selected":""}>${esc(wl(w))}</option>`).join("")}</select></div>`;
+  }).join("");
+  $("#main").innerHTML = `<p>${L.labelIntro}</p>
+    <div class="chips">${[3,4,5,6].map(n => `<button aria-pressed="${n===LB.n}" data-lb="${n}">${L.station} ${n}: ${esc(ST(n).common)}</button>`).join("")}</div>
+    <div class="lab"><div class="labpic"><img src="${esc(photoUrl(lp.f))}" alt="${esc(st.common)}">${lp.dots.map(([x,y],i) => `<span class="ldot" style="left:${x}%;top:${y}%">${i+1}</span>`).join("")}</div>
+    <div><h3>${esc(st.common)}</h3><p class="note">${st.parts.join(", ")}</p>${rows}
+      <div class="row"><button class="primary big" id="lbCheck">${L.check}</button></div>
+      ${LB.checked ? `<div class="fb ${allRight?"ok":"no"}">${allRight?L.labelAll:L.labelSome}</div>` : ""}
+    </div></div>`;
+  $("#main").querySelectorAll("[data-lb]").forEach(b => b.onclick = () => { LB = {n:+b.dataset.lb, checked:false, answers:{}}; renderLabel(); });
+  $("#main").querySelectorAll("select[data-i]").forEach(s => s.onchange = () => { LB.answers[s.dataset.i] = s.value; LB.checked = false; renderLabel(); $("#lb"+s.dataset.i).focus(); });
+  $("#lbCheck").onclick = () => { LB.checked = true; renderLabel(); };
+}
+
+/* =====================================================================
+   QUESTIONS — one picture, one list of PHYLUM + COMMON NAME pairs, plus N/A.
+   Wrong pairs mix the right name with a wrong phylum (and the reverse), so
+   students must know both. About 30% of the time the right pair is left
+   out on purpose; then N/A is the answer. Pictures of seaweeds that are
+   not in our 12 (teacher uploads, station 0) always have N/A as the answer.
+   ===================================================================== */
+const pairKey = (ph, cn) => (ph || "none") + "|" + cn;
+function makeQuestion(n, mode){
+  // mode "study" = study photos only; "test" = any photo, may use not-in-12 pictures
+  let pic, station = n;
+  const others = otherPhotos();
+  if (mode === "test" && others.length && Math.random() < 0.2){ pic = pick(others); station = 0; }
+  else pic = pick(mode === "test" ? testPhotos(n) : studyPhotos(n));
+
+  const opts = new Map();
+  const add = (ph, cn) => { const k = pairKey(ph, cn); if (opts.size < 4 && !opts.has(k)) opts.set(k, {ph, cn}); };
+  let includeRight = false;
+  if (station){
+    const st = ST(n), rightKey = pairKey(st.phylum, st.common);
+    includeRight = Math.random() < 0.7;
+    if (includeRight) add(st.phylum, st.common);
+    // trap 1: right common name + wrong phylum (Surf Grass gets a phylum it does not have)
+    add(pick([...PHYLA, null].filter(p => p !== st.phylum)), st.common);
+    // trap 2: right phylum + a different common name
+    const rest = shuffle(STATIONS.filter(s => s.n !== n));
+    add(st.phylum, rest[0].common);
+    // fill: other stations, half the time with their real phylum, half mixed up
+    for (const s of rest.slice(1)){
+      if (opts.size >= 4) break;
+      add(Math.random() < 0.5 ? s.phylum : pick([...PHYLA, null].filter(p => p !== s.phylum)), s.common);
+    }
+    if (!includeRight) opts.delete(rightKey);
+    while (opts.size < 4){ const s = pick(rest); const ph = pick(PHYLA); if (pairKey(ph, s.common) !== rightKey) add(ph, s.common); }
+  } else {
+    for (const s of shuffle(STATIONS)){ if (opts.size >= 4) break; add(Math.random() < .5 ? s.phylum : pick(PHYLA), s.common); }
+  }
+  const choices = [...shuffle([...opts.values()]).map(o => ({...o, key: pairKey(o.ph, o.cn)})), {key:"NA"}];
+  const answer = station && includeRight ? pairKey(ST(n).phylum, ST(n).common) : "NA";
+  return {n: station, pic, choices, answer, chosen:null, done:false};
+}
+function choiceLabel(c, L){
+  if (c.key === "NA") return `<span>${esc(L.na)}</span>`;
+  // plain text color on purpose: colored phylum names would be a hint
+  const ph = `<span class="ph">${c.ph ? c.ph : esc(L.noPhylum)}</span>`;
+  return `${ph}<span class="plus">+</span><span class="cn">${esc(c.cn)}</span>`;
+}
+function questionHTML(q, L){
+  return `<div class="qwrap">
+    <button class="zoombtn" data-zoom="${esc(q.pic.url)}" aria-label="${esc(L.bigger)}">${imgTag(q.pic, "Mystery seaweed")}<span class="open">🔍 ${esc(L.bigger)}</span></button>
+    <div><p class="qprompt">${L.prompt}</p>
+      <div class="choices">${q.choices.map(c => {
+        let cls = "choice" + (c.key === "NA" ? " na" : "");
+        if (q.done){ if (c.key === q.answer) cls += " right"; else if (c.key === q.chosen) cls += " wrong"; }
+        return `<button class="${cls}" data-c="${esc(c.key)}" aria-pressed="${c.key===q.chosen}" ${q.done?"disabled":""}>${choiceLabel(c, L)}</button>`;
+      }).join("")}</div>
+      <div id="qActions" class="row"></div><div id="qFeedback"></div>
+    </div></div>`;
+}
+function explain(q, L){
+  if (!q.n){ const nm = q.pic.name ? ` (${esc(q.pic.name)})` : ""; return `${L.why.other}${nm}`; }
+  const st = ST(q.n), pair = `<strong>${esc(st.phylum || L.noPhylum)} + ${esc(st.common)}</strong>`;
+  const head = q.answer === "NA" ? `${L.why.absent} ${pair}.` : `${L.why.shown} ${pair}.`;
+  return `${head}<br>${esc(st.clue[S.lang])}${st.warn?`<br>${esc(st.warn[S.lang])}`:""}`;
+}
+function wireChoices(q, rerender){
+  $("#main").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { q.chosen = b.dataset.c; rerender(); });
+}
+
+/* ---------- Practice (unlimited, with hints) ---------- */
+let PR = null;
+function nextPractice(){
+  const last = PR?.q?.n; let n; do { n = 1 + Math.floor(Math.random()*12); } while (n === last);
+  PR = {q: makeQuestion(n, "study"), right: PR?.right || 0, total: PR?.total || 0, streak: PR?.streak || 0, hint:false};
+}
+function renderPractice(){
+  if (!PR) nextPractice();
+  const L = t(), q = PR.q;
+  $("#main").innerHTML = `<p class="stat">${L.score}: ${PR.right}/${PR.total} · ${L.streak}: ${PR.streak}</p>${questionHTML(q, L)}`;
+  wireChoices(q, renderPractice);
+  const act = $("#qActions"), fb = $("#qFeedback");
+  if (!q.done){
+    act.innerHTML = `<button class="primary big" id="pCheck">${L.check}</button><button id="pHint">${L.hint}</button>`;
+    $("#pHint").onclick = () => { PR.hint = true; renderPractice(); };
+    if (PR.hint) fb.innerHTML = `<div class="fb ok" style="border-style:dashed">${esc(ST(q.n).clue[S.lang])}</div>`;
+    $("#pCheck").onclick = () => {
+      if (!q.chosen){ fb.innerHTML = `<div class="fb no">${L.pickOne}</div>`; return; }
+      q.done = true; PR.total++;
+      if (q.chosen === q.answer){ PR.right++; PR.streak++; } else PR.streak = 0;
+      renderPractice();
+    };
+  } else {
+    fb.innerHTML = `<div class="fb ${q.chosen===q.answer?"ok":"no"}"><strong>${q.chosen===q.answer?L.right:L.notYet}</strong> ${explain(q, L)}</div>`;
+    act.innerHTML = `<button class="go big" id="pNext">${L.next}</button>`;
+    $("#pNext").onclick = () => { nextPractice(); renderPractice(); };
+    $("#pNext").focus();
+  }
+}
+
+/* ---------- Test (2 questions; both right = confetti; first miss ends it) ---------- */
+let TS = null;
+function renderTest(){
+  const L = t(), m = $("#main");
+  if (!TS){
+    m.innerHTML = `<h2>${L.tabs.test}</h2><p>${L.testIntro}</p><button class="go big" id="tStart">${L.startTest}</button>`;
+    $("#tStart").onclick = () => { const [a,b] = shuffle(STATIONS.map(s => s.n)); TS = {order:[a,b], i:0, q:makeQuestion(a,"test")}; renderTest(); };
+    return;
+  }
+  const q = TS.q;
+  const dots = TS.order.map((_,i) => `<i class="${i < TS.i ? "ok" : (i===TS.i ? "now" : "")}"></i>`).join("");
+  m.innerHTML = `<div class="banner test">${L.q} ${Math.min(TS.i+1,2)} ${L.of} 2<span class="dots" aria-hidden="true">${dots}</span></div>${questionHTML(q, L)}`;
+  wireChoices(q, renderTest);
+  if (q.done) return;
+  const fb = $("#qFeedback");
+  $("#qActions").innerHTML = `<button class="primary big" id="tCheck">${L.check}</button>`;
+  $("#tCheck").onclick = () => {
+    if (!q.chosen){ fb.innerHTML = `<div class="fb no">${L.pickOne}</div>`; return; }
+    q.done = true; renderTest();
+    if (q.chosen !== q.answer){
+      popup(`<h2 style="color:var(--bad)">${L.testLose}</h2><p>${explain(q, L)}</p>`, "red", [[L.tryAgain, () => { TS = null; renderTest(); }]]);
+      return;
+    }
+    if (TS.i === 0){ setTimeout(() => { TS.i = 1; TS.q = makeQuestion(TS.order[1], "test"); renderTest(); }, 700); return; }
+    TS.i = 2; renderTest(); confetti();
+    popup(`<h2 style="color:var(--ok)">${L.testWin}</h2>`, "green", [[L.tryAgain, () => { TS = null; renderTest(); }]]);
+  };
+}
+
+/* =====================================================================
+   TEST PREP — same rules as the Microscope / Food Web labs:
+   10 questions, 1 miss allowed (answer shown), 2nd miss ends it,
+   pass = 9 or 10 → confetti + certificate (name + period) → Copy.
+   ===================================================================== */
+const PREP_Q = 10, PREP_MISSES = 1;
+function startPrep(){
+  S.prep = {stage:"intro", order: shuffle(STATIONS.map(s => s.n)).slice(0, PREP_Q), i:0, misses:0, results:[], q:null, name:"", period:""};
+  renderAll();
+}
+function renderPrep(){
+  const P = S.prep, L = t(), m = $("#main");
+  if (P.stage === "intro"){
+    m.innerHTML = `<h2>${L.prep}</h2><p>${L.prepIntro}</p><button class="go big" id="prStart">${L.start}</button>`;
+    $("#prStart").onclick = () => { P.stage = "q"; P.q = makeQuestion(P.order[0], "test"); renderPrep(); };
+    return;
+  }
+  if (P.stage === "q"){
+    const q = P.q;
+    const dots = P.order.map((_,i) => `<i class="${i < P.results.length ? (P.results[i] ? "ok" : "no") : (i===P.i ? "now" : "")}"></i>`).join("");
+    m.innerHTML = `<div class="banner">${L.q} ${P.i+1} ${L.of} ${PREP_Q}<span class="dots" aria-hidden="true">${dots}</span><span>${L.missLeft}: ${PREP_MISSES - P.misses}</span></div>${questionHTML(q, L)}`;
+    wireChoices(q, renderPrep);
+    const act = $("#qActions"), fb = $("#qFeedback");
+    if (!q.done){
+      act.innerHTML = `<button class="primary big" id="prCheck">${L.check}</button>`;
+      $("#prCheck").onclick = () => {
+        if (!q.chosen){ fb.innerHTML = `<div class="fb no">${L.pickOne}</div>`; return; }
+        q.done = true; const ok = q.chosen === q.answer; P.results.push(ok);
+        if (ok) return advancePrep();
+        P.misses++;
+        if (P.misses > PREP_MISSES){ P.stage = "ended"; return renderPrep(); }
+        renderPrep();
+      };
+    } else {
+      fb.innerHTML = `<div class="fb no"><strong>${L.missOne}</strong><br>${explain(q, L)}</div>`;
+      act.innerHTML = `<button class="go big" id="prNext">${L.next}</button>`;
+      $("#prNext").onclick = advancePrep; $("#prNext").focus();
+    }
+    return;
+  }
+  if (P.stage === "ended"){
+    m.innerHTML = `<div class="cert"><h2>${L.ended}</h2><div class="fb no" style="text-align:left">${explain(P.q, L)}</div>
+      <div class="row"><button class="primary big" id="prAgain">${L.tryAgain}</button><button class="big" id="prOut">${L.leave}</button></div></div>`;
+    $("#prAgain").onclick = startPrep;
+    $("#prOut").onclick = () => { S.prep = null; renderAll(); };
+    return;
+  }
+  if (P.stage === "pass"){
+    const score = P.results.filter(Boolean).length;
+    m.innerHTML = `<div class="cert"><h2>${L.passed} ${L.yourScore}: ${score}/${PREP_Q}</h2>
+      <label for="cName">${L.name}</label><input id="cName" autocomplete="name" value="${esc(P.name)}">
+      <label for="cPer">${L.period}</label><input id="cPer" inputmode="numeric" value="${esc(P.period)}" style="width:120px">
+      <button class="go big" id="cMake">${L.makeCert}</button><div id="certOut" class="cert"></div></div>`;
+    $("#cMake").onclick = () => {
+      P.name = $("#cName").value.trim(); P.period = $("#cPer").value.trim();
+      if (!P.name){ $("#cName").focus(); return; }
+      makeCertificate(P.name, P.period, score);
+    };
+  }
+}
+function advancePrep(){
+  const P = S.prep; P.i++;
+  if (P.i >= PREP_Q){ P.stage = "pass"; renderPrep(); confetti(); return; }
+  P.q = makeQuestion(P.order[P.i], "test"); renderPrep();
+}
+$("#prepBtn").onclick = () => {
+  if (!S.prep) return startPrep();
+  if (S.prep.stage === "q" && S.prep.results.length >= 1)
+    return popup(`<p>${esc(t().confirmLeave)}</p>`, "", [[t().yes, () => { S.prep = null; renderAll(); }, "primary"], [t().no, null, " "]]);
+  S.prep = null; renderAll();
+};
+
+/* ---------- pop-up box (the artifact viewer blocks browser alerts) ---------- */
+function popup(html, tone, buttons){
+  $("#modalBox").className = "box " + (tone || "");
+  $("#modalText").innerHTML = html;
+  $("#modalBtns").innerHTML = "";
+  buttons.forEach(([label, fn, cls]) => {
+    const b = document.createElement("button"); b.textContent = label; b.className = "big " + (cls || "primary");
+    b.onclick = () => { $("#modal").hidden = true; fn && fn(); };
+    $("#modalBtns").append(b);
+  });
+  $("#modal").hidden = false; $("#modalBtns").firstChild.focus();
+}
+
+/* ---------- certificate picture ---------- */
+function makeCertificate(name, period, score){
+  const L = t(), c = document.createElement("canvas"); c.width = 1200; c.height = 800;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fffbe8"; g.fillRect(0,0,1200,800);
+  g.strokeStyle = "#f5c518"; g.lineWidth = 26; g.strokeRect(13,13,1174,774);
+  g.strokeStyle = "#0f5c57"; g.lineWidth = 4; g.strokeRect(44,44,1112,712);
+  g.strokeStyle = "#8a6420"; g.lineWidth = 5;
+  [[90,740],[1110,740]].forEach(([x,y],k) => { g.beginPath(); g.moveTo(x,y); g.bezierCurveTo(x+(k?-40:40),y-120,x+(k?30:-30),y-220,x+(k?-10:10),y-320); g.stroke(); });
+  g.textAlign = "center"; g.fillStyle = "#0f5c57";
+  g.font = "800 64px 'Bricolage Grotesque', 'Trebuchet MS', sans-serif"; g.fillText(L.certTitle, 600, 170);
+  g.fillStyle = "#14302c"; g.font = "700 76px 'Atkinson Hyperlegible', Verdana, sans-serif"; g.fillText(name, 600, 330);
+  g.font = "36px 'Atkinson Hyperlegible', Verdana, sans-serif";
+  g.fillText(L.certLine, 600, 410);
+  g.fillText(`${L.yourScore}: ${score}/${PREP_Q}` + (period ? `  ·  ${L.period} ${period}` : ""), 600, 480);
+  g.fillStyle = "#4d6964"; g.font = "28px 'Atkinson Hyperlegible', Verdana, sans-serif";
+  g.fillText("Seaweed ID Lab · " + new Date().toLocaleString(), 600, 650);
+  const out = $("#certOut");
+  out.innerHTML = `<img src="${c.toDataURL("image/png")}" alt="${esc(L.certTitle)}"><button class="primary big" id="cCopy">${L.copyCert}</button><p id="cMsg" class="note"></p>`;
+  $("#cCopy").onclick = async () => {
+    try {
+      const blob = await new Promise(r => c.toBlob(r, "image/png"));
+      await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]);
+      $("#cMsg").textContent = L.copied;
+    } catch { $("#cMsg").textContent = L.copyFallback; }
+  };
+}
+
+/* ---------- confetti ---------- */
+function confetti(){
+  if (reduceMotion) return;
+  const cv = $("#confetti"), g = cv.getContext("2d"); cv.hidden = false;
+  cv.width = innerWidth; cv.height = innerHeight;
+  const cols = ["#f5c518","#2f8a3a","#8a5a1c","#b0304a","#0f5c57"];
+  const bits = Array.from({length:170}, () => ({x:Math.random()*cv.width, y:-20-Math.random()*cv.height*0.6, vy:2+Math.random()*3, vx:-1+Math.random()*2, r:5+Math.random()*5, c:pick(cols), a:Math.random()*6}));
+  let f = 0;
+  (function step(){
+    g.clearRect(0,0,cv.width,cv.height);
+    bits.forEach(b => { b.y += b.vy; b.x += b.vx; b.a += .1; g.fillStyle = b.c; g.fillRect(b.x, b.y, b.r, b.r*0.6 + Math.abs(Math.sin(b.a))*b.r); });
+    if (++f < 240) requestAnimationFrame(step); else cv.hidden = true;
+  })();
+}
+
+/* =====================================================================
+   TEACHER: PHOTOS
+   Files go to the artifact's asset store; one db row per photo in
+   collection "photos": {station (0–12), asset, added, testOnly, name}.
+   Only editors (Jaime) can see this tab or change anything.
+   ===================================================================== */
+async function shrink(file){
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) return file;
+  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return await new Promise(r => c.toBlob(b => r(b || file), "image/jpeg", 0.85));
+}
+function renderTeacher(){
+  const m = $("#main");
+  if (!S.canEdit){ m.innerHTML = `<p>Photo uploads work on the claude.ai link only.</p>`; return; }
+  const section = (n, title) => {
+    const built = BUILTIN.filter(p => p.station === n), ups = S.uploads.filter(p => p.station === n);
+    const thumb = (p, mine) => `<div class="thumb">${p.testOnly?`<span class="badge">${TEACH.testOnly}</span>`:""}<img src="${esc(p.url)}" alt="">
+      ${mine ? `<div class="tb">${n?`<button data-flip="${esc(p.id)}">${p.testOnly?TEACH.study:TEACH.testOnly}</button>`:""}<button data-del="${esc(p.id)}">${TEACH.remove}</button></div>` : ""}</div>`;
+    return `<section class="tstation"><h3>${esc(title)}</h3>
+      ${built.length ? `<div class="note">${TEACH.builtin}</div><div class="thumbs">${built.map(p => thumb(p,false)).join("")}</div>` : ""}
+      <div class="note">${TEACH.yours}</div>
+      <div class="thumbs">${ups.length ? ups.map(p => thumb(p,true)).join("") : `<span class="note">${TEACH.none}</span>`}</div>
+      <div class="row">${n===0?`<label class="sr" for="nm0">${TEACH.nameHint}</label><input type="text" id="nm0" placeholder="${TEACH.nameHint}" style="min-width:min(260px,100%)">`:""}
+        <label class="primary uplabel" for="up${n}">${TEACH.add}</label>
+        <input id="up${n}" type="file" accept="image/*" multiple hidden data-up="${n}">
+        ${n?`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="to${n}"> ${TEACH.testOnly}</label>`:""}
+        <span class="note" id="upMsg${n}"></span></div></section>`;
+  };
+  m.innerHTML = `<h2>${t().tabs.teacher}</h2><p class="note">${TEACH.intro}</p>${S.photoStatus==="loading"?`<p>${TEACH.loading}</p>`:""}
+    ${STATIONS.map(st => section(st.n, `Station ${st.n}: ${st.common}`)).join("")}${section(0, TEACH.other)}`;
+  m.querySelectorAll("[data-up]").forEach(inp => inp.onchange = async () => {
+    const n = +inp.dataset.up, msg = $("#upMsg"+n), files = [...inp.files];
+    const testOnly = n === 0 ? true : $("#to"+n).checked, name = n === 0 ? ($("#nm0").value || "").trim().slice(0,80) : "";
+    for (let i = 0; i < files.length; i++){
+      msg.textContent = `${TEACH.uploading} ${i+1}/${files.length}`;
+      try {
+        const res = await S.assets.upload(await shrink(files[i]));
+        await S.db.collection("photos").add({station:n, asset:res.id, added:Date.now(), testOnly, name});
+      } catch (e) { msg.textContent = (e && e.message) || "Upload failed. Try a smaller JPG or PNG."; return; }
+    }
+    msg.textContent = `${TEACH.added}: ${files.length}`;
+  });
+  m.querySelectorAll("[data-flip]").forEach(b => b.onclick = async () => {
+    const p = S.uploads.find(x => x.id === b.dataset.flip); if (!p) return;
+    b.disabled = true; try { await S.db.doc("photos/" + p.id).update({testOnly: !p.testOnly}); } catch { b.disabled = false; }
+  });
+  m.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = TEACH.sure; return; }
+    const p = S.uploads.find(x => x.id === b.dataset.del); if (!p) return;
+    b.disabled = true;
+    try { await S.db.doc("photos/" + p.id).delete(); await S.assets.delete(p.asset).catch(() => {}); } catch { b.disabled = false; }
+  });
+}
+
+/* ---------- connect to the artifact's photo store (claude.ai only) ---------- */
+async function connectPhotos(){
+  if (!window.claude?.use) return;           // GitHub Pages copy: built-in photos only
+  const db = await window.claude.use("db");
+  if (!db) return;
+  S.db = db; S.photoStatus = "loading";
+  const user = await window.claude.use("user");
+  S.canEdit = (await user?.canEdit?.()) ?? false;
+  if (S.canEdit) S.assets = await window.claude.use("assets");
+  if (!S.assets) S.canEdit = false;
+  renderTabs();
+  const timer = setTimeout(() => { S.photoStatus = "off"; }, 10000);
+  db.collection("photos").onSnapshot(snap => {
+    clearTimeout(timer); S.photoStatus = "on";
+    S.uploads = snap.docs.map(d => { const v = d.data() || {}; const a = String(v.asset||"");
+        return {id:d.id, station:+v.station, asset:a, url:"/_blob/" + encodeURIComponent(a), added:+v.added||0, testOnly:!!v.testOnly, name:String(v.name||"").slice(0,80)}; })
+      .filter(p => p.asset && p.station >= 0 && p.station <= 12)
+      .sort((a,b) => a.added - b.added);
+    // redraw only views that are safe to redraw (never in the middle of a question)
+    if (!S.prep && (S.tab === "stations" || S.tab === "teacher")) renderAll(); else renderTabs();
+  }, () => { clearTimeout(timer); S.photoStatus = "off"; });
+}
+
+/* ---------- language + theme ---------- */
+$("#lang").value = S.lang;
+$("#lang").onchange = () => { S.lang = $("#lang").value; store.set("sw-lang", S.lang); renderAll(); };
+$("#themeBtn").onclick = () => {
+  const root = document.documentElement, cur = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  root.dataset.theme = cur === "dark" ? "light" : "dark";
+};
+renderAll();
+connectPhotos();
+</script>
+
+</body></html>
