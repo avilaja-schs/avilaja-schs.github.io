@@ -30,7 +30,7 @@ The block is identical everywhere; only the settings on `<div id="kit-bar" ...>`
 | GC-practice | — | none |
 | experimental-design | — | none |
 | video-response | — | always |
-| avilaja-schs.github.io (this home page) | — | kit (All tools link hidden) |
+| avilaja-schs.github.io (home site) | no bar since Dec 5, 2026: the class website (Home / Biology / Marine Biology) has its own top menu | — |
 | Food-webs, Population-Ecology, sampling-methods | — (bar re-added Dec 5, 2026) | tool / tool / kit |
 | microscope | — | tool |
 | HAB | — | tool |
@@ -48,3 +48,9 @@ The block is identical everywhere; only the settings on `<div id="kit-bar" ...>`
 - The bar's Dark mode button is English only.
 - Several tools are missing `<!doctype html>`; not added yet (it can shift layouts).
 - sampling-methods and population-estimating appear to be two versions of Sample & Estimate.
+
+## Class website + "All tools" (Dec 5, 2026)
+- The home site is built by `build_site.py` (lists of labs, units and This week at the top). Edit the lists, run `python3 build_site.py`, commit index.html, biology/, marine-biology/.
+- Lab pictures live in `thumbs/<repo>.jpg` (640x400). A lab with no picture shows its emoji.
+- In every tool's kit script, "All tools" now goes **back** to the class page the student came from (Home, Biology or Marine Biology) when they arrived from the site; otherwise it opens the home page. Organism of the Week slides have their own "← Back" button doing the same.
+- TEST PREP labs also carry the "SCORE SEND v1" block (sends passing scores to the Lab Scores sheet via score-collector/Code.gs).

@@ -3,139 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Science Tools</title>
+<title>Mr. Avila&#x27;s Science</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&display=swap">
 <style>
-/* Home page for every classroom tool. Same colors and font as the tools (Lexend, teal #0a7584).
-   To add a tool: copy one <a class="tool"> card and change the emoji, name, description and link. */
-:root { --bg: #eaf2f3; --surface: #ffffff; --ink: #10303b; --muted: #557481; --line: #c6d9de; --accent: #0a7584; --soon: #8aa3ab;
-  --font: "Lexend", "Segoe UI", system-ui, sans-serif; color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0b1b21; --surface: #11262e; --ink: #e2eff2; --muted: #8fb0ba; --line: #24434d; --accent: #3ec1d0; --soon: #5f7d86; color-scheme: dark; } }
-:root[data-theme="dark"] { --bg: #0b1b21; --surface: #11262e; --ink: #e2eff2; --muted: #8fb0ba; --line: #24434d; --accent: #3ec1d0; --soon: #5f7d86; color-scheme: dark; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.5; }
-#kit-bar .kit-home { display: none !important; }
-main { max-width: 1100px; margin: 0 auto; padding: 28px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); }
-h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
-.lead { margin: 6px 0 0; color: var(--muted); }
-.group { margin-top: 32px; }
-.thisweek { margin-top: 20px; padding: 14px 16px 16px; border: 2px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
-.thisweek h2 { margin-top: 0; }
-.thisweek .tool { border-color: var(--accent); }
-h2 { font-size: 1.2rem; margin: 0; }
-.gsub { margin: 2px 0 12px; color: var(--muted); font-size: 0.95rem; }
-.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
-.tool { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; min-height: 88px; }
-a.tool:hover { border-color: var(--accent); }
-a.tool:focus-visible { outline: 3px solid #f4a23c; outline-offset: 2px; }
-.emo { font-size: 1.8rem; line-height: 1; flex: none; width: 2.2rem; text-align: center; padding-top: 2px; }
-.txt { display: flex; flex-direction: column; gap: 2px; }
-.name { font-weight: 500; font-size: 1.05rem; }
-a.tool .name { color: var(--accent); }
-.desc { color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
-.tool.soon { border-style: dashed; }
-.tool.soon .emo { filter: grayscale(1); opacity: 0.6; }
-.tool.soon .name { color: var(--soon); }
-.badge { align-self: flex-start; margin-top: 4px; font-size: 0.75rem; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); }
+:root{--bg:#f3f7f6;--surface:#fff;--ink:#10303b;--muted:#557481;--line:#d3e1e4;--accent:#0a7584;--font:"Lexend","Segoe UI",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1b21;--surface:#11262e;--ink:#e2eff2;--muted:#8fb0ba;--line:#24434d;--accent:#3ec1d0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0b1b21;--surface:#11262e;--ink:#e2eff2;--muted:#8fb0ba;--line:#24434d;--accent:#3ec1d0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.55}
+a{color:var(--accent)}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+/* top bar */
+.site-head{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.site-head .wrap{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;min-height:60px;padding-top:6px;padding-bottom:6px}
+.brand{font-weight:700;font-size:1.1rem;color:var(--ink);text-decoration:none;margin-right:auto}
+.nav{display:flex;gap:4px;flex-wrap:wrap}
+.nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:8px 12px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center}
+.nav a:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.nav a[aria-current=page]{background:var(--accent);color:#fff}
+:root[data-theme=dark] .nav a[aria-current=page]{color:#06201d}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nav a[aria-current=page]{color:#06201d}}
+/* hero */
+.hero{padding:44px 0 30px}
+.hero h1{font-size:clamp(2rem,5vw,3rem);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.hero p{margin:0;color:var(--muted);font-size:1.1rem;max-width:62ch}
+.sec-hero{background:var(--sec);color:#fff;padding:40px 0 34px}
+.sec-hero h1{font-size:clamp(2rem,5vw,3rem);margin:0 0 8px;line-height:1.1}
+.sec-hero p{margin:0;opacity:.92;font-size:1.1rem}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.jump a{color:#fff;text-decoration:none;border:1.5px solid rgba(255,255,255,.6);border-radius:999px;padding:6px 14px;font-size:.92rem;min-height:40px;display:inline-flex;align-items:center}
+.jump a:hover{background:rgba(255,255,255,.15)}
+/* class doors on home */
+.doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin:8px 0 10px}
+.door{display:block;text-decoration:none;color:#fff;background:var(--sec);border-radius:18px;padding:26px 24px 22px;position:relative;overflow:hidden;min-height:190px}
+.door .big{font-size:3rem;line-height:1}
+.door h2{margin:10px 0 4px;font-size:1.7rem}
+.door p{margin:0 0 14px;opacity:.92}
+.door .go{font-weight:700}
+.door:hover .go{text-decoration:underline}
+.door:focus-visible,.lab a:focus-visible,.nav a:focus-visible{outline:3px solid #f4a23c;outline-offset:3px}
+/* this week */
+.week{background:color-mix(in srgb,#f5c518 16%,var(--surface));border:2px solid #e2b007;border-radius:16px;padding:18px 20px;margin:26px 0}
+.week h2{margin:0 0 4px;font-size:1.3rem}
+.week ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.week li a{font-weight:500;font-size:1.05rem}
+.week .cls{font-size:.85rem;color:var(--muted)}
+/* units + labs */
+.unit{padding:34px 0 6px;scroll-margin-top:72px}
+.unit>h2{font-size:1.6rem;margin:0;color:var(--sec-ink)}
+.unit>p.u{margin:2px 0 16px;color:var(--muted)}
+.labs{display:flex;flex-direction:column;gap:16px}
+.lab{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;align-items:center}
+@media (max-width:680px){.lab{grid-template-columns:1fr}}
+.lab .pic{display:block;border-radius:10px;overflow:hidden;aspect-ratio:16/10;background:color-mix(in srgb,var(--sec) 14%,var(--surface));border:1px solid var(--line)}
+.lab .pic img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block}
+.lab .pic .tile{width:100%;height:100%;display:grid;place-items:center;font-size:4rem}
+.lab h3{margin:0 0 4px;font-size:1.3rem}
+.lab h3 a{color:var(--ink);text-decoration:none}
+.lab h3 a:hover{color:var(--sec-ink);text-decoration:underline}
+.lab p{margin:0 0 10px;color:var(--muted)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tag{font-size:.78rem;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted)}
+.tag.prep{background:#f5c518;border-color:#c79d00;color:#2b2200;font-weight:700}
+.open{display:inline-flex;align-items:center;gap:6px;background:var(--sec);color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 16px;min-height:44px}
+.open:hover{filter:brightness(1.1)}
+.site-foot{margin-top:48px;border-top:1px solid var(--line);padding:22px 0 40px;color:var(--muted);font-size:.9rem}
 </style>
 </head>
-<body>
-<!-- ===== TOOL KIT v1 START (same block in every tool; only the data-* settings on #kit-bar change) =====
-     data-repo  = this tool's GitHub repo (for the teacher-only Edit code link)
-     data-adopt = the tool's own controls to move into the bar (CSS selectors); a selector ending in "+" also hides the spot it came from
-     data-dark  = tool (tool has its own dark button) | kit (bar adds one) | none (tool has no dark mode) | always (tool is always dark) -->
-<style id="kit-v1-css">
-#kit-bar { --kit-bg: #0a7584; --kit-ink: #ffffff; --kit-line: rgba(255,255,255,0.55); --kit-edit-bg: #ece3f7; --kit-edit-ink: #3b2160;
-  background: var(--kit-bg); color: var(--kit-ink); font-family: "Lexend", "Segoe UI", system-ui, sans-serif; font-size: 0.9rem; line-height: 1.3; text-align: left;
-  padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-sizing: border-box; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #kit-bar:not([data-dark="none"]) { --kit-bg: #0e3a44; --kit-ink: #e2eff2; --kit-line: rgba(226,239,242,0.45); --kit-edit-bg: #3a2a55; --kit-edit-ink: #eadcff; } }
-:root[data-theme="dark"] #kit-bar:not([data-dark="none"]), #kit-bar[data-dark="always"] { --kit-bg: #0e3a44; --kit-ink: #e2eff2; --kit-line: rgba(226,239,242,0.45); --kit-edit-bg: #3a2a55; --kit-edit-ink: #eadcff; }
-#kit-bar * { box-sizing: border-box; }
-#kit-bar .kit-row { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-#kit-bar .kit-home { color: var(--kit-ink); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;
-  min-height: 34px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--kit-line); }
-#kit-bar .kit-home:hover { background: rgba(255,255,255,0.12); }
-#kit-bar .kit-spacer { flex: 1; }
-#kit-slot { display: contents; }
-#kit-bar button { background: transparent !important; color: var(--kit-ink) !important; border: 1px solid var(--kit-line) !important;
-  font: inherit !important; font-weight: 400 !important; min-height: 34px; padding: 4px 12px !important; border-radius: 8px !important; cursor: pointer; margin: 0 !important; box-shadow: none !important; }
-#kit-bar .kit-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--kit-line); border-radius: 8px; overflow: hidden; background: transparent; margin: 0; padding: 0; }
-#kit-bar .kit-seg button { border: 0 !important; border-radius: 0 !important; }
-#kit-bar .kit-seg button + button { border-left: 1px solid var(--kit-line) !important; }
-#kit-bar .kit-seg [aria-pressed="true"] { background: var(--kit-ink) !important; color: var(--kit-bg) !important; font-weight: 500 !important; }
-#kit-bar .kit-edit { display: none; background: var(--kit-edit-bg); color: var(--kit-edit-ink); text-decoration: none; font-weight: 500;
-  min-height: 34px; padding: 6px 12px; border-radius: 8px; align-items: center; gap: 6px; }
-#kit-bar.kit-teacher .kit-edit { display: inline-flex; }
-#kit-bar a:focus-visible, #kit-bar button:focus-visible { outline: 3px solid #f4a23c !important; outline-offset: 2px; }
-@media print { #kit-bar { display: none; } }
-</style>
-<div id="kit-bar" data-repo="avilaja-schs.github.io" data-adopt="" data-dark="kit">
-  <div class="kit-row">
-    <a class="kit-home" href="https://avilaja-schs.github.io/"><span aria-hidden="true">&#8592;</span> All tools</a>
-    <span class="kit-spacer"></span>
-    <span id="kit-slot"></span>
-    <a class="kit-edit" id="kit-edit" target="_blank" rel="noopener" title="Teacher only: opens this tool's code on GitHub"><span aria-hidden="true">&#9998;</span> Edit code</a>
-  </div>
-</div>
-<script id="kit-v1-js">
-(function () {
-  var KEY = "avila-teacher", CODE = "scavila", THEME = "avila-theme";
-  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
-  var root = document.documentElement;
-  // kit dark button: apply the saved choice before the page draws
-  var barEarly = document.getElementById("kit-bar");
-  // stretch the bar edge to edge even when the tool's page has its own margins/padding
-  if (barEarly && document.body) {
-    var cs = getComputedStyle(document.body), n = function (v) { return parseFloat(v) || 0; };
-    var t = n(cs.marginTop) + n(cs.paddingTop), l = n(cs.marginLeft) + n(cs.paddingLeft), r = n(cs.marginRight) + n(cs.paddingRight);
-    if (t || l || r) barEarly.style.margin = (-t) + "px " + (-r) + "px " + t + "px " + (-l) + "px";
-  }
-  if (barEarly && barEarly.getAttribute("data-dark") === "kit") { var saved = store(THEME); if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved); }
-  function start() {
-    var bar = document.getElementById("kit-bar"); if (!bar) return;
-    var slot = document.getElementById("kit-slot");
-    document.getElementById("kit-edit").href = "https://github.com/avilaja-schs/" + bar.getAttribute("data-repo") + "/edit/main/index.html";
-    // move the tool's own controls into the bar; their click handlers come along with them
-    (bar.getAttribute("data-adopt") || "").split(/\s+/).forEach(function (entry) {
-      if (!entry) return;
-      var hideFrom = entry.slice(-1) === "+", sel = hideFrom ? entry.slice(0, -1) : entry, el;
-      try { el = document.querySelector(sel); } catch (e) { return; }
-      if (!el) return;
-      var from = el.parentElement;
-      if (el.tagName !== "BUTTON" && el.querySelectorAll("button").length > 1) el.classList.add("kit-seg");
-      slot.appendChild(el);
-      if (hideFrom && from && from !== document.body) from.style.display = "none";
-    });
-    if (bar.getAttribute("data-dark") === "kit") {
-      var b = document.createElement("button"); b.type = "button"; b.id = "kit-theme";
-      var isDark = function () { var t = root.getAttribute("data-theme"); return t ? t === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); };
-      var label = function () { b.textContent = isDark() ? "\u2600 Light mode" : "\u263E Dark mode"; };
-      b.addEventListener("click", function () { var next = isDark() ? "light" : "dark"; root.setAttribute("data-theme", next); store(THEME, next); label(); });
-      label(); slot.insertBefore(b, slot.firstChild);
-    }
-    var on = store(KEY) === "1";
-    function show() { bar.classList.toggle("kit-teacher", on); }
-    show();
-    // typing the teacher code anywhere turns the Edit link on; typing it again turns it off
-    var typed = "";
-    document.addEventListener("keydown", function (e) {
-      if (!e.key || e.key.length !== 1) return;
-      typed = (typed + e.key.toLowerCase()).slice(-CODE.length);
-      if (typed === CODE) { on = !on; store(KEY, on ? "1" : null); typed = ""; show(); }
-    });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-})();
-</script>
-<!-- ===== TOOL KIT v1 END ===== -->
-
-<main>
-  <h1>Science Tools</h1>
-  <p class="lead">Pick a tool to get started. Every tool has an “All tools” button that brings you back here.</p>
-  <!-- THIS WEEK: change these cards to feature different tools -->
-  <section class="group thisweek" aria-labelledby="tw-h"><h2 id="tw-h">⭐ This week</h2><p class="gsub">Start here. These are the tools we are using in class right now.</p><div class="grid"><a class="tool" href="https://avilaja-schs.github.io/seaweed-id/"><span class="emo" aria-hidden="true">🌿</span><span class="txt"><span class="name">Seaweed ID Lab</span><span class="desc">Name the phylum and common name of 12 seaweeds.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/HAB/"><span class="emo" aria-hidden="true">🦠</span><span class="txt"><span class="name">Harmful Algal Blooms</span><span class="desc">6 toxic algae, where they bloom, and which animals they hurt.</span></span></a></div></section>
-  <section class="group"><h2>Measuring in the lab</h2><p class="gsub">Read instruments carefully and turn measurements into answers.</p><div class="grid"><a class="tool" href="https://avilaja-schs.github.io/GC-practice/"><span class="emo" aria-hidden="true">📏</span><span class="txt"><span class="name">Graduated Cylinder Lab</span><span class="desc">Read the volume at the bottom of the meniscus.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/G-cylinder-water-displacement-/"><span class="emo" aria-hidden="true">🧪</span><span class="txt"><span class="name">Displacement Lab</span><span class="desc">Find an object's volume by how much the water rises.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/density/"><span class="emo" aria-hidden="true">🧊</span><span class="txt"><span class="name">Density Lab</span><span class="desc">Drop blocks in water. Measure mass and volume, find density.</span></span></a><div class="tool soon" aria-disabled="true"><span class="emo" aria-hidden="true">🔎</span><span class="txt"><span class="name">Density Detective</span><span class="desc">Density word problems with units.</span><span class="badge">Coming soon</span></span></div><a class="tool" href="https://avilaja-schs.github.io/cohesion-adhesion-simulation/"><span class="emo" aria-hidden="true">🪙</span><span class="txt"><span class="name">Drops on a Penny</span><span class="desc">How many drops fit on a penny? Cohesion and adhesion up close.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/salinity/"><span class="emo" aria-hidden="true">🧂</span><span class="txt"><span class="name">Salinity Scale-Up</span><span class="desc">Draw the problem, scale it, find the salinity.</span></span></a></div></section><section class="group"><h2>Oceans</h2><p class="gsub">Currents, gyres, and the seas they connect.</p><div class="grid"><a class="tool" href="https://avilaja-schs.github.io/Oceans-Seas-and-Currents/"><span class="emo" aria-hidden="true">🌊</span><span class="txt"><span class="name">Ocean Currents & Gyres</span><span class="desc">Find each current on a spinning globe.</span></span></a><div class="tool soon" aria-disabled="true"><span class="emo" aria-hidden="true">🚢</span><span class="txt"><span class="name">Ocean Battleship</span><span class="desc">Two-player map battle: name it, click it, fire.</span><span class="badge">Coming soon</span></span></div></div></section><section class="group"><h2>Ocean life</h2><p class="gsub">Seaweeds, algal blooms, and the organisms that live in the sea.</p><div class="grid"><a class="tool" href="https://avilaja-schs.github.io/seaweed-id/"><span class="emo" aria-hidden="true">🌿</span><span class="txt"><span class="name">Seaweed ID Lab</span><span class="desc">Name the phylum and common name of 12 seaweeds.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/HAB/"><span class="emo" aria-hidden="true">🦠</span><span class="txt"><span class="name">Harmful Algal Blooms</span><span class="desc">6 toxic algae, where they bloom, and which animals they hurt.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/marine-organism-of-the-week/"><span class="emo" aria-hidden="true">🐙</span><span class="txt"><span class="name">Marine Organism of the Week</span><span class="desc">A new ocean organism to meet each week.</span></span></a></div></section><section class="group"><h2>Cells and genetics</h2><p class="gsub">Use a microscope and predict how traits are passed on.</p><div class="grid"><a class="tool" href="https://avilaja-schs.github.io/microscope/"><span class="emo" aria-hidden="true">🔬</span><span class="txt"><span class="name">Microscope 3D Lab</span><span class="desc">Learn the parts and focus a microscope step by step.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/AP-biology-genetics/"><span class="emo" aria-hidden="true">🫛</span><span class="txt"><span class="name">Genetics Detective</span><span class="desc">Alleles, genotypes, phenotypes, and Punnett squares.</span></span></a></div></section><section class="group"><h2>Living things and populations</h2><p class="gsub">Food webs, energy, and how populations grow and shrink.</p><div class="grid"><a class="tool" href="https://avilaja-schs.github.io/Food-webs/"><span class="emo" aria-hidden="true">🦈</span><span class="txt"><span class="name">Food Web Detective</span><span class="desc">Count trophic levels and follow the energy.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/Population-Ecology/"><span class="emo" aria-hidden="true">🦌</span><span class="txt"><span class="name">Population Detective</span><span class="desc">Births, deaths, J and S curves, carrying capacity.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/sampling-methods/"><span class="emo" aria-hidden="true">🐟</span><span class="txt"><span class="name">Sample & Estimate</span><span class="desc">Count a few, estimate the whole population.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/population-estimating/"><span class="emo" aria-hidden="true">🐢</span><span class="txt"><span class="name">Sample & Estimate</span><span class="desc">Count a few, estimate the whole population.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/bio-organims-of-the-week/"><span class="emo" aria-hidden="true">🦋</span><span class="txt"><span class="name">Biology Organism of the Week</span><span class="desc">A new living thing to meet each week.</span></span></a><div class="tool soon" aria-disabled="true"><span class="emo" aria-hidden="true">🌿</span><span class="txt"><span class="name">Photosynthesis Lab</span><span class="desc">Light, depth, and oxygen in plants and algae.</span><span class="badge">Coming soon</span></span></div></div></section><section class="group"><h2>Thinking like a scientist</h2><p class="gsub">Plan experiments and explain your ideas.</p><div class="grid"><a class="tool" href="https://avilaja-schs.github.io/experimental-design/"><span class="emo" aria-hidden="true">🧬</span><span class="txt"><span class="name">Experimental Design</span><span class="desc">Find the variable that changed, the one measured, and the groups.</span></span></a><a class="tool" href="https://avilaja-schs.github.io/video-response/"><span class="emo" aria-hidden="true">🎥</span><span class="txt"><span class="name">Video Submission</span><span class="desc">Record and turn in a video response.</span></span></a></div></section>
-</main>
+<body><header class="site-head"><div class="wrap"><a class="brand" href="">🔬 Mr. Avila&#x27;s Science</a><nav class="nav" aria-label="Main"><a href="" aria-current=page>Home</a><a href="biology/">Biology</a><a href="marine-biology/">Marine Biology</a></nav></div></header><style>.s-biology{--sec-ink:#2e7d4f}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .s-biology{--sec-ink:#7fd39a}}:root[data-theme=dark] .s-biology{--sec-ink:#7fd39a}.s-marine-biology{--sec-ink:#0a6a8a}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .s-marine-biology{--sec-ink:#5cc6e0}}:root[data-theme=dark] .s-marine-biology{--sec-ink:#5cc6e0}</style><main class="wrap"><section class="hero"><h1>Welcome to Mr. Avila's science labs</h1><p>Pick your class to find practice labs, simulations and test prep. Everything works on a phone or Chromebook.</p></section><div class="doors"><a class="door" href="biology/" style="--sec:#2e7d4f"><span class="big" aria-hidden="true">🧬</span><h2>Biology</h2><p>Cells, genetics, ecology, and how scientists ask questions.</p><span class="go">Go to Biology →</span></a><a class="door" href="marine-biology/" style="--sec:#0a6a8a"><span class="big" aria-hidden="true">🌊</span><h2>Marine Biology</h2><p>The properties of seawater, how the ocean moves, and the life it holds.</p><span class="go">Go to Marine Biology →</span></a></div><section class="week" aria-labelledby="wk"><h2 id="wk">⭐ This week</h2><div>Start here. These are the labs we are using in class right now.</div><ul><li><a href="https://avilaja-schs.github.io/microscope/">🔬 Microscope 3D Lab</a> <span class="cls">· Biology</span></li><li><a href="https://avilaja-schs.github.io/seaweed-id/">🌿 Seaweed ID Lab</a> <span class="cls">· Marine Biology</span></li><li><a href="https://avilaja-schs.github.io/HAB/">🦠 Harmful Algal Blooms</a> <span class="cls">· Marine Biology</span></li></ul></section></main><footer class="site-foot"><div class="wrap">Every lab works on a phone or Chromebook, no sign-in needed. Labs marked <b>TEST PREP</b> send your passing score to Mr. Avila.</div></footer>
 </body>
 </html>
