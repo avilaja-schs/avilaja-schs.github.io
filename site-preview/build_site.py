@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds Ms. Avila's class website (Home, Biology, Marine Biology) from the lists below.
+Builds Mr. Avila's class website (Home, Biology, Marine Biology) from the lists below.
 
 To change the site, edit the lists and run:  python3 build_site.py
  - THIS_WEEK: which labs show in the "This week" box on each page
@@ -12,7 +12,7 @@ import html, os
 
 BASE = "https://avilaja-schs.github.io/"
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE_TITLE = "Ms. Avila's Science"
+SITE_TITLE = "Mr. Avila's Science"
 
 # slug = the lab's folder on the site (avilaja-schs.github.io/<slug>/)
 LABS = {
@@ -68,7 +68,7 @@ SECTIONS = {
     units=[
       ("Water and lab skills", "Measure carefully and see what makes water special.", ["GC-practice", "G-cylinder-water-displacement-", "density", "cohesion-adhesion-simulation", "salinity"]),
       ("Ocean systems", "Currents, gyres, and the seas they connect.", ["Oceans-Seas-and-Currents"]),
-      ("Ocean life", "Seaweeds, algal blooms, and marine food webs.", ["seaweed-id", "HAB", "Food-webs"]),
+      ("Ocean life", "Seaweeds, algal blooms, marine food webs, and counting populations with mark and recapture.", ["seaweed-id", "HAB", "Food-webs", "sampling-methods"]),
       ("Every week", "", ["marine-organism-of-the-week", "video-response"]),
     ]),
 }
@@ -162,7 +162,7 @@ def topbar(rel, current):
     return f'<header class="site-head"><div class="wrap"><a class="brand" href="{rel}">🔬 {e(SITE_TITLE)}</a><nav class="nav" aria-label="Main">{nav}</nav></div></header>'
 
 def foot():
-    return '<footer class="site-foot"><div class="wrap">Every lab works on a phone or Chromebook, no sign-in needed. Labs marked <b>TEST PREP</b> send your passing score to Ms. Avila.</div></footer>\n</body>\n</html>\n'
+    return '<footer class="site-foot"><div class="wrap">Every lab works on a phone or Chromebook, no sign-in needed. Labs marked <b>TEST PREP</b> send your passing score to Mr. Avila.</div></footer>\n</body>\n</html>\n'
 
 def pic(slug, rel):
     L = LABS[slug]
@@ -205,7 +205,7 @@ def home():
         f'<h2>{e(S["title"])}</h2><p>{e(S["blurb"])}</p><span class="go">Go to {e(S["title"])} →</span></a>'
         for k, S in SECTIONS.items())
     body = (topbar("", "home") + f'<style>{DARK_FIX}</style><main class="wrap">'
-            '<section class="hero"><h1>Welcome to Ms. Avila\'s science labs</h1>'
+            '<section class="hero"><h1>Welcome to Mr. Avila\'s science labs</h1>'
             '<p>Pick your class to find practice labs, simulations and test prep. Everything works on a phone or Chromebook.</p></section>'
             f'<div class="doors">{doors}</div>{week_box(list(SECTIONS), "", True)}</main>')
     write("index.html", head(SITE_TITLE, "") + body + foot())
