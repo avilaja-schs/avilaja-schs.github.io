@@ -36,6 +36,8 @@ LABS = {
      desc="How many drops fit on a penny? Zoom in to see cohesion, adhesion and surface tension."),
   "salinity": dict(name="Salinity Scale-Up", emo="🧂", tags=["Math practice"],
      desc="Draw the problem, scale it up, and find the salinity of seawater in ppt."),
+  "cell-explorer": dict(name="Cell Explorer Lab", emo="🧫", tags=["TEST PREP", "EN · ES · VI"],
+     desc="Explore animal, plant and bacterial cells. Zoom into the nucleus, membrane, mitochondria and chloroplasts, compare cells, tour Cell City, and follow a protein."),
   "microscope": dict(name="Microscope 3D Lab", emo="🔬", tags=["TEST PREP", "EN · ES · VI"],
      desc="Turn a 3D microscope, find each part, and learn the steps to focus a slide."),
   "AP-biology-genetics": dict(name="Genetics Detective", emo="🫛", tags=["TEST PREP", "EN · ES · VI"],
@@ -58,6 +60,7 @@ SECTIONS = {
     blurb="Cells, genetics, ecology, and how scientists ask questions.",
     units=[
       ("Science skills", "Plan a fair test and use a microscope.", ["experimental-design", "microscope", "GC-practice", "G-cylinder-water-displacement-"]),
+      ("Cells", "The parts of animal, plant and bacterial cells and what each one does.", ["cell-explorer"]),
       ("Genetics", "How traits pass from parents to offspring.", ["AP-biology-genetics"]),
       ("Ecology", "Food webs, populations, and how we count them.", ["Food-webs", "Population-Ecology", "sampling-methods"]),
       ("Every week", "", ["bio-organims-of-the-week", "video-response"]),
