@@ -1,101 +1,5 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<!-- ===== TOOL KIT v1 START (same block in every tool; only the data-* settings on #kit-bar change) =====
-     data-repo  = this tool's GitHub repo (for the teacher-only Edit code link)
-     data-adopt = the tool's own controls to move into the bar (CSS selectors); a selector ending in "+" also hides the spot it came from
-     data-dark  = tool (tool has its own dark button) | kit (bar adds one) | none (tool has no dark mode) | always (tool is always dark) -->
-<style id="kit-v1-css">
-#kit-bar { --kit-bg: #0a7584; --kit-ink: #ffffff; --kit-line: rgba(255,255,255,0.55); --kit-edit-bg: #ece3f7; --kit-edit-ink: #3b2160;
-  background: var(--kit-bg); color: var(--kit-ink); font-family: "Lexend", "Segoe UI", system-ui, sans-serif; font-size: 0.9rem; line-height: 1.3; text-align: left;
-  padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-sizing: border-box; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #kit-bar:not([data-dark="none"]) { --kit-bg: #0e3a44; --kit-ink: #e2eff2; --kit-line: rgba(226,239,242,0.45); --kit-edit-bg: #3a2a55; --kit-edit-ink: #eadcff; } }
-:root[data-theme="dark"] #kit-bar:not([data-dark="none"]), #kit-bar[data-dark="always"] { --kit-bg: #0e3a44; --kit-ink: #e2eff2; --kit-line: rgba(226,239,242,0.45); --kit-edit-bg: #3a2a55; --kit-edit-ink: #eadcff; }
-#kit-bar * { box-sizing: border-box; }
-#kit-bar .kit-row { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-#kit-bar .kit-home { color: var(--kit-ink); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;
-  min-height: 34px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--kit-line); }
-#kit-bar .kit-home:hover { background: rgba(255,255,255,0.12); }
-#kit-bar .kit-spacer { flex: 1; }
-#kit-slot { display: contents; }
-#kit-bar button { background: transparent !important; color: var(--kit-ink) !important; border: 1px solid var(--kit-line) !important;
-  font: inherit !important; font-weight: 400 !important; min-height: 34px; padding: 4px 12px !important; border-radius: 8px !important; cursor: pointer; margin: 0 !important; box-shadow: none !important; }
-#kit-bar .kit-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--kit-line); border-radius: 8px; overflow: hidden; background: transparent; margin: 0; padding: 0; }
-#kit-bar .kit-seg button { border: 0 !important; border-radius: 0 !important; }
-#kit-bar .kit-seg button + button { border-left: 1px solid var(--kit-line) !important; }
-#kit-bar .kit-seg [aria-pressed="true"] { background: var(--kit-ink) !important; color: var(--kit-bg) !important; font-weight: 500 !important; }
-#kit-bar .kit-edit { display: none; background: var(--kit-edit-bg); color: var(--kit-edit-ink); text-decoration: none; font-weight: 500;
-  min-height: 34px; padding: 6px 12px; border-radius: 8px; align-items: center; gap: 6px; }
-#kit-bar.kit-teacher .kit-edit { display: inline-flex; }
-#kit-bar a:focus-visible, #kit-bar button:focus-visible { outline: 3px solid #f4a23c !important; outline-offset: 2px; }
-@media print { #kit-bar { display: none; } }
-</style>
-<div id="kit-bar" data-repo="avilaja-schs.github.io/edit/main/seaweed-id/index.html?" data-adopt="" data-dark="tool">
-  <div class="kit-row">
-    <a class="kit-home" href="https://avilaja-schs.github.io/"><span aria-hidden="true">&#8592;</span> All tools</a>
-    <span class="kit-spacer"></span>
-    <span id="kit-slot"></span>
-    <a class="kit-edit" id="kit-edit" target="_blank" rel="noopener" title="Teacher only: opens this tool's code on GitHub"><span aria-hidden="true">&#9998;</span> Edit code</a>
-  </div>
-</div>
-<script id="kit-v1-js">
-(function () {
-  var KEY = "avila-teacher", CODE = "scavila", THEME = "avila-theme";
-  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
-  var root = document.documentElement;
-  // kit dark button: apply the saved choice before the page draws
-  var barEarly = document.getElementById("kit-bar");
-  // stretch the bar edge to edge even when the tool's page has its own margins/padding
-  if (barEarly && document.body) {
-    var cs = getComputedStyle(document.body), n = function (v) { return parseFloat(v) || 0; };
-    var t = n(cs.marginTop) + n(cs.paddingTop), l = n(cs.marginLeft) + n(cs.paddingLeft), r = n(cs.marginRight) + n(cs.paddingRight);
-    if (t || l || r) barEarly.style.margin = (-t) + "px " + (-r) + "px " + t + "px " + (-l) + "px";
-  }
-  if (barEarly && barEarly.getAttribute("data-dark") === "kit") { var saved = store(THEME); if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved); }
-  function start() {
-    var bar = document.getElementById("kit-bar"); if (!bar) return;
-    var slot = document.getElementById("kit-slot");
-    // "All tools": came here from the class site (Home, Biology or Marine Biology)? go back to that same page
-    var homeLink = bar.querySelector(".kit-home");
-    if (homeLink) homeLink.addEventListener("click", function (e) {
-      try {
-        var ref = document.referrer ? new URL(document.referrer) : null;
-        if (ref && ref.host === location.host && /^\/(biology\/|marine-biology\/)?(index\.html)?$/.test(ref.pathname) && history.length > 1) { e.preventDefault(); history.back(); }
-      } catch (x) {}
-    });
-    document.getElementById("kit-edit").href = "https://github.com/avilaja-schs/" + bar.getAttribute("data-repo") + "/edit/main/index.html";
-    // move the tool's own controls into the bar; their click handlers come along with them
-    (bar.getAttribute("data-adopt") || "").split(/\s+/).forEach(function (entry) {
-      if (!entry) return;
-      var hideFrom = entry.slice(-1) === "+", sel = hideFrom ? entry.slice(0, -1) : entry, el;
-      try { el = document.querySelector(sel); } catch (e) { return; }
-      if (!el) return;
-      var from = el.parentElement;
-      if (el.tagName !== "BUTTON" && el.querySelectorAll("button").length > 1) el.classList.add("kit-seg");
-      slot.appendChild(el);
-      if (hideFrom && from && from !== document.body) from.style.display = "none";
-    });
-    if (bar.getAttribute("data-dark") === "kit") {
-      var b = document.createElement("button"); b.type = "button"; b.id = "kit-theme";
-      var isDark = function () { var t = root.getAttribute("data-theme"); return t ? t === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); };
-      var label = function () { b.textContent = isDark() ? "\u2600 Light mode" : "\u263E Dark mode"; };
-      b.addEventListener("click", function () { var next = isDark() ? "light" : "dark"; root.setAttribute("data-theme", next); store(THEME, next); label(); });
-      label(); slot.insertBefore(b, slot.firstChild);
-    }
-    var on = store(KEY) === "1";
-    function show() { bar.classList.toggle("kit-teacher", on); }
-    show();
-    // typing the teacher code anywhere turns the Edit link on; typing it again turns it off
-    var typed = "";
-    document.addEventListener("keydown", function (e) {
-      if (!e.key || e.key.length !== 1) return;
-      typed = (typed + e.key.toLowerCase()).slice(-CODE.length);
-      if (typed === CODE) { on = !on; store(KEY, on ? "1" : null); typed = ""; show(); }
-    });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-})();
-</script>
-<!-- ===== TOOL KIT v1 END ===== -->
-
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Seaweed ID Lab</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -295,6 +199,7 @@ body.prepmode .panel{border:3px solid var(--prep)}
   <nav class="tabs" role="tablist" id="tabs"></nav>
   <main id="main" class="panel" aria-live="polite"></main>
   <p class="note" id="footnote"></p>
+  <details class="note" id="credits"><summary>Photo credits</summary><p id="creditList"></p></details>
 </div>
 <div id="modal" class="modal" hidden><div class="box" id="modalBox" role="dialog" aria-modal="true"><div id="modalText"></div><div class="row" id="modalBtns"></div></div></div>
 
@@ -391,8 +296,8 @@ const PART_WORDS = {Stipe:{es:"estipe",vi:"thân"},Blade:{es:"hoja (lámina)",vi
 
 /* Where each built-in photo lives on claude.ai (the artifact's asset store).
    Off claude.ai (e.g. a GitHub Pages copy) the page falls back to photos/<name>.jpg. */
-const BLOB = {"s10_w1":"ebf3bb93e453f340a5040a8a3d5d0346","s10_w2":"218af938a6e9af17fa2d70c48b70549b","s03_w1":"bf1080fc1d9b7a20a379381c6e8b021c","s05_w1":"3cd6d9bd087f8066e1e2eed7c96ff63d","s12_w1":"5932c5e34483bc256149a5c7576a2831","na_1": "41a9c815fae05685cb65759398fe9347", "na_2": "a0c743994de1a61ef6effbff41b092fc", "na_3": "9bba773576895a8495063c2338ada060", "na_4": "3cf3cc230f86e56a78e663b3a6c6c903", "na_5": "f7da886dd5fb4aea0de555541ced4281", "na_6": "52fe03112cef1b47d14207d10ae98945", "na_7": "482a05fc23b8713133703e724f001e22", "na_8": "b5bd25af49905373fab3e43051680462", "s01_0": "4979e3638c6dd1a996d0722e180693c2", "s01_1": "391c74a22bfd0c6699cd442e8922a37f", "s01_3": "5f5af0cc43ebad571b6468b30ab0cc38", "s01_n1": "2c3e8cf6e8ee559132476baa38ae41ae", "s01_n2": "46f377a02a4ddee81cccc9a6a388abd2", "s02_a0": "8cb131890734505f157225bb34a3baab", "s02_b0": "a29fa1a43694ecf4c89137707a377558", "s02_n1": "55be8059d36bc7b90b8aff9f69d2ea0b", "s02_n2": "053c9ae26cf5ea61fbfdaf1d28b5e756", "s03_0": "fe1e4ccc96241a22fe18ca4212ffe234", "s03_1": "74390e6eb4602ec66cf03ba5523722e8", "s03_2": "14ef6354ca9364196d57e63458015801", "s04_1": "9e3868e71a26602962b3b13f99baa188", "s04_2": "a16252187b88184cd819f8fc5a3bef44", "s04_n1": "a0b6d07b92fed63423031e98f88ad45c", "s04_x": "393b731c21703c7966d120cbc16c34a3", "s05_0": "1be7a6152647e66eef1b9534d516de80", "s05_1": "55c0b7f79291995b79db74044be35c63", "s05_2": "e65c068a7c206a5bb62e8a4f1ca1b146", "s06_0": "2f47aaf7f9fd5b042d37cee5c11261a2", "s06_1": "1c9fd9cc0505585e5876fbca7dcda6b2", "s06_2": "ac30c4bdc0edce937b61c2a3b1a4eb5f", "s06_x": "e5fc2480403dceb6ed68c31284fca3e7", "s07_0": "9d1a99b8a8e1c53f73a4b75685ba7e10", "s07_1": "72495b7a1681690aadd3d719091d57c4", "s07_2": "38acc24e438aa6f1b89b971e007759a6", "s07_n1": "8b0c84f36785570b6e5783ae5e48e23c", "s07_n2": "31016e6e62d18958d26dc3978d3d069c", "s07_n3": "e2646547098910f53cc94701768e1e3b", "s08_0": "5a568130a260a07adcbdb9e7d45b155c", "s08_1": "2cc3b5a0a65f8ecdddfc43a2a9b83834", "s08_n1": "694f790a7164ec5c4e17af392669fec5", "s08_n2": "7cffd8ef339e0aa5f9339fc938b89cf4", "s09_0": "e12a53946bb90b34a33b585d9e2a23cf", "s09_1": "e3c676024940313f59c1560a8ba571d4", "s09_n1": "1e178c9700e5c86933e8cc060be65fa6", "s09_n2": "39a7c0deb6135ed6ae452663638fbefb", "s10_0": "2f4f3e78b42398d12c3ab3d9541b3dd8", "s10_1": "5f4ff0a8f2ab07916b5898e221ba5338", "s10_2": "938cc558b5f51b1eac13ab22257a1fa8", "s10_n1": "8ce881d7eb9b42ed66d422a6419943f7", "s10_n2": "df05b7d132c4d33320a14f1daccff8b5", "s11_0": "58b9f7b98ac134f7e9076831bf40b19d", "s11_1": "2d1ddcadefd077f4f7e0527921de2455", "s11_2": "2c524d280df919622b2b61b4f170489f", "s11_n1": "b3bab7a6286a17c2de7f0c18b974fea0", "s12_0": "689239e81f64cd19ef1f94ece87de229", "s12_1": "67cf6e310b4fe78b124ed0eb96ac80f6", "s12_2": "e37c5801d7782f69bffe8140bcd7eb47"};
-const photoUrl = f => `photos/${f}.jpg`;  // GitHub copy: always the local photos/ folder
+const BLOB = {};
+const photoUrl = f => BLOB[f] ? "/_blob/" + BLOB[f] : `photos/${f}.jpg`;
 
 /* Built-in photos (from the Algae Lab doc).
    Third value 1 = test-only (hidden while studying, so tests can show new pictures). */
@@ -401,7 +306,8 @@ const BUILTIN = [
  ["s02_n1",2],["s02_n2",2,1],["s02_a0",2],["s02_b0",2],
  ["s03_w1",3], ["s03_0",3],["s03_1",3],["s03_2",3,1],
  ["s04_n1",4],["s04_1",4],["s04_2",4],["s04_x",4,1],
- ["s05_w1",5], ["s05_0",5],["s05_2",5],["s05_1",5,1],
+ // Giant Kelp: large full views only, no single loose blades (Jaime, 2026-12-07)
+ ["s05_j1",5],["s05_j2",5], ["s05_0",5],["s05_2",5],["s05_1",5,1],
  ["s06_0",6],["s06_2",6],["s06_1",6],["s06_x",6,1],
  ["s07_n1",7],["s07_n2",7],["s07_n3",7],["s07_0",7],["s07_2",7],["s07_1",7,1],
  ["s08_n1",8],["s08_n2",8,1],["s08_0",8],["s08_1",8],
@@ -410,6 +316,10 @@ const BUILTIN = [
  ["s10_w2",10],["s10_w1",10],["s10_n2",10],["s10_1",10,1],
  ["s11_n1",11],["s11_0",11],["s11_1",11],["s11_2",11,1],
  ["s12_w1",12], ["s12_0",12],["s12_2",12],["s12_1",12,1],
+ // California iNaturalist photos (2026-12-06, via GBIF): 1st per station = study, 2nd = test only
+ ["s01_g1",1],["s01_g2",1,1],["s02_g1",2],["s02_g2",2,1],["s03_g1",3],["s03_g2",3,1],["s04_g2",4],["s06_g1",6],["s06_g2",6,1],["s07_g1",7],["s07_g2",7,1],["s08_g1",8],["s08_g2",8,1],["s09_g1",9],["s09_g2",9,1],["s10_g1",10],["s10_g2",10,1],["s11_g2",11],["s12_g1",12],["s12_g2",12,1],
+ // Northern California seaweeds NOT in our 12 (iNaturalist): answer is N/A
+ ["na_g_iri",0,1,"iridescent seaweed (Mazzaella splendens), a red alga"],["na_g_twc",0,1,"Turkish washcloth (Mastocarpus papillatus), a red alga"],["na_g_cab",0,1,"sea cabbage (Hedophyllum sessile), a brown alga"],["na_g_dwf",0,1,"dwarf rockweed (Silvetia compressa), a brown alga"],["na_g_end",0,1,"sea moss / nail brush (Endocladia muricata), a red alga"],["na_g_tt",0,1,"Turkish towel (Chondracanthus exasperatus), a red alga"],
  // Station 0 = NOT one of our 12 (Jaime's N/A pictures). Always test-only; answer is always N/A.
  // Fourth value = name shown after answering (only where the ID is clear).
  ["na_1",0,1],["na_2",0,1],["na_3",0,1,"sea grapes (Caulerpa), a green alga"],["na_4",0,1,"feather algae (Caulerpa), a green alga"],
@@ -451,7 +361,7 @@ const T = {
   copied:"Copied! Paste it into your Google Doc.",copyFallback:"Your browser blocked copying. Right-click the picture and choose Copy image.",
   certTitle:"Test Prep Certificate",certLine:"passed the Seaweed ID test prep",
   confirmLeave:"Leave test prep? Your progress will be lost.",yes:"Yes, leave",no:"Keep going",
-  footnote:"Photos: Algae Lab station photos. Scientific names are for reference only. Wikimedia Commons: Feather Boa and Giant Kelp photos by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
+  footnote:"Photos: Algae Lab station photos. Scientific names are for reference only. Wikimedia Commons: Feather Boa photo by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
  es:{subtitle:"12 estaciones · aprende el filo y el nombre común",
   tabs:{stations:"Estaciones",flash:"Tarjetas",label:"Partes",practice:"Práctica",test:"Examen",teacher:"Maestra: fotos"},
   station:"Estación",phylum:"Filo (phylum)",common:"Nombre común",notTested:"(no viene en el examen)",
@@ -477,7 +387,7 @@ const T = {
   copied:"¡Copiado! Pégalo en tu Google Doc.",copyFallback:"Tu navegador no dejó copiar. Haz clic derecho en la imagen y elige Copiar imagen.",
   certTitle:"Certificado de Test Prep",certLine:"pasó el test prep de Identificación de Algas",
   confirmLeave:"¿Salir de test prep? Perderás tu progreso.",yes:"Sí, salir",no:"Seguir",
-  footnote:"Fotos: estaciones del Algae Lab. Los nombres científicos son solo de referencia. Wikimedia Commons: Feather Boa and Giant Kelp photos by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
+  footnote:"Fotos: estaciones del Algae Lab. Los nombres científicos son solo de referencia. Wikimedia Commons: Feather Boa photo by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
  vi:{subtitle:"12 trạm · học ngành (phylum) và tên thông thường",
   tabs:{stations:"Các trạm",flash:"Thẻ học",label:"Gọi tên bộ phận",practice:"Luyện tập",test:"Kiểm tra",teacher:"Giáo viên: ảnh"},
   station:"Trạm",phylum:"Ngành (phylum)",common:"Tên thông thường",notTested:"(không có trong bài kiểm tra)",
@@ -503,7 +413,7 @@ const T = {
   copied:"Đã sao chép! Dán vào Google Doc của bạn.",copyFallback:"Trình duyệt chặn sao chép. Nhấp chuột phải vào hình và chọn Copy image.",
   certTitle:"Giấy chứng nhận Test Prep",certLine:"đã đạt test prep Nhận biết Rong biển",
   confirmLeave:"Rời test prep? Bạn sẽ mất tiến độ.",yes:"Có, rời đi",no:"Tiếp tục",
-  footnote:"Ảnh: các trạm Algae Lab. Tên khoa học chỉ để tham khảo. Wikimedia Commons: Feather Boa and Giant Kelp photos by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
+  footnote:"Ảnh: các trạm Algae Lab. Tên khoa học chỉ để tham khảo. Wikimedia Commons: Feather Boa photo by Therese Phillips (CC BY 4.0); Surf Grass at Hearst Beach by Peter D. Tillman (CC BY 3.0); Purple Laver photos by Voctir (CC BY-SA 4.0) and B. Schoenmakers / Waarneming.nl (CC BY 3.0)."},
 };
 /* Teacher panel stays in English (teacher-only). */
 const TEACH = {
@@ -924,7 +834,6 @@ function renderPrep(){
       P.name = $("#cName").value.trim(); P.period = $("#cPer").value.trim();
       if (!P.name){ $("#cName").focus(); return; }
       makeCertificate(P.name, P.period, score);
-      sendScore(P, score);
     };
   }
 }
@@ -951,30 +860,6 @@ function popup(html, tone, buttons){
     $("#modalBtns").append(b);
   });
   $("#modal").hidden = false; $("#modalBtns").firstChild.focus();
-}
-
-/* ---------- send the score to Mr. Avila's Google Sheet ----------
-   SCORE_URL = the Apps Script web app link (score-collector/Code.gs in this repo).
-   Leave it empty to turn sending off. Sends once per passed test prep. */
-const SCORE_URL = "https://script.google.com/macros/s/AKfycbyFOV0OlzPiZmMu5gMMnLqyZscgHeC-K8kNRB_ZsZn-WK4lV8WggdrLVcJ9ySfq_rukEA/exec";
-const SEND_T = {
-  en:{sending:"Sending your score to Mr. Avila…", sent:"✓ Score sent to Mr. Avila.", fail:"Could not send your score. Copy your certificate into your Google Doc instead."},
-  es:{sending:"Enviando tu puntaje al Sr. Avila…", sent:"✓ Puntaje enviado al Sr. Avila.", fail:"No se pudo enviar tu puntaje. Copia tu certificado en tu Google Doc."},
-  vi:{sending:"Đang gửi điểm cho thầy Avila…", sent:"✓ Đã gửi điểm cho thầy Avila.", fail:"Không gửi được điểm. Hãy dán giấy chứng nhận vào Google Doc của bạn."},
-};
-async function sendScore(P, score){
-  if (!SCORE_URL) return;
-  const L = SEND_T[S.lang] || SEND_T.en;
-  let msg = document.getElementById("sendMsg");
-  if (!msg){ msg = document.createElement("p"); msg.id = "sendMsg"; msg.className = "note"; msg.setAttribute("role","status"); $("#certOut").prepend(msg); }
-  if (P.sentAs === P.name + "|" + P.period){ msg.textContent = L.sent; return; }
-  msg.textContent = L.sending;
-  try {
-    // text/plain + no-cors: the browser sends it without a pre-check; the reply cannot be read, so success = the request went out
-    await fetch(SCORE_URL, {method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body: JSON.stringify({lab:"Seaweed ID Lab", name:P.name, period:P.period, score, total:PREP_Q, passed:true, lang:S.lang})});
-    P.sentAs = P.name + "|" + P.period; msg.textContent = L.sent;
-  } catch (e) { msg.textContent = L.fail; }
 }
 
 /* ---------- certificate picture ---------- */
@@ -1107,8 +992,12 @@ $("#themeBtn").onclick = () => {
   const root = document.documentElement, cur = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   root.dataset.theme = cur === "dark" ? "light" : "dark";
 };
+/* iNaturalist photo credits (licenses require naming the photographer) */
+const INAT_CREDITS = [{"f": "s01_g1", "by": "lrsuarez", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/335687022"}, {"f": "s01_g2", "by": "Hawksiga", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/335680756"}, {"f": "s02_g1", "by": "mmorrison211", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/333245967"}, {"f": "s02_g2", "by": "nmoorhatch", "lic": "CC BY 4.0", "url": "https://www.inaturalist.org/observations/333422099"}, {"f": "s03_g1", "by": "Maia Kolbeck Cohen", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/333085386"}, {"f": "s03_g2", "by": "ccowen", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/333226581"}, {"f": "s04_g2", "by": "columbidaeperson", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/333265002"}, {"f": "s06_g1", "by": "Liz", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/336554430"}, {"f": "s06_g2", "by": "cypripedium18", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/346104716"}, {"f": "s07_g1", "by": "lillybyrd", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/333697426"}, {"f": "s07_g2", "by": "Allison Gong", "lic": "CC BY 4.0", "url": "https://www.inaturalist.org/observations/333217168"}, {"f": "s08_g1", "by": "Keith P", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/335610546"}, {"f": "s08_g2", "by": "wanderingeden", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/335645891"}, {"f": "s09_g1", "by": "gabi_mrodriguez", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/336792593"}, {"f": "s09_g2", "by": "lillybyrd", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/333636985"}, {"f": "s10_g1", "by": "Rebecca Johnson", "lic": "CC BY 4.0", "url": "https://www.inaturalist.org/observations/276211067"}, {"f": "s10_g2", "by": "James Phillips", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/313055603"}, {"f": "s11_g2", "by": "Lia Keener", "lic": "CC BY 4.0", "url": "https://www.inaturalist.org/observations/355941490"}, {"f": "s12_g1", "by": "Entrobard", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/357235877"}, {"f": "s12_g2", "by": "Al Kordesch", "lic": "CC0", "url": "https://www.inaturalist.org/observations/345033488"}, {"f": "na_g_iri", "by": "Al Kordesch", "lic": "CC0", "url": "https://www.inaturalist.org/observations/345033460"}, {"f": "na_g_twc", "by": "Al Kordesch", "lic": "CC0", "url": "https://www.inaturalist.org/observations/345033514"}, {"f": "na_g_cab", "by": "Ciara T. McKim", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/340724087"}, {"f": "na_g_dwf", "by": "Sophia R Marquez", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/333395557"}, {"f": "na_g_end", "by": "Al Kordesch", "lic": "CC0", "url": "https://www.inaturalist.org/observations/334808393"}, {"f": "na_g_tt", "by": "rekha", "lic": "CC BY-NC 4.0", "url": "https://www.inaturalist.org/observations/338612722"}];
+$("#creditList").innerHTML = "California field photos from iNaturalist (inaturalist.org) via GBIF: " +
+  INAT_CREDITS.map(c => `${esc(c.by || "iNaturalist user")} (${esc(c.lic)}${c.url && c.url.startsWith("https://") ? `, <a href="${esc(c.url)}" target="_blank" rel="noopener">observation</a>` : ""})`).join("; ") + ".";
 renderAll();
 connectPhotos();
 </script>
 
-</body></html>
+</html>
