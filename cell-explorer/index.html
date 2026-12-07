@@ -1,0 +1,1607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cell Explorer Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+html{-webkit-text-size-adjust:100%}
+/* VOICE everyday classroom lab, calm and clear
+   IDEA a stained textbook cell plate: hematoxylin purple + eosin pink; labels in the margins like a textbook figure
+   PICTURE the large 2D cell drawing with labels + hotspots; zooms dive into membrane, nucleus, mitochondrion, chloroplast
+   COLOUR white ground, purple header band, organelle colours lead; TEST PREP turns the page yellow
+   TYPE Atkinson Hyperlegible Next throughout (EL/SPED legibility)
+   LAYOUT laptop: drawing left 2/3, activity card + parts right; phone: tabs, drawing, card */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d18);--ink:light-dark(#1a1424,#efe9f6);--soft:light-dark(#5b5068,#b9aec8);--line:light-dark(#e3dcea,#2e2538);--panel:light-dark(#f7f3fb,#1b1424);--stage:light-dark(#fbf9f4,#18131f);--band:#2e1a47;--pink:#e0447c;--ok:light-dark(#1f8a4c,#5fd08d);--no:light-dark(#b3261e,#ff8a80);--teal:#14917f;--gold:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible Next",Verdana,sans-serif;overflow-x:clip}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1280px;margin:0 auto}
+header{background:var(--band);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 16px);padding-bottom:14px}
+.top{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between}
+.titlebox{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+h1{margin:0;font-size:clamp(28px,3.6vw,40px);line-height:1.05;letter-spacing:-.02em;font-weight:800}
+.prepBtn{min-height:44px;padding:0 18px;border-radius:12px;border:3px solid #b98900;background:var(--gold);color:#2e1a47;font:800 16px/1 inherit;font-family:inherit;cursor:pointer}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px}
+.seg{display:flex;background:rgba(255,255,255,.12);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+.seg button{min-height:44px;border:0;border-radius:9px;padding:0 14px;font:600 16px/1 inherit;font-family:inherit;background:transparent;color:#fff;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--band)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tog{display:flex;align-items:center;gap:8px;min-height:44px;color:#fff;font-weight:600;cursor:pointer}
+.tog input{width:22px;height:22px;accent-color:var(--pink)}
+.tabsband{background:light-dark(#efe8f7,#1d1527);border-bottom:1px solid var(--line);padding-block:10px}
+.tabsrow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.mode{display:flex;border:2px solid var(--band);border-radius:12px;overflow:hidden}
+.mode button{min-height:46px;padding:0 20px;border:0;background:var(--bg);color:var(--ink);font:800 17px/1 inherit;font-family:inherit;cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--band);color:#fff}
+.tgroup{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tgroup+.tgroup{border-left:2px solid var(--line);padding-left:14px}
+.tgroup>span{font-size:13px;font-weight:800;color:var(--soft);letter-spacing:.02em;margin-right:2px}
+.tab{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px/1 inherit;font-family:inherit;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff}
+.tab:disabled,.mode button:disabled{opacity:.45;cursor:not-allowed}
+main{padding-block:16px 8px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
+#view{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#svg{display:block;width:100%;height:auto;transition:opacity .35s;touch-action:manipulation}
+#svg.fade{opacity:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 12px;border-top:1px solid var(--line)}
+.note{font-size:14px;color:var(--soft)}
+.zbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.zbar>span{font-weight:700}
+.zoom{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--pink);color:#fff;font:700 15px/1 inherit;font-family:inherit;cursor:pointer}
+.zoom svg{width:18px;height:18px;flex:none}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.part,.mp{cursor:pointer}
+#svg.hasSel .part:not(.sel),#svg.hasSel .mp:not(.sel){opacity:.3}
+.sel{filter:drop-shadow(0 0 5px #ffd23f) drop-shadow(0 0 2px #ffb000)}
+.lab text{font:600 19px "Atkinson Hyperlegible Next",Verdana,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--stage);stroke-width:5px;cursor:pointer}
+.lab .on text{fill:#b0105a}
+.lab line,.lab polyline{stroke:var(--ink);stroke-width:1.6;fill:none;opacity:.75}
+.hs{cursor:pointer}
+.hs .ring{fill:none;stroke:#e0447c;stroke-width:3;transform-box:fill-box;transform-origin:center;animation:hs 1.8s ease-out infinite}
+.hs.nextL .ring{stroke:#e0a800;stroke-width:4}
+@keyframes hs{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.3);opacity:0}}
+.letter{font:800 15px "Atkinson Hyperlegible Next",Verdana,sans-serif;pointer-events:none}
+.reg{font:700 20px "Atkinson Hyperlegible Next",Verdana,sans-serif;fill:#2f4a66;paint-order:stroke;stroke:rgba(255,255,255,.75);stroke-width:5px}
+.eq{font:700 21px "Atkinson Hyperlegible Next",Verdana,sans-serif;fill:#2e1a47;paint-order:stroke;stroke:rgba(255,255,255,.85);stroke-width:6px}
+.key{font:600 17px "Atkinson Hyperlegible Next",Verdana,sans-serif;fill:#2e1a47}
+@keyframes jig{50%{transform:translateX(2.5px)}}
+.lipid{animation:jig 2.4s ease-in-out infinite}
+.ray{stroke-dasharray:16 12;animation:ray .9s linear infinite}
+@keyframes ray{to{stroke-dashoffset:-28}}
+@media (prefers-reduced-motion:reduce){.lipid,.ray,.hs .ring,.pulse{animation:none!important}}
+/* slow computers: no shadows, fewer animations */
+.lite [filter]{filter:none}.lite .lipid,.lite .hs .ring{animation:none}
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 6px;font-size:24px;line-height:1.15;display:flex;align-items:center;gap:10px}
+.card h2 i{width:20px;height:20px;border-radius:50%;flex:none}
+.card p{margin:0 0 10px}
+.like{background:var(--bg);border-left:5px solid var(--teal);border-radius:8px;padding:8px 10px;margin:0 0 10px}
+.eqbox{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-weight:700;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{font-size:14px;font-weight:600;border-radius:20px;padding:3px 10px;border:1px solid var(--line);background:var(--bg)}
+.chip.y{color:var(--ok)}.chip.n{color:var(--no)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px/1 inherit;font-family:inherit;cursor:pointer}
+.sbtn svg{width:20px;height:20px}
+.go{background:#1f8a4c;border-color:#1f8a4c;color:#fff;font-size:17px;min-height:50px;padding:0 22px}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(31,138,76,.25)}}
+.msg{border-radius:10px;padding:10px 12px;font-weight:700;margin:10px 0}
+.msg.ok{background:light-dark(#e3f6ea,#123322);color:var(--ok)}.msg.bad{background:light-dark(#fde8e6,#3a1614);color:var(--no)}.msg.info{background:var(--bg);border:1px solid var(--line)}
+.prompt{font-size:21px;font-weight:800;line-height:1.3;margin:0 0 10px}
+.choices{display:grid;gap:8px;margin:10px 0}
+.choice{min-height:48px;text-align:left;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 16px/1.3 inherit;font-family:inherit;cursor:pointer}
+.choice:hover{border-color:var(--pink)}
+.choice.right{border-color:var(--ok);background:light-dark(#e3f6ea,#123322)}.choice.wrong{border-color:var(--no);background:light-dark(#fde8e6,#3a1614)}
+.choice:disabled{cursor:default}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.tri button{min-height:54px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:800 16px/1.2 inherit;font-family:inherit;cursor:pointer}
+.tri button[aria-pressed=true]{border-color:var(--pink);background:light-dark(#fde7f0,#3a1526)}
+.letters{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.letters button{width:44px;height:44px;border-radius:50%;border:2px solid var(--teal);background:var(--teal);color:#fff;font:800 16px/1 inherit;font-family:inherit;cursor:pointer}
+.letters button.todo{background:var(--bg);color:var(--soft);border-color:var(--line);cursor:default}
+h3{margin:0 0 8px;font-size:17px}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.btn{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px/1.2 inherit;font-family:inherit;text-align:left;cursor:pointer}
+.btn i{width:14px;height:14px;border-radius:50%;flex:none}
+.btn b{font-size:13px;min-width:22px;height:22px;border-radius:50%;background:var(--band);color:#fff;display:grid;place-items:center;flex:none}
+.btn[aria-pressed=true]{border-color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)}
+.lower{padding-block:8px 40px;display:grid;gap:18px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:14px}
+td.y{color:var(--ok);font-weight:700}td.n{color:var(--no);font-weight:700}
+td small{display:block;color:var(--soft);font-weight:400;font-size:13px}
+.src{font-size:13px;color:var(--soft);margin-top:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.wcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.wpic{height:110px;background:var(--stage);border-radius:10px;display:grid;place-items:center;overflow:hidden}
+.wpic svg{width:100%;height:100%}
+.wnames{display:grid;gap:2px}
+.wnames b{font-size:20px}
+.wnames span{font-size:15px;color:var(--soft)}
+.wnames span em{font-style:normal;font-weight:800;color:var(--ink);margin-right:4px}
+.frame{background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px}
+.ansTxt{font-weight:800;color:var(--ok)}
+/* in-page pop-up (alerts are blocked in artifacts) */
+#pop{position:fixed;inset:0;background:rgba(20,10,30,.55);display:grid;place-items:center;padding:16px;z-index:50}
+#pop .box{background:var(--bg);color:var(--ink);border-radius:18px;max-width:520px;width:100%;padding:22px;border:6px solid var(--line);max-height:90svh;overflow:auto}
+#pop .box.ok{border-color:#1f8a4c}#pop .box.bad{border-color:#b3261e}#pop .box.gold{border-color:#e0a800}
+#pop h2{margin:0 0 10px;font-size:26px}
+#pop input{font:16px inherit;font-family:inherit;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+#pop label{display:grid;gap:4px;font-weight:700;margin-bottom:10px}
+#pop img{max-width:100%;border-radius:8px;border:1px solid var(--line)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+/* TEST PREP turns the page yellow */
+body.prepmode{background:light-dark(#fff8d6,#241e08)}
+body.prepmode .tabsband{background:light-dark(#ffeaa0,#3a300c)}
+body.prepmode #view,body.prepmode .card{border:3px solid #e0a800}
+body.prepmode .prepBtn{background:#fff;}
+body.testmode #view{border:3px solid var(--band)}
+.progress{font-weight:800;margin-bottom:6px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.prompt{font-size:19px}.mode button{padding:0 14px}}
+</style>
+<!-- ===== TOOL KIT v1 START (same block in every tool; only the data-* settings on #kit-bar change) =====
+     data-repo  = this tool's GitHub repo (for the teacher-only Edit code link)
+     data-adopt = the tool's own controls to move into the bar (CSS selectors); a selector ending in "+" also hides the spot it came from
+     data-dark  = tool (tool has its own dark button) | kit (bar adds one) | none (tool has no dark mode) | always (tool is always dark) -->
+<style id="kit-v1-css">
+#kit-bar { --kit-bg: #0a7584; --kit-ink: #ffffff; --kit-line: rgba(255,255,255,0.55); --kit-edit-bg: #ece3f7; --kit-edit-ink: #3b2160;
+  background: var(--kit-bg); color: var(--kit-ink); font-family: "Lexend", "Segoe UI", system-ui, sans-serif; font-size: 0.9rem; line-height: 1.3; text-align: left;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-sizing: border-box; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #kit-bar:not([data-dark="none"]) { --kit-bg: #0e3a44; --kit-ink: #e2eff2; --kit-line: rgba(226,239,242,0.45); --kit-edit-bg: #3a2a55; --kit-edit-ink: #eadcff; } }
+:root[data-theme="dark"] #kit-bar:not([data-dark="none"]), #kit-bar[data-dark="always"] { --kit-bg: #0e3a44; --kit-ink: #e2eff2; --kit-line: rgba(226,239,242,0.45); --kit-edit-bg: #3a2a55; --kit-edit-ink: #eadcff; }
+#kit-bar * { box-sizing: border-box; }
+#kit-bar .kit-row { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#kit-bar .kit-home { color: var(--kit-ink); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--kit-line); }
+#kit-bar .kit-home:hover { background: rgba(255,255,255,0.12); }
+#kit-bar .kit-spacer { flex: 1; }
+#kit-slot { display: contents; }
+#kit-bar button { background: transparent !important; color: var(--kit-ink) !important; border: 1px solid var(--kit-line) !important;
+  font: inherit !important; font-weight: 400 !important; min-height: 34px; padding: 4px 12px !important; border-radius: 8px !important; cursor: pointer; margin: 0 !important; box-shadow: none !important; }
+#kit-bar .kit-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--kit-line); border-radius: 8px; overflow: hidden; background: transparent; margin: 0; padding: 0; }
+#kit-bar .kit-seg button { border: 0 !important; border-radius: 0 !important; }
+#kit-bar .kit-seg button + button { border-left: 1px solid var(--kit-line) !important; }
+#kit-bar .kit-seg [aria-pressed="true"] { background: var(--kit-ink) !important; color: var(--kit-bg) !important; font-weight: 500 !important; }
+#kit-bar .kit-edit { display: none; background: var(--kit-edit-bg); color: var(--kit-edit-ink); text-decoration: none; font-weight: 500;
+  min-height: 34px; padding: 6px 12px; border-radius: 8px; align-items: center; gap: 6px; }
+#kit-bar.kit-teacher .kit-edit { display: inline-flex; }
+#kit-bar a:focus-visible, #kit-bar button:focus-visible { outline: 3px solid #f4a23c !important; outline-offset: 2px; }
+@media print { #kit-bar { display: none; } }
+</style>
+<div id="kit-bar" data-repo="avilaja-schs.github.io/edit/main/cell-explorer/index.html?" data-adopt="" data-dark="kit">
+  <div class="kit-row">
+    <a class="kit-home" href="https://avilaja-schs.github.io/"><span aria-hidden="true">&#8592;</span> All tools</a>
+    <span class="kit-spacer"></span>
+    <span id="kit-slot"></span>
+    <a class="kit-edit" id="kit-edit" target="_blank" rel="noopener" title="Teacher only: opens this tool's code on GitHub"><span aria-hidden="true">&#9998;</span> Edit code</a>
+  </div>
+</div>
+<script id="kit-v1-js">
+(function () {
+  var KEY = "avila-teacher", CODE = "scavila", THEME = "avila-theme";
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  var root = document.documentElement;
+  // kit dark button: apply the saved choice before the page draws
+  var barEarly = document.getElementById("kit-bar");
+  // stretch the bar edge to edge even when the tool's page has its own margins/padding
+  if (barEarly && document.body) {
+    var cs = getComputedStyle(document.body), n = function (v) { return parseFloat(v) || 0; };
+    var t = n(cs.marginTop) + n(cs.paddingTop), l = n(cs.marginLeft) + n(cs.paddingLeft), r = n(cs.marginRight) + n(cs.paddingRight);
+    if (t || l || r) barEarly.style.margin = (-t) + "px " + (-r) + "px " + t + "px " + (-l) + "px";
+  }
+  if (barEarly && barEarly.getAttribute("data-dark") === "kit") { var saved = store(THEME); if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved); }
+  function start() {
+    var bar = document.getElementById("kit-bar"); if (!bar) return;
+    var slot = document.getElementById("kit-slot");
+    // "All tools": came here from the class site (Home, Biology or Marine Biology)? go back to that same page
+    var homeLink = bar.querySelector(".kit-home");
+    if (homeLink) homeLink.addEventListener("click", function (e) {
+      try {
+        var ref = document.referrer ? new URL(document.referrer) : null;
+        if (ref && ref.host === location.host && /^\/(biology\/|marine-biology\/)?(index\.html)?$/.test(ref.pathname) && history.length > 1) { e.preventDefault(); history.back(); }
+      } catch (x) {}
+    });
+    document.getElementById("kit-edit").href = "https://github.com/avilaja-schs/" + bar.getAttribute("data-repo") + "/edit/main/index.html";
+    // move the tool's own controls into the bar; their click handlers come along with them
+    (bar.getAttribute("data-adopt") || "").split(/\s+/).forEach(function (entry) {
+      if (!entry) return;
+      var hideFrom = entry.slice(-1) === "+", sel = hideFrom ? entry.slice(0, -1) : entry, el;
+      try { el = document.querySelector(sel); } catch (e) { return; }
+      if (!el) return;
+      var from = el.parentElement;
+      if (el.tagName !== "BUTTON" && el.querySelectorAll("button").length > 1) el.classList.add("kit-seg");
+      slot.appendChild(el);
+      if (hideFrom && from && from !== document.body) from.style.display = "none";
+    });
+    if (bar.getAttribute("data-dark") === "kit") {
+      var b = document.createElement("button"); b.type = "button"; b.id = "kit-theme";
+      var isDark = function () { var t = root.getAttribute("data-theme"); return t ? t === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); };
+      var label = function () { b.textContent = isDark() ? "\u2600 Light mode" : "\u263E Dark mode"; };
+      b.addEventListener("click", function () { var next = isDark() ? "light" : "dark"; root.setAttribute("data-theme", next); store(THEME, next); label(); });
+      label(); slot.insertBefore(b, slot.firstChild);
+    }
+    var on = store(KEY) === "1";
+    function show() { bar.classList.toggle("kit-teacher", on); }
+    show();
+    // typing the teacher code anywhere turns the Edit link on; typing it again turns it off
+    var typed = "";
+    document.addEventListener("keydown", function (e) {
+      if (!e.key || e.key.length !== 1) return;
+      typed = (typed + e.key.toLowerCase()).slice(-CODE.length);
+      if (typed === CODE) { on = !on; store(KEY, on ? "1" : null); typed = ""; show(); }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+<!-- ===== TOOL KIT v1 END ===== -->
+
+
+<header class="pad">
+  <div class="wrap">
+    <div class="top">
+      <div class="titlebox"><h1 id="title"></h1><button class="prepBtn" id="prepBtn"></button></div>
+      <div class="seg" id="langSeg" role="group" aria-label="Language">
+        <button data-l="en" aria-pressed="true">English</button><button data-l="es" aria-pressed="false">Español</button><button data-l="vi" aria-pressed="false">Tiếng Việt</button>
+      </div>
+    </div>
+    <div class="ctrls">
+      <div class="seg" id="cellSeg" role="group" aria-label="Cell"><button data-c="animal"></button><button data-c="plant"></button><button data-c="bacteria"></button></div>
+      <label class="tog"><input type="checkbox" id="labels" checked> <span id="labelsT"></span></label>
+      <label class="tog"><input type="checkbox" id="hots" checked> <span id="hotsT"></span></label>
+      <label class="tog"><input type="checkbox" id="cyto" checked> <span id="cytoT"></span></label>
+    </div>
+  </div>
+</header>
+<nav class="tabsband pad">
+  <div class="wrap tabsrow">
+    <div class="mode" id="modeSeg"><button data-m="practice" aria-pressed="true"></button><button data-m="test" aria-pressed="false"></button></div>
+    <div class="tgroup"><span id="gPractice"></span><button class="tab" data-t="find"></button><button class="tab" data-t="explore"></button><button class="tab" data-t="cards"></button></div>
+    <div class="tgroup"><span id="gThink"></span><button class="tab" data-t="compare"></button><button class="tab" data-t="sizes"></button><button class="tab" data-t="city"></button></div>
+    <div class="tgroup"><span id="gLab"></span><button class="tab" data-t="broken"></button><button class="tab" data-t="journey"></button></div>
+  </div>
+</nav>
+
+<main class="pad wrap">
+  <div id="view">
+    <svg id="svg" viewBox="0 0 1000 680" role="img" aria-label="Cell drawing"></svg>
+    <div class="bar"><span class="note" id="note"></span><span class="zbar" id="zbar"></span></div>
+  </div>
+  <aside>
+    <div class="card" id="info" aria-live="polite"></div>
+    <div class="card" id="plistCard"><h3 id="plTitle"></h3><div class="plist" id="plist"></div></div>
+  </aside>
+</main>
+
+<section class="lower pad wrap">
+  <div id="cardsBox" hidden><p id="cardsIntro"></p><div class="cards" id="cards"></div></div>
+  <div class="card" id="tableCard"><h3 id="tableT"></h3><div class="scroll"><table id="cmp"></table></div><p class="src" id="srcT"></p></div>
+</section>
+
+<div id="pop" hidden><div class="box" id="popBox" role="dialog" aria-modal="true"></div></div>
+<canvas id="confetti" hidden></canvas>
+
+<script>window.SCORE_URL = "https://script.google.com/macros/s/AKfycbyFOV0OlzPiZmMu5gMMnLqyZscgHeC-K8kNRB_ZsZn-WK4lV8WggdrLVcJ9ySfq_rukEA/exec";</script>
+<script>
+/* =====================================================================
+   CELL EXPLORER LAB — ALL WORDS (English / Spanish / Vietnamese)
+   Edit text here. Each entry is {en, es, vi}.
+   Spanish + Vietnamese were written by Claude: please have a native speaker check them.
+   ===================================================================== */
+const W = (en, es, vi) => ({en, es, vi});
+
+/* ---------- the cell parts ----------
+   c = color, has = [animal, plant, bacteria] ('y'/'n'), note = small note per cell in the table,
+   zoom = which close-up opens from this part's card, like = school analogy, frame = sentence frame + answer */
+const PARTS = {
+  wall: {c:'#8fbf57', has:['n','y','y'],
+    n: W('Cell wall','Pared celular','Thành tế bào'),
+    job: {plant: W('Stiff layer outside the membrane. Supports and protects the cell. Made of cellulose.','Capa rígida por fuera de la membrana. Sostiene y protege la célula. Está hecha de celulosa.','Lớp cứng bên ngoài màng. Nâng đỡ và bảo vệ tế bào. Được làm từ xenlulôzơ (cellulose).'),
+          bacteria: W('Stiff layer outside the membrane. Gives the cell its shape. Made of peptidoglycan.','Capa rígida por fuera de la membrana. Le da forma a la célula. Está hecha de peptidoglicano.','Lớp cứng bên ngoài màng. Giữ hình dạng cho tế bào. Được làm từ peptidoglycan.')},
+    city: W('City wall','Muralla de la ciudad','Tường thành'),
+    like: W('Like the strong wall around the city: it supports and protects everything inside.','Como la muralla fuerte alrededor de la ciudad: sostiene y protege todo lo de adentro.','Giống như bức tường thành vững chắc quanh thành phố: nâng đỡ và bảo vệ mọi thứ bên trong.'),
+    frame: W('The cell wall ______ and protects the cell.','La pared celular ______ y protege la célula.','Thành tế bào ______ và bảo vệ tế bào.'), ans: W('supports','sostiene','nâng đỡ'),
+    note: [null, W('cellulose','celulosa','xenlulôzơ'), W('peptidoglycan','peptidoglicano','peptidoglycan')]},
+  membrane: {c:'#f0b23e', has:['y','y','y'], zoom:'mem',
+    n: W('Cell membrane','Membrana celular','Màng tế bào'),
+    job: W('Thin, flexible layer around the cell. Controls what goes in and out.','Capa delgada y flexible alrededor de la célula. Controla lo que entra y sale.','Lớp mỏng, mềm dẻo bao quanh tế bào. Kiểm soát những gì đi vào và đi ra.'),
+    city: W('Border checkpoint','Puesto de control','Trạm kiểm soát biên giới'),
+    like: W('Like the city border with checkpoints: it decides what comes in and goes out.','Como la frontera de la ciudad con puestos de control: decide qué entra y qué sale.','Giống như biên giới thành phố có trạm kiểm soát: quyết định cái gì được vào và ra.'),
+    frame: W('The cell membrane controls what goes ______ and ______ of the cell.','La membrana celular controla lo que ______ y ______ de la célula.','Màng tế bào kiểm soát những gì đi ______ và đi ______ tế bào.'), ans: W('in, out','entra, sale','vào, ra khỏi')},
+  cytoplasm: {c:'#f6d3dc', has:['y','y','y'],
+    n: W('Cytoplasm','Citoplasma','Tế bào chất'),
+    job: W('Jelly-like fluid that fills the cell. The parts float in it.','Líquido como gelatina que llena la célula. Las partes flotan en él.','Chất lỏng giống như thạch lấp đầy tế bào. Các bào quan nổi trong đó.'),
+    city: W('City land','Terreno de la ciudad','Đất đai thành phố'),
+    like: W('Like the land of the city, where all the buildings sit and everything happens.','Como el terreno de la ciudad, donde están todos los edificios y pasa todo.','Giống như đất đai của thành phố, nơi có mọi tòa nhà và mọi hoạt động diễn ra.'),
+    frame: W('The cell parts float in the ______.','Las partes de la célula flotan en el ______.','Các bào quan nổi trong ______.'), ans: W('cytoplasm','citoplasma','tế bào chất')},
+  cytoskel: {c:'#a98bc7', has:['y','y','n'],
+    n: W('Cytoskeleton','Citoesqueleto','Khung xương tế bào'),
+    job: W('A web of thin protein fibers. Gives the cell its shape and helps move things around inside.','Una red de fibras delgadas de proteína. Le da forma a la célula y ayuda a mover cosas dentro de ella.','Mạng lưới sợi protein mảnh. Giữ hình dạng tế bào và giúp di chuyển các thứ bên trong.'),
+    city: W('Roads and bridges','Calles y puentes','Đường sá và cầu'),
+    like: W('Like the roads, bridges and steel beams: they hold the city’s shape and let trucks move things around.','Como las calles, los puentes y las vigas de acero: mantienen la forma de la ciudad y permiten que los camiones muevan cosas.','Giống như đường sá, cầu và dầm thép: giữ hình dạng thành phố và cho xe tải chở hàng đi khắp nơi.'),
+    frame: W('The cytoskeleton gives the cell its ______.','El citoesqueleto le da a la célula su ______.','Khung xương tế bào giữ ______ cho tế bào.'), ans: W('shape','forma','hình dạng'),
+    note: [null, null, W('only simpler protein fibers','solo fibras de proteína más simples','chỉ có sợi protein đơn giản hơn')]},
+  nucleus: {c:'#8a68bd', has:['y','y','n'], zoom:'nuc',
+    n: W('Nucleus','Núcleo','Nhân'),
+    job: W('Holds the DNA. Controls what the cell does.','Guarda el ADN. Controla lo que hace la célula.','Chứa DNA. Điều khiển mọi hoạt động của tế bào.'),
+    city: W('City Hall','Ayuntamiento','Tòa thị chính'),
+    like: W('Like City Hall: it keeps the city’s plans (DNA) and gives the instructions.','Como el ayuntamiento: guarda los planos de la ciudad (ADN) y da las instrucciones.','Giống như tòa thị chính: giữ bản kế hoạch của thành phố (DNA) và đưa ra chỉ dẫn.'),
+    frame: W('The nucleus holds the ______ and controls the cell.','El núcleo guarda el ______ y controla la célula.','Nhân chứa ______ và điều khiển tế bào.'), ans: W('DNA','ADN','DNA')},
+  nucleolus: {c:'#4b2a7b', has:['y','y','n'],
+    n: W('Nucleolus','Nucléolo','Nhân con'),
+    job: W('Dark spot inside the nucleus. Makes the parts of ribosomes.','Mancha oscura dentro del núcleo. Fabrica las partes de los ribosomas.','Chấm đậm bên trong nhân. Tạo ra các phần của ribôxôm.'),
+    city: W('City Hall workshop','Taller del ayuntamiento','Xưởng của tòa thị chính'),
+    like: W('Like a workshop inside City Hall that builds the machines for the factories (ribosome parts).','Como un taller dentro del ayuntamiento que construye las máquinas de las fábricas (partes de ribosomas).','Giống như xưởng bên trong tòa thị chính, nơi chế tạo máy móc cho các nhà máy (các phần của ribôxôm).'),
+    frame: W('The nucleolus makes the parts of ______.','El nucléolo fabrica las partes de los ______.','Nhân con tạo ra các phần của ______.'), ans: W('ribosomes','ribosomas','ribôxôm')},
+  nucleoid: {c:'#d6559f', has:['n','n','y'],
+    n: W('Loose DNA (nucleoid)','ADN suelto (nucleoide)','DNA tự do (vùng nhân)'), lab: W('Loose DNA','ADN suelto','DNA tự do'),
+    job: W('Bacteria have no nucleus. Their DNA is one loose loop floating in the cytoplasm. The area where it sits is called the nucleoid.','Las bacterias no tienen núcleo. Su ADN es un solo anillo suelto que flota en el citoplasma. La zona donde está se llama nucleoide.','Vi khuẩn không có nhân. DNA của chúng là một vòng tự do trôi trong tế bào chất. Vùng chứa DNA gọi là vùng nhân (nucleoid).'),
+    city: W('Plans in the town square','Planos en la plaza','Bản kế hoạch ở quảng trường'),
+    like: W('Like a small town with no City Hall: the plans are pinned up in the open town square.','Como un pueblo sin ayuntamiento: los planos están colgados en la plaza abierta.','Giống như thị trấn nhỏ không có tòa thị chính: bản kế hoạch được dán ngay ở quảng trường.'),
+    frame: W('In bacteria, the DNA floats ______ in the cytoplasm.','En las bacterias, el ADN flota ______ en el citoplasma.','Ở vi khuẩn, DNA trôi ______ trong tế bào chất.'), ans: W('loose','suelto','tự do'),
+    note: [W('DNA is kept inside the nucleus','El ADN está dentro del núcleo','DNA nằm trong nhân'), W('DNA is kept inside the nucleus','El ADN está dentro del núcleo','DNA nằm trong nhân'), W('DNA floats loose in the cytoplasm','El ADN flota suelto en el citoplasma','DNA trôi tự do trong tế bào chất')]},
+  ribosome: {c:'#34346e', has:['y','y','y'],
+    n: W('Ribosomes','Ribosomas','Ribôxôm'),
+    job: W('Tiny dots that make proteins.','Puntos diminutos que fabrican proteínas.','Những chấm nhỏ xíu tạo ra protein.'),
+    city: W('Factory workers','Obreros de fábrica','Công nhân nhà máy'),
+    like: W('Like factory workers who follow the plans to build products (proteins).','Como obreros que siguen los planos para fabricar productos (proteínas).','Giống như công nhân làm theo bản vẽ để sản xuất hàng hóa (protein).'),
+    frame: W('Ribosomes make ______.','Los ribosomas fabrican ______.','Ribôxôm tạo ra ______.'), ans: W('proteins','proteínas','protein'),
+    note: [null, null, W('smaller','más pequeños','nhỏ hơn')]},
+  rer: {c:'#4f9bd3', has:['y','y','n'], zoom:'nuc',
+    n: W('Rough ER','RE rugoso','Lưới nội chất hạt'),
+    job: W('Folded flat sacs covered with ribosomes. Connected to the nucleus. Makes and moves proteins.','Sacos planos y doblados cubiertos de ribosomas. Conectado al núcleo. Fabrica y transporta proteínas.','Các túi dẹt gấp nếp, phủ đầy ribôxôm. Nối liền với nhân. Tạo và vận chuyển protein.'),
+    city: W('Factory district','Zona de fábricas','Khu nhà máy'),
+    like: W('Like the factory district: workers line its buildings, and new products move through it.','Como la zona de fábricas: los obreros trabajan en sus edificios y los productos nuevos pasan por ella.','Giống như khu nhà máy: công nhân làm việc dọc các xưởng và sản phẩm mới đi qua đó.'),
+    frame: W('The rough ER is covered with ______.','El RE rugoso está cubierto de ______.','Lưới nội chất hạt được phủ đầy ______.'), ans: W('ribosomes','ribosomas','ribôxôm')},
+  ser: {c:'#4fbab4', has:['y','y','n'],
+    n: W('Smooth ER','RE liso','Lưới nội chất trơn'),
+    job: W('Tubes with no ribosomes, further from the nucleus. Connected to the end of the rough ER. Makes lipids (fats).','Tubos sin ribosomas, más lejos del núcleo. Conectado al final del RE rugoso. Fabrica lípidos (grasas).','Các ống không có ribôxôm, ở xa nhân hơn. Nối với đầu cuối của lưới nội chất hạt. Tạo ra lipid (chất béo).'),
+    city: W('Chemical plant','Planta química','Nhà máy hóa chất'),
+    like: W('Like a plant that makes oils and fats and cleans harmful chemicals out of the city.','Como una planta que fabrica aceites y grasas y limpia químicos dañinos de la ciudad.','Giống như nhà máy sản xuất dầu, mỡ và làm sạch hóa chất độc hại khỏi thành phố.'),
+    frame: W('The smooth ER makes ______ (fats).','El RE liso fabrica ______ (grasas).','Lưới nội chất trơn tạo ra ______ (chất béo).'), ans: W('lipids','lípidos','lipid')},
+  golgi: {c:'#e46f8e', has:['y','y','n'],
+    n: W('Golgi apparatus','Aparato de Golgi','Bộ máy Golgi'),
+    job: W('Stack of flat sacs. Packs proteins and ships them out.','Pila de sacos planos. Empaca las proteínas y las envía.','Chồng túi dẹt. Đóng gói protein và gửi đi.'),
+    city: W('Post office','Oficina de correos','Bưu điện'),
+    like: W('Like the post office: it sorts, packs and ships products where they need to go.','Como la oficina de correos: clasifica, empaca y envía los productos a donde deben ir.','Giống như bưu điện: phân loại, đóng gói và gửi hàng tới nơi cần đến.'),
+    frame: W('The Golgi apparatus ______ and ships proteins.','El aparato de Golgi ______ y envía las proteínas.','Bộ máy Golgi ______ và gửi protein đi.'), ans: W('packs','empaca','đóng gói')},
+  vacuole: {c:'#8fcbea', has:['y','y','n'],
+    n: W('Vacuole','Vacuola','Không bào'),
+    job: {animal: W('Small sacs that store water, food or waste.','Sacos pequeños que guardan agua, comida o desechos.','Các túi nhỏ chứa nước, thức ăn hoặc chất thải.'),
+          plant: W('One large central vacuole. Stores water and keeps the plant firm.','Una vacuola central grande. Guarda agua y mantiene firme la planta.','Một không bào trung tâm lớn. Chứa nước và giữ cho cây cứng cáp.')},
+    city: W('Water tower','Tanque de agua','Tháp nước'),
+    like: W('Like the water tower and warehouses that store water, food and supplies.','Como el tanque de agua y los almacenes que guardan agua, comida y provisiones.','Giống như tháp nước và nhà kho chứa nước, thức ăn và đồ dự trữ.'),
+    frame: W('The vacuole ______ water, food or waste.','La vacuola ______ agua, comida o desechos.','Không bào ______ nước, thức ăn hoặc chất thải.'), ans: W('stores','guarda','chứa'),
+    note: [W('small, several','pequeñas, varias','nhỏ, nhiều cái'), W('one large central','una central grande','một cái lớn ở giữa'), null]},
+  lyso: {c:'#c0473b', has:['y','n','n'],
+    n: W('Lysosome','Lisosoma','Lizôxôm'),
+    job: W('Breaks down waste and worn-out cell parts.','Descompone los desechos y las partes viejas de la célula.','Phân hủy chất thải và các bộ phận cũ hỏng của tế bào.'),
+    city: W('Recycling center','Centro de reciclaje','Trung tâm tái chế'),
+    like: W('Like the waste and recycling center that breaks down trash and old parts.','Como el centro de basura y reciclaje que descompone la basura y las piezas viejas.','Giống như trung tâm xử lý rác và tái chế, phân hủy rác và đồ cũ hỏng.'),
+    frame: W('Lysosomes break down ______.','Los lisosomas descomponen los ______.','Lizôxôm phân hủy ______.'), ans: W('waste','desechos','chất thải'),
+    note: [null, W('rare; the vacuole does this job','raro; la vacuola hace este trabajo','hiếm; không bào làm việc này'), null]},
+  mito: {c:'#ee8a4d', has:['y','y','n'], zoom:'mito',
+    n: W('Mitochondria','Mitocondrias','Ti thể'),
+    job: W('Release energy from food (cellular respiration).','Liberan energía de los alimentos (respiración celular).','Giải phóng năng lượng từ thức ăn (hô hấp tế bào).'),
+    city: W('Power plant','Planta de energía','Nhà máy điện'),
+    like: W('Like the power plant: it turns fuel (food) into energy the whole city can use.','Como la planta de energía: convierte el combustible (alimento) en energía para toda la ciudad.','Giống như nhà máy điện: biến nhiên liệu (thức ăn) thành năng lượng cho cả thành phố.'),
+    frame: W('Mitochondria release ______ from food.','Las mitocondrias liberan ______ de los alimentos.','Ti thể giải phóng ______ từ thức ăn.'), ans: W('energy','energía','năng lượng')},
+  chloro: {c:'#4f9d3a', has:['n','y','n'], zoom:'chloro',
+    n: W('Chloroplast','Cloroplasto','Lục lạp'),
+    job: W('Uses sunlight to make food (photosynthesis).','Usa la luz del sol para fabricar alimento (fotosíntesis).','Dùng ánh sáng mặt trời để tạo ra thức ăn (quang hợp).'),
+    city: W('Solar farm','Granja solar','Trang trại điện mặt trời'),
+    like: W('Like a solar farm that uses sunlight to make the city’s food.','Como una granja solar que usa la luz del sol para hacer la comida de la ciudad.','Giống như trang trại điện mặt trời dùng ánh sáng để tạo ra thức ăn cho thành phố.'),
+    frame: W('Chloroplasts use ______ to make food.','Los cloroplastos usan la ______ para fabricar alimento.','Lục lạp dùng ______ để tạo ra thức ăn.'), ans: W('sunlight','luz del sol','ánh sáng mặt trời')},
+  centrioles: {c:'#d9a52c', has:['y','n','n'],
+    n: W('Centrioles','Centriolos','Trung tử'),
+    job: W('A pair of short tubes near the nucleus. They help organize the cell when it divides.','Un par de tubos cortos cerca del núcleo. Ayudan a organizar la célula cuando se divide.','Một cặp ống ngắn gần nhân. Giúp sắp xếp tế bào khi tế bào phân chia.'),
+    city: W('City planners','Planificadores urbanos','Nhà quy hoạch đô thị'),
+    like: W('Like city planners who organize everything when the city splits into two new cities.','Como los planificadores que organizan todo cuando la ciudad se divide en dos ciudades nuevas.','Giống như các nhà quy hoạch sắp xếp mọi thứ khi thành phố tách thành hai thành phố mới.'),
+    frame: W('Centrioles help the cell when it ______.','Los centriolos ayudan a la célula cuando se ______.','Trung tử giúp tế bào khi tế bào ______.'), ans: W('divides','divide','phân chia'),
+    note: [null, W('most plant cells have none','la mayoría de las células vegetales no tienen','hầu hết tế bào thực vật không có'), null]}
+};
+// Order used for lists, the table and the Explore letters (A, B, C …)
+const ORDER = ['wall','membrane','cytoplasm','cytoskel','nucleus','nucleolus','nucleoid','ribosome','rer','ser','golgi','vacuole','lyso','mito','chloro','centrioles'];
+
+const CELLS = {
+  animal:  {n: W('Animal cell','Célula animal','Tế bào động vật'), size: W('Real size: about 10–30 µm across.','Tamaño real: unos 10–30 µm.','Kích thước thật: khoảng 10–30 µm.'), zooms:['nuc','mem','mito']},
+  plant:   {n: W('Plant cell','Célula vegetal','Tế bào thực vật'), size: W('Real size: about 10–100 µm across.','Tamaño real: unos 10–100 µm.','Kích thước thật: khoảng 10–100 µm.'), zooms:['nuc','mem','mito','chloro','energy']},
+  bacteria:{n: W('Bacterial cell','Célula bacteriana','Tế bào vi khuẩn'), size: W('Shown much bigger. Real size: about 1–5 µm.','Se muestra mucho más grande. Tamaño real: unos 1–5 µm.','Được vẽ to hơn nhiều. Kích thước thật: khoảng 1–5 µm.'), zooms:['mem']}
+};
+
+/* ---------- close-ups (zooms) ---------- */
+const ZOOM = {
+  nuc: {btn: W('Nucleus & rough ER','Núcleo y RE rugoso','Nhân & lưới nội chất hạt'), title: W('Nucleus and rough ER up close','Núcleo y RE rugoso de cerca','Nhân và lưới nội chất hạt nhìn gần'),
+    note: W('Not to scale. A nuclear pore is about 0.1 µm across.','No está a escala. Un poro nuclear mide unos 0.1 µm.','Không theo tỉ lệ. Một lỗ nhân rộng khoảng 0,1 µm.'),
+    intro: W('The nucleus (left) is wrapped by TWO membranes with pores in them. The outer membrane keeps going and becomes the rough ER (right).','El núcleo (izquierda) está envuelto por DOS membranas con poros. La membrana externa continúa y se convierte en el RE rugoso (derecha).','Nhân (bên trái) được bao bởi HAI lớp màng có lỗ. Màng ngoài kéo dài ra và trở thành lưới nội chất hạt (bên phải).'),
+    eq: W('DNA (in the nucleus) → mRNA leaves through a nuclear pore → ribosomes on the rough ER build a protein','ADN (en el núcleo) → el ARNm sale por un poro nuclear → los ribosomas del RE rugoso fabrican una proteína','DNA (trong nhân) → mRNA đi ra qua lỗ nhân → ribôxôm trên lưới nội chất hạt tạo protein'),
+    parts: {
+      env:  {c:'#5d3e93', n: W('Nuclear envelope','Envoltura nuclear','Màng nhân'), job: W('The double membrane around the nucleus. Its outer layer is connected to the rough ER.','La doble membrana alrededor del núcleo. Su capa externa está conectada al RE rugoso.','Lớp màng kép bao quanh nhân. Lớp ngoài nối liền với lưới nội chất hạt.')},
+      pore: {c:'#7b5bc4', n: W('Nuclear pore','Poro nuclear','Lỗ nhân'), job: W('A doorway through the nuclear envelope. mRNA and ribosome parts go out; proteins come in.','Una puerta en la envoltura nuclear. El ARNm y las partes de ribosomas salen; las proteínas entran.','Cửa đi qua màng nhân. mRNA và các phần ribôxôm đi ra; protein đi vào.')},
+      chrom:{c:'#7a56b8', n: W('Chromatin (DNA)','Cromatina (ADN)','Chất nhiễm sắc (DNA)'), job: W('DNA in loose threads. It holds the instructions (genes) for making proteins.','ADN en hilos sueltos. Tiene las instrucciones (genes) para fabricar proteínas.','DNA ở dạng sợi lỏng. Chứa chỉ dẫn (gen) để tạo protein.')},
+      nucleolus:{c:'#4b2a7b', n: W('Nucleolus','Nucléolo','Nhân con'), job: W('Makes the parts of ribosomes. They leave the nucleus through the pores.','Fabrica las partes de los ribosomas. Salen del núcleo por los poros.','Tạo ra các phần của ribôxôm. Chúng rời nhân qua các lỗ nhân.')},
+      mrna: {c:'#e0433b', n: W('mRNA (message)','ARNm (mensaje)','mRNA (bản tin)'), job: W('A copy of one gene. It leaves the nucleus through a pore and is read by ribosomes.','Una copia de un gen. Sale del núcleo por un poro y los ribosomas la leen.','Bản sao của một gen. Nó rời nhân qua lỗ nhân và được ribôxôm đọc.')},
+      ribo: {c:'#34346e', n: W('Ribosome','Ribosoma','Ribôxôm'), job: W('Reads the mRNA and builds a protein. These ribosomes are stuck to the rough ER, which makes it look “rough”.','Lee el ARNm y fabrica una proteína. Estos ribosomas están pegados al RE rugoso, por eso se ve “rugoso”.','Đọc mRNA và tạo protein. Các ribôxôm này gắn trên lưới nội chất, làm nó trông “sần sùi”.')},
+      rer:  {c:'#4f9bd3', n: W('Rough ER','RE rugoso','Lưới nội chất hạt'), job: W('Flat sacs covered with ribosomes. New proteins go inside to be folded, then they are shipped to the Golgi.','Sacos planos cubiertos de ribosomas. Las proteínas nuevas entran para doblarse y luego se envían al Golgi.','Các túi dẹt phủ ribôxôm. Protein mới đi vào để gấp nếp, rồi được gửi tới bộ máy Golgi.')},
+      prot: {c:'#ffb020', n: W('New protein','Proteína nueva','Protein mới'), job: W('A chain built by a ribosome. It goes into the rough ER, travels through it, and is sent on to the Golgi.','Una cadena fabricada por un ribosoma. Entra al RE rugoso, viaja por él y se envía al Golgi.','Chuỗi do ribôxôm tạo ra. Nó đi vào lưới nội chất hạt, di chuyển bên trong rồi được gửi tới Golgi.')}
+    }},
+  mem: {btn: W('Cell membrane','Membrana celular','Màng tế bào'), title: W('Cell membrane up close','Membrana celular de cerca','Màng tế bào nhìn gần'),
+    note: W('Not to scale. Molecules are much smaller and faster in real life.','No está a escala. Las moléculas son mucho más pequeñas y rápidas en la vida real.','Không theo tỉ lệ. Trong thực tế các phân tử nhỏ và nhanh hơn nhiều.'),
+    intro: W('A tiny piece of the membrane, only about 7–10 nanometers thick. It is two layers of phospholipids with proteins floating in them, like tiles in a mosaic (the fluid mosaic model).','Un pedacito de la membrana, de solo unos 7–10 nanómetros de grosor. Son dos capas de fosfolípidos con proteínas flotando, como piezas de un mosaico (modelo de mosaico fluido).','Một mảnh nhỏ của màng, chỉ dày khoảng 7–10 nanômét. Gồm hai lớp phospholipid với các protein trôi nổi, giống như những viên gạch khảm (mô hình khảm lỏng).'),
+    intro2: W('Watch what gets through: tiny O₂ and CO₂ slip between the phospholipids, an ion uses the channel, and the carrier protein changes shape to move glucose.','Mira qué pasa: el O₂ y el CO₂ se deslizan entre los fosfolípidos, un ion usa el canal y la proteína transportadora cambia de forma para mover la glucosa.','Hãy xem cái gì đi qua: O₂ và CO₂ nhỏ len qua giữa các phospholipid, ion đi qua kênh, và protein mang đổi hình dạng để chuyển glucose.'),
+    parts: {
+      bilayer: {c:'#f0b23e', n: W('Phospholipid bilayer','Bicapa de fosfolípidos','Lớp kép phospholipid'), job: W('Two layers of phospholipids. This is the main part of every cell membrane.','Dos capas de fosfolípidos. Es la parte principal de toda membrana celular.','Hai lớp phospholipid. Đây là phần chính của mọi màng tế bào.')},
+      head:    {c:'#f2a541', n: W('Head (hydrophilic)','Cabeza (hidrofílica)','Đầu (ưa nước)'), job: W('The “water-loving” head. Heads face the water outside and inside the cell.','La cabeza “que ama el agua”. Las cabezas miran hacia el agua de afuera y de adentro de la célula.','Phần đầu “ưa nước”. Các đầu hướng về phía nước bên ngoài và bên trong tế bào.')},
+      tails:   {c:'#c9a46a', n: W('Tails (hydrophobic)','Colas (hidrofóbicas)','Đuôi (kị nước)'), job: W('The “water-fearing” tails. They hide in the middle, away from water. This blocks many molecules.','Las colas “que temen al agua”. Se esconden en el medio, lejos del agua. Esto bloquea muchas moléculas.','Phần đuôi “sợ nước”. Chúng nằm ở giữa, tránh xa nước. Điều này chặn nhiều phân tử.')},
+      channel: {c:'#7a6bd6', n: W('Channel protein','Proteína de canal','Protein kênh'), job: W('A tunnel through the membrane. Lets certain ions or water pass through.','Un túnel a través de la membrana. Deja pasar ciertos iones o agua.','Đường hầm xuyên qua màng. Cho một số ion hoặc nước đi qua.')},
+      carrier: {c:'#4f8fd6', n: W('Carrier protein','Proteína transportadora','Protein mang'), job: W('Grabs a molecule like glucose, then CHANGES SHAPE to open on the other side and let it go. Watch it flip!','Atrapa una molécula como la glucosa y luego CAMBIA DE FORMA para abrirse al otro lado y soltarla. ¡Mira cómo gira!','Giữ một phân tử như glucose, rồi ĐỔI HÌNH DẠNG để mở ra phía bên kia và thả nó ra. Hãy xem nó lật!')},
+      glyco:   {c:'#d06aa0', n: W('Glycoprotein','Glicoproteína','Glycoprotein'), job: W('A protein with a sugar chain on the outside. Helps cells recognize each other.','Una proteína con una cadena de azúcar por fuera. Ayuda a las células a reconocerse.','Protein có chuỗi đường ở bên ngoài. Giúp các tế bào nhận ra nhau.')},
+      chol:    {c:'#e8c53a', only:'animal', n: W('Cholesterol','Colesterol','Cholesterol'), job: W('Sits between phospholipids. Keeps the membrane from getting too stiff or too runny.','Está entre los fosfolípidos. Evita que la membrana se ponga muy dura o muy líquida.','Nằm giữa các phospholipid. Giữ cho màng không quá cứng hoặc quá lỏng.')},
+      small:   {c:'#e0433b', n: W('Small molecules (O₂, CO₂)','Moléculas pequeñas (O₂, CO₂)','Phân tử nhỏ (O₂, CO₂)'), job: W('Oxygen and carbon dioxide are tiny. They slip right between the phospholipids (diffusion).','El oxígeno y el dióxido de carbono son diminutos. Se deslizan entre los fosfolípidos (difusión).','Oxy và cacbon điôxit rất nhỏ. Chúng len qua giữa các phospholipid (khuếch tán).')},
+      mwall:   {c:'#8fbf57', not:'animal', n: W('Cell wall','Pared celular','Thành tế bào'),
+        job: {plant: W('Made of cellulose fibers. Sits outside the membrane. Water and small molecules pass through its gaps.','Hecha de fibras de celulosa. Está por fuera de la membrana. El agua y las moléculas pequeñas pasan por sus espacios.','Làm từ sợi xenlulôzơ. Nằm bên ngoài màng. Nước và phân tử nhỏ đi qua các khe hở.'),
+              bacteria: W('Made of peptidoglycan, a strong net. Sits outside the membrane and keeps the cell’s shape.','Hecha de peptidoglicano, una red fuerte. Está por fuera de la membrana y mantiene la forma de la célula.','Làm từ peptidoglycan, một tấm lưới chắc. Nằm bên ngoài màng và giữ hình dạng tế bào.')}}
+    }},
+  mito: {btn: W('Mitochondrion','Mitocondria','Ti thể'), title: W('Mitochondrion up close','Mitocondria de cerca','Ti thể nhìn gần'),
+    note: W('Real size: about 1–10 µm long. Not to scale.','Tamaño real: unos 1–10 µm de largo. No está a escala.','Kích thước thật: dài khoảng 1–10 µm. Không theo tỉ lệ.'),
+    intro: W('This mitochondrion is cut in half so you can see inside. It has two membranes, and the inner one is folded many times.','Esta mitocondria está cortada a la mitad para ver por dentro. Tiene dos membranas y la interna está muy doblada.','Ti thể này được cắt đôi để nhìn thấy bên trong. Nó có hai lớp màng, và màng trong gấp nếp nhiều lần.'),
+    eq: W('Food (from glucose) + Oxygen → Carbon dioxide + Water + Energy (ATP)','Alimento (de la glucosa) + Oxígeno → Dióxido de carbono + Agua + Energía (ATP)','Thức ăn (từ glucose) + Oxy → Cacbon điôxit + Nước + Năng lượng (ATP)'),
+    key: [['food', W('Food molecule','Molécula de alimento','Phân tử thức ăn')],['o2', W('Oxygen','Oxígeno','Oxy')],['co2', W('Carbon dioxide','Dióxido de carbono','Cacbon điôxit')],['h2o', W('Water','Agua','Nước')],['atp', W('Energy (ATP)','Energía (ATP)','Năng lượng (ATP)')]],
+    parts: {
+      mout:   {c:'#b8571f', n: W('Outer membrane','Membrana externa','Màng ngoài'), job: W('Smooth outer layer that wraps the whole mitochondrion.','Capa externa lisa que envuelve toda la mitocondria.','Lớp ngoài trơn bao bọc toàn bộ ti thể.')},
+      ims:    {c:'#ffd0a8', n: W('Intermembrane space','Espacio intermembrana','Khoảng giữa hai màng'), job: W('The narrow gap between the outer and inner membranes.','El espacio estrecho entre la membrana externa y la interna.','Khe hẹp giữa màng ngoài và màng trong.')},
+      min:    {c:'#d06a2b', n: W('Inner membrane','Membrana interna','Màng trong'), job: W('The folded inner layer. Most of the cell’s energy (ATP) is made on it.','La capa interna doblada. Aquí se fabrica la mayor parte de la energía (ATP) de la célula.','Lớp trong gấp nếp. Phần lớn năng lượng (ATP) của tế bào được tạo ra trên đó.')},
+      cristae:{c:'#f0a060', n: W('Cristae','Crestas','Mào ti thể (cristae)'), job: W('The folds of the inner membrane. More folds = more space to make energy (ATP).','Los pliegues de la membrana interna. Más pliegues = más espacio para fabricar energía (ATP).','Các nếp gấp của màng trong. Càng nhiều nếp = càng nhiều chỗ để tạo năng lượng (ATP).')},
+      matrix: {c:'#fff0dc', n: W('Matrix','Matriz','Chất nền'), job: W('Thick fluid in the middle. Food molecules are broken down here.','Líquido espeso en el centro. Aquí se descomponen las moléculas de alimento.','Chất lỏng đặc ở giữa. Các phân tử thức ăn được phân giải ở đây.')},
+      mdna:   {c:'#d6559f', n: W('Mitochondrial DNA','ADN mitocondrial','DNA ti thể'), job: W('The mitochondrion has its own small loop of DNA and its own ribosomes, like a bacterium.','La mitocondria tiene su propio anillo pequeño de ADN y sus propios ribosomas, como una bacteria.','Ti thể có vòng DNA nhỏ riêng và ribôxôm riêng, giống như vi khuẩn.')},
+      atp:    {c:'#ffd23f', n: W('ATP (energy)','ATP (energía)','ATP (năng lượng)'), job: W('The energy molecule. It leaves the mitochondrion and powers work all over the cell.','La molécula de energía. Sale de la mitocondria y da energía a todo el trabajo de la célula.','Phân tử năng lượng. Nó rời ti thể và cung cấp năng lượng cho mọi hoạt động của tế bào.')}
+    }},
+  chloro: {btn: W('Chloroplast','Cloroplasto','Lục lạp'), title: W('Chloroplast up close','Cloroplasto de cerca','Lục lạp nhìn gần'),
+    note: W('Real size: about 5–10 µm long. Not to scale.','Tamaño real: unos 5–10 µm de largo. No está a escala.','Kích thước thật: dài khoảng 5–10 µm. Không theo tỉ lệ.'),
+    intro: W('This chloroplast is cut in half. The green stacks catch light energy. The fluid around them uses that energy to build sugar.','Este cloroplasto está cortado a la mitad. Las pilas verdes atrapan la energía de la luz. El líquido a su alrededor usa esa energía para fabricar azúcar.','Lục lạp này được cắt đôi. Các chồng màu xanh hấp thụ năng lượng ánh sáng. Chất lỏng xung quanh dùng năng lượng đó để tạo đường.'),
+    eq: W('Carbon dioxide + Water + Light energy → Sugar (glucose) + Oxygen','Dióxido de carbono + Agua + Energía de la luz → Azúcar (glucosa) + Oxígeno','Cacbon điôxit + Nước + Năng lượng ánh sáng → Đường (glucose) + Oxy'),
+    key: [['co2', W('Carbon dioxide','Dióxido de carbono','Cacbon điôxit')],['h2o', W('Water','Agua','Nước')],['glu', W('Sugar (glucose)','Azúcar (glucosa)','Đường (glucose)')],['o2', W('Oxygen','Oxígeno','Oxy')]],
+    parts: {
+      light:  {c:'#ffc23a', n: W('Light energy','Energía de la luz','Năng lượng ánh sáng'), job: W('Sunlight is the energy source for photosynthesis.','La luz del sol es la fuente de energía de la fotosíntesis.','Ánh sáng mặt trời là nguồn năng lượng cho quang hợp.')},
+      cmem:   {c:'#2e6b22', n: W('Double membrane','Doble membrana','Màng kép'), job: W('Two membranes (outer and inner) wrap the chloroplast.','Dos membranas (externa e interna) envuelven el cloroplasto.','Hai lớp màng (ngoài và trong) bao bọc lục lạp.')},
+      thyl:   {c:'#3f9a2e', n: W('Thylakoid','Tilacoide','Thylakoid'), job: W('A flat green sac. Its membrane has chlorophyll, which captures light. Water is split here and oxygen is released.','Un saco verde y plano. Su membrana tiene clorofila, que atrapa la luz. Aquí se rompe el agua y se libera oxígeno.','Túi dẹt màu xanh. Màng của nó có diệp lục để hấp thụ ánh sáng. Nước bị tách ở đây và oxy được thải ra.')},
+      granum: {c:'#2e7d22', n: W('Granum (stack)','Granum (pila)','Hạt grana (chồng)'), job: W('A stack of thylakoids, like a stack of coins. Plural: grana.','Una pila de tilacoides, como una pila de monedas. Plural: grana.','Một chồng thylakoid, giống như chồng đồng xu. Số nhiều: grana.')},
+      stroma: {c:'#e3f4cf', n: W('Stroma','Estroma','Chất nền (stroma)'), job: W('The fluid around the grana. Sugar (glucose) is built here from carbon dioxide.','El líquido alrededor de las grana. Aquí se fabrica azúcar (glucosa) a partir del dióxido de carbono.','Chất lỏng quanh các grana. Đường (glucose) được tạo ở đây từ cacbon điôxit.')},
+      cdna:   {c:'#d6559f', n: W('Chloroplast DNA','ADN del cloroplasto','DNA lục lạp'), job: W('The chloroplast has its own small loop of DNA and its own ribosomes, like a bacterium.','El cloroplasto tiene su propio anillo pequeño de ADN y sus propios ribosomas, como una bacteria.','Lục lạp có vòng DNA nhỏ riêng và ribôxôm riêng, giống như vi khuẩn.')}
+    }}
+};
+const MEMNOTE = {plant: W('Plant membranes have no cholesterol; they use similar molecules (plant sterols).','Las membranas de las plantas no tienen colesterol; usan moléculas parecidas (esteroles vegetales).','Màng tế bào thực vật không có cholesterol; chúng dùng các phân tử tương tự (sterol thực vật).'),
+                 bacteria: W('Most bacteria have no cholesterol in their membrane.','La mayoría de las bacterias no tienen colesterol en su membrana.','Hầu hết vi khuẩn không có cholesterol trong màng.')};
+
+/* ---------- interface words ---------- */
+const T = {
+  title: W('Cell Explorer Lab','Laboratorio Explorador de Células','Phòng thí nghiệm khám phá tế bào'),
+  prep: W('TEST PREP','PREPARACIÓN','ÔN THI'), leavePrep: W('Leave test prep','Salir de la preparación','Thoát ôn thi'),
+  practice: W('Practice','Practicar','Luyện tập'), test: W('Test','Prueba','Kiểm tra'),
+  tExplore: W('Explore','Explorar','Khám phá'), tFind: W('Find it','Encuéntralo','Tìm nó'), tCompare: W('Compare cells','Comparar células','So sánh tế bào'),
+  tBroken: W('What’s broken?','¿Qué está dañado?','Cái gì bị hỏng?'), tJourney: W('Follow a protein','Sigue una proteína','Theo dấu protein'),
+  tSizes: W('Real sizes','Tamaños reales','Kích thước thật'), tCards: W('Word cards','Tarjetas de palabras','Thẻ từ vựng'),
+  gPractice: W('PRACTICE','PRACTICAR','LUYỆN TẬP'), gLab: W('LAB','LABORATORIO','THÍ NGHIỆM'),
+  tCity: W('Cell City','Ciudad celular','Thành phố tế bào'),
+  cityIntro: W('A cell is like a busy city. Each part has a city job. Tap a part to see which building it is.','Una célula es como una ciudad activa. Cada parte tiene un trabajo en la ciudad. Toca una parte para ver qué edificio es.','Tế bào giống như một thành phố nhộn nhịp. Mỗi bộ phận có một việc trong thành phố. Chạm vào một bộ phận để xem nó là công trình nào.'),
+  cityQuiz: W('Quiz me','Pregúntame','Đố tôi'), cityLearn: W('Just explore','Solo explorar','Chỉ khám phá'),
+  cityQ: W('Tap the part that is the city’s {x}.','Toca la parte que es: {x}.','Chạm vào bộ phận là {x} của thành phố.'),
+  cityIs: W('In Cell City, the {x} is the','En la Ciudad celular, esta parte es:','Trong Thành phố tế bào, {x} là'),
+  gLearn: W('LEARN','APRENDER','HỌC'), gThink: W('THINK','PENSAR','SUY NGHĨ'),
+  labels: W('Labels','Etiquetas','Nhãn'), hots: W('Hotspots','Puntos','Điểm chạm'), cyto: W('Cytoskeleton','Citoesqueleto','Khung xương'),
+  zoomIn: W('Zoom in:','Acercar:','Phóng to:'), zoomBtn: W('Zoom in','Acercar','Phóng to'), back: W('← Back to the whole cell','← Volver a la célula entera','← Quay lại cả tế bào'),
+  pause: W('Pause molecules','Pausar moléculas','Dừng phân tử'), play: W('Play molecules','Mover moléculas','Chạy phân tử'),
+  energyBtn: W('Energy link','Conexión de energía','Liên kết năng lượng'),
+  read: W('Read aloud','Leer en voz alta','Đọc to'), like: W('It’s like…','Es como…','Giống như…'),
+  notScale: W('Not to scale.','No está a escala.','Không theo tỉ lệ.'),
+  partsIn: W('Parts in this cell','Partes de esta célula','Các bộ phận của tế bào này'), partsZoom: W('Parts in this close-up','Partes de este acercamiento','Các bộ phận trong hình phóng to'),
+  table: W('Which cells have which parts?','¿Qué células tienen qué partes?','Tế bào nào có bộ phận nào?'), part: W('Part','Parte','Bộ phận'),
+  animal: W('Animal','Animal','Động vật'), plant: W('Plant','Vegetal','Thực vật'), bacteria: W('Bacteria','Bacteria','Vi khuẩn'),
+  yes: W('yes','sí','có'), no: W('no','no','không'),
+  src: W('Sources: OpenStax Biology 2e, ch. 4.2–4.5 (cells and their parts), 5.1–5.3 (membrane and transport), 7.1–7.4 (cellular respiration), 8.1–8.3 (photosynthesis). Drawings are not to scale.','Fuentes: OpenStax Biology 2e, cap. 4.2–4.5, 5.1–5.3, 7.1–7.4, 8.1–8.3. Los dibujos no están a escala.','Nguồn: OpenStax Biology 2e, chương 4.2–4.5, 5.1–5.3, 7.1–7.4, 8.1–8.3. Hình vẽ không theo tỉ lệ.'),
+  // Explore
+  exIntro: W('Tap the hotspots in ABC order. Each one tells you what that part is and what it does.','Toca los puntos en orden ABC. Cada uno te dice qué es esa parte y qué hace.','Chạm vào các điểm theo thứ tự ABC. Mỗi điểm cho biết bộ phận đó là gì và làm gì.'),
+  exNotYet: W('Not yet! Find letter {x} first.','¡Todavía no! Primero busca la letra {x}.','Chưa được! Hãy tìm chữ {x} trước.'),
+  exNext: W('Next: find letter {x}.','Siguiente: busca la letra {x}.','Tiếp theo: tìm chữ {x}.'),
+  exDone: W('You found every part!','¡Encontraste todas las partes!','Bạn đã tìm thấy mọi bộ phận!'),
+  startOver: W('Start over at A','Empezar de nuevo en A','Bắt đầu lại từ A'),
+  zoomIntro: W('Tap any part of this close-up to learn about it.','Toca cualquier parte de este acercamiento para aprender sobre ella.','Chạm vào bất kỳ phần nào trong hình phóng to để tìm hiểu.'),
+  // Find it
+  fName: W('Name','Nombre','Tên'), fJob: W('Job','Función','Chức năng'), fMix: W('Mix','Mezcla','Trộn'),
+  fTapName: W('Tap the {x}.','Toca: {x}.','Chạm vào {x}.'), fTapJob: W('Tap the part that does this job:','Toca la parte que hace este trabajo:','Chạm vào bộ phận làm nhiệm vụ này:'),
+  fRight: W('Yes! That’s the {x}.','¡Sí! Es: {x}.','Đúng! Đó là {x}.'), fWrong: W('That’s the {x}. Try again.','Eso es: {x}. Intenta otra vez.','Đó là {x}. Thử lại nhé.'),
+  showMe: W('Show me','Muéstrame','Chỉ cho tôi'), next: W('Next →','Siguiente →','Tiếp →'), streak: W('Streak','Racha','Chuỗi đúng'),
+  fZoomHint: W('Tip: use the Zoom in buttons to practice the close-up parts too.','Consejo: usa los botones de Acercar para practicar también las partes de cerca.','Mẹo: dùng nút Phóng to để luyện cả các phần nhìn gần.'),
+  // Compare
+  cmpQ: W('Which cells have this part?','¿Qué células tienen esta parte?','Tế bào nào có bộ phận này?'),
+  cmpHelp: W('Tap every cell that has it, then Check.','Toca cada célula que la tiene y luego Revisar.','Chạm vào mọi tế bào có nó, rồi bấm Kiểm tra.'),
+  check: W('Check','Revisar','Kiểm tra'), cmpRight: W('Correct!','¡Correcto!','Chính xác!'), cmpWrong: W('Not quite. Here is the answer:','No exactamente. Esta es la respuesta:','Chưa đúng. Đây là đáp án:'),
+  none: W('(none)','(ninguna)','(không có)'), score: W('Score','Puntos','Điểm'), cmpDone: W('Done! Score: {x}','¡Listo! Puntos: {x}','Xong! Điểm: {x}'), again: W('Play again','Jugar otra vez','Chơi lại'),
+  // Broken
+  brIntro: W('Something in this cell is broken. Read the clue and pick the part that is damaged.','Algo en esta célula está dañado. Lee la pista y elige la parte dañada.','Có gì đó trong tế bào này bị hỏng. Đọc gợi ý và chọn bộ phận bị hỏng.'),
+  brWhy: W('Why:','Por qué:','Vì sao:'),
+  // Journey
+  jIntro: W('Follow one protein from the DNA all the way out of the cell.','Sigue una proteína desde el ADN hasta afuera de la célula.','Theo dấu một protein từ DNA cho tới khi ra khỏi tế bào.'),
+  jStep: W('Step {x} of {y}','Paso {x} de {y}','Bước {x} / {y}'), jBack: W('← Back','← Atrás','← Lùi'), jPlay: W('Play all','Ver todo','Chạy hết'),
+  jBact: W('Bacteria have no nucleus, ER or Golgi. Their ribosomes make proteins right in the cytoplasm. Pick the animal or plant cell to follow a protein.','Las bacterias no tienen núcleo, RE ni Golgi. Sus ribosomas fabrican proteínas en el citoplasma. Elige la célula animal o vegetal para seguir una proteína.','Vi khuẩn không có nhân, lưới nội chất hay Golgi. Ribôxôm của chúng tạo protein ngay trong tế bào chất. Hãy chọn tế bào động vật hoặc thực vật để theo dấu protein.'),
+  // Sizes
+  szTitle: W('Real sizes, side by side','Tamaños reales, lado a lado','Kích thước thật, đặt cạnh nhau'),
+  szIntro: W('Here the three cells are drawn at the SAME scale. The bacterium is tiny! 1 µm (micrometer) = 1/1000 of a millimeter.','Aquí las tres células están dibujadas a la MISMA escala. ¡La bacteria es diminuta! 1 µm (micrómetro) = 1/1000 de milímetro.','Ở đây ba tế bào được vẽ theo CÙNG tỉ lệ. Vi khuẩn rất nhỏ! 1 µm (micromét) = 1/1000 milimét.'),
+  szPlant: W('Plant cell ≈ 50 µm','Célula vegetal ≈ 50 µm','Tế bào thực vật ≈ 50 µm'), szAnimal: W('Animal cell ≈ 20 µm','Célula animal ≈ 20 µm','Tế bào động vật ≈ 20 µm'),
+  szBact: W('Bacterium ≈ 2 µm','Bacteria ≈ 2 µm','Vi khuẩn ≈ 2 µm'), szBar: W('10 µm','10 µm','10 µm'),
+  szNote: W('Typical sizes: plant cells 10–100 µm, animal cells 10–30 µm, bacteria 1–5 µm. Sizes vary a lot.','Tamaños típicos: células vegetales 10–100 µm, células animales 10–30 µm, bacterias 1–5 µm. Los tamaños varían mucho.','Kích thước thường gặp: tế bào thực vật 10–100 µm, tế bào động vật 10–30 µm, vi khuẩn 1–5 µm. Kích thước thay đổi nhiều.'),
+  // Energy link
+  enTitle: W('Energy link: chloroplasts and mitochondria','Conexión de energía: cloroplastos y mitocondrias','Liên kết năng lượng: lục lạp và ti thể'),
+  enText: W('Chloroplasts use light to make sugar and oxygen. Mitochondria use that sugar and oxygen to release energy (ATP), and give back carbon dioxide and water. Plant cells have BOTH.','Los cloroplastos usan la luz para fabricar azúcar y oxígeno. Las mitocondrias usan ese azúcar y oxígeno para liberar energía (ATP) y devuelven dióxido de carbono y agua. Las células vegetales tienen AMBOS.','Lục lạp dùng ánh sáng để tạo đường và oxy. Ti thể dùng đường và oxy đó để giải phóng năng lượng (ATP), rồi trả lại cacbon điôxit và nước. Tế bào thực vật có CẢ HAI.'),
+  // Word cards
+  cdIntro: W('Word cards for every part in this cell, in English, Spanish and Vietnamese. Fill in the blank, then tap Show answer.','Tarjetas de palabras de cada parte de esta célula, en inglés, español y vietnamita. Completa el espacio y toca Mostrar respuesta.','Thẻ từ cho mọi bộ phận của tế bào này, bằng tiếng Anh, Tây Ban Nha và Việt. Điền vào chỗ trống rồi chạm Xem đáp án.'),
+  showAns: W('Show answer','Mostrar respuesta','Xem đáp án'),
+  // Test
+  tsIntro: W('2 questions. Get both right to pass.','2 preguntas. Contesta ambas bien para aprobar.','2 câu hỏi. Trả lời đúng cả hai để đạt.'),
+  start: W('Start','Empezar','Bắt đầu'), q: W('Question {x} of {y}','Pregunta {x} de {y}','Câu {x} / {y}'),
+  qWhich: W('What is the glowing part?','¿Cuál es la parte que brilla?','Bộ phận đang phát sáng là gì?'),
+  qJob: W('Which part does this job?','¿Qué parte hace este trabajo?','Bộ phận nào làm nhiệm vụ này?'),
+  qHas: W('Which cell has this part: {x}?','¿Qué célula tiene esta parte: {x}?','Tế bào nào có bộ phận này: {x}?'), qHasNot: W('Which cell does NOT have this part: {x}?','¿Qué célula NO tiene esta parte: {x}?','Tế bào nào KHÔNG có bộ phận này: {x}?'), restart: W('Start over','Empezar de nuevo','Bắt đầu lại'),
+  qZoom: W('In this close-up, what is the glowing part?','En este acercamiento, ¿cuál es la parte que brilla?','Trong hình phóng to này, bộ phận đang phát sáng là gì?'),
+  qNextJ: W('In the protein’s journey, what comes right AFTER the {x}?','En el viaje de la proteína, ¿qué viene justo DESPUÉS de: {x}?','Trên hành trình của protein, cái gì đến ngay SAU {x}?'),
+  qSmall: W('Which of these cells is usually the SMALLEST?','¿Cuál de estas células suele ser la MÁS PEQUEÑA?','Tế bào nào thường NHỎ NHẤT?'),
+  qBroken: W('What’s broken? {x}','¿Qué está dañado? {x}','Cái gì bị hỏng? {x}'),
+  pass: W('You passed! Great job!','¡Aprobaste! ¡Muy bien!','Bạn đã đạt! Giỏi lắm!'), fail: W('Not this time.','Esta vez no.','Lần này chưa được.'),
+  answerWas: W('The answer was: {x}','La respuesta era: {x}','Đáp án là: {x}'), tryAgain: W('Try again','Intentar otra vez','Thử lại'), close: W('Close','Cerrar','Đóng'),
+  // Test prep
+  prIntro: W('10 questions about all three cells and the close-ups. You may miss 1. Get 9 or 10 right to earn your certificate.','10 preguntas sobre las tres células y los acercamientos. Puedes fallar 1. Contesta 9 o 10 bien para ganar tu certificado.','10 câu hỏi về cả ba tế bào và các hình phóng to. Bạn được sai 1 câu. Đúng 9 hoặc 10 câu để nhận chứng nhận.'),
+  prMiss: W('That was your 1 miss. Read why, then keep going!','Ese fue tu único error. Lee por qué y sigue.','Đó là lần sai duy nhất của bạn. Đọc lý do rồi tiếp tục nhé!'),
+  prEnd: W('That was a second miss, so test prep is over.','Ese fue un segundo error, así que la preparación terminó.','Đó là lần sai thứ hai nên phần ôn thi kết thúc.'),
+  prSure: W('Leave test prep? Your progress will be lost.','¿Salir de la preparación? Perderás tu progreso.','Thoát ôn thi? Tiến độ của bạn sẽ bị mất.'),
+  stay: W('Stay','Quedarme','Ở lại'), leave: W('Leave','Salir','Thoát'),
+  prPass: W('You passed TEST PREP: {x}/10!','¡Aprobaste la PREPARACIÓN: {x}/10!','Bạn đã đạt ÔN THI: {x}/10!'),
+  name: W('Your name','Tu nombre','Tên của bạn'), period: W('Period','Periodo','Tiết'),
+  makeCert: W('Make my certificate','Hacer mi certificado','Tạo chứng nhận'), copyCert: W('Copy certificate','Copiar certificado','Sao chép chứng nhận'),
+  copied: W('Copied! Paste it into your Google Doc.','¡Copiado! Pégalo en tu documento de Google.','Đã sao chép! Hãy dán vào Google Doc của bạn.'),
+  copyFail: W('Copying is blocked here. Right-click the picture and choose “Copy image”.','Aquí no se puede copiar. Haz clic derecho en la imagen y elige “Copiar imagen”.','Không sao chép được ở đây. Nhấp chuột phải vào hình và chọn “Sao chép hình ảnh”.'),
+  certTitle: W('Certificate of Completion','Certificado de logro','Giấy chứng nhận hoàn thành'),
+  certLine: W('passed Cell Explorer TEST PREP','aprobó la PREPARACIÓN del Explorador de Células','đã đạt ÔN THI Khám phá tế bào'),
+  // regions inside the drawings
+  rOut: W('Outside the cell (watery)','Afuera de la célula (con agua)','Bên ngoài tế bào (có nước)'), rIn: W('Inside the cell: cytoplasm (watery)','Dentro de la célula: citoplasma (con agua)','Bên trong tế bào: tế bào chất (có nước)'),
+  rCyto: W('Cytoplasm of the cell','Citoplasma de la célula','Tế bào chất'), rNucIn: W('Inside the nucleus','Dentro del núcleo','Bên trong nhân'), rCyto2: W('Cytoplasm','Citoplasma','Tế bào chất')
+};
+
+/* ---------- What's broken? cases ---------- */
+const BROKEN = [
+  {k:'ribosome', t: W('The cell cannot make any proteins.','La célula no puede fabricar ninguna proteína.','Tế bào không thể tạo ra bất kỳ protein nào.')},
+  {k:'mito', t: W('The cell has food and oxygen, but it has no energy (ATP).','La célula tiene alimento y oxígeno, pero no tiene energía (ATP).','Tế bào có thức ăn và oxy nhưng không có năng lượng (ATP).')},
+  {k:'chloro', t: W('A plant cell sits in bright sunlight but cannot make sugar.','Una célula vegetal está a pleno sol pero no puede fabricar azúcar.','Một tế bào thực vật ở dưới nắng nhưng không tạo được đường.')},
+  {k:'lyso', t: W('Waste and worn-out parts pile up inside an animal cell.','Los desechos y las partes viejas se acumulan dentro de una célula animal.','Chất thải và bộ phận cũ hỏng chất đống trong tế bào động vật.')},
+  {k:'golgi', t: W('Proteins are made, but they never get packed and shipped out.','Las proteínas se fabrican, pero nunca se empacan ni se envían.','Protein được tạo ra nhưng không bao giờ được đóng gói và gửi đi.')},
+  {k:'membrane', t: W('The cell cannot control what goes in and out.','La célula no puede controlar lo que entra y sale.','Tế bào không kiểm soát được những gì đi vào và đi ra.')},
+  {k:'nucleus', t: W('The cell lost the instructions that control everything it does.','La célula perdió las instrucciones que controlan todo lo que hace.','Tế bào mất các chỉ dẫn điều khiển mọi hoạt động của nó.')},
+  {k:'wall', t: W('The cell loses its stiff outer support and bursts when too much water comes in.','La célula pierde su soporte rígido exterior y revienta cuando entra demasiada agua.','Tế bào mất lớp nâng đỡ cứng bên ngoài và bị vỡ khi quá nhiều nước đi vào.')},
+  {k:'ser', t: W('The cell cannot make lipids (fats) for new membranes.','La célula no puede fabricar lípidos (grasas) para nuevas membranas.','Tế bào không tạo được lipid (chất béo) cho màng mới.')},
+  {k:'rer', t: W('Ribosomes have nowhere to attach, so proteins for shipping cannot be folded and moved.','Los ribosomas no tienen dónde pegarse, así que las proteínas para enviar no se pueden doblar ni mover.','Ribôxôm không có chỗ bám nên protein cần gửi đi không được gấp nếp và vận chuyển.')},
+  {k:'vacuole', t: W('A plant cell cannot store water, and the plant wilts.','Una célula vegetal no puede guardar agua y la planta se marchita.','Tế bào thực vật không chứa được nước và cây bị héo.')},
+  {k:'nucleolus', t: W('The nucleus cannot make new ribosome parts.','El núcleo no puede fabricar nuevas partes de ribosomas.','Nhân không tạo được các phần ribôxôm mới.')},
+  {k:'centrioles', t: W('An animal cell has trouble organizing its chromosomes when it divides.','Una célula animal tiene problemas para organizar sus cromosomas cuando se divide.','Tế bào động vật gặp khó khăn khi sắp xếp nhiễm sắc thể lúc phân chia.')},
+  {k:'cytoskel', t: W('The cell loses its shape, and its parts cannot move around inside.','La célula pierde su forma y sus partes no pueden moverse por dentro.','Tế bào mất hình dạng và các bộ phận không thể di chuyển bên trong.')},
+  {k:'nucleoid', t: W('A bacterium’s loose DNA is damaged, so it cannot make the proteins it needs.','El ADN suelto de una bacteria está dañado, así que no puede fabricar las proteínas que necesita.','DNA tự do của vi khuẩn bị hỏng nên nó không tạo được protein cần thiết.')}
+];
+
+/* ---------- Follow a protein: steps (part to glow + caption) ---------- */
+const JOURNEY = [
+  {k:'nucleus', t: W('1. The DNA in the nucleus has the instructions (a gene) for a protein. A copy of the gene is made: mRNA.','1. El ADN del núcleo tiene las instrucciones (un gen) para una proteína. Se hace una copia del gen: el ARNm.','1. DNA trong nhân chứa chỉ dẫn (một gen) cho một protein. Một bản sao của gen được tạo ra: mRNA.')},
+  {k:'nucleus', t: W('2. The mRNA leaves the nucleus through a nuclear pore.','2. El ARNm sale del núcleo por un poro nuclear.','2. mRNA rời nhân qua một lỗ nhân.')},
+  {k:'rer', t: W('3. A ribosome on the rough ER reads the mRNA and builds the protein.','3. Un ribosoma del RE rugoso lee el ARNm y fabrica la proteína.','3. Một ribôxôm trên lưới nội chất hạt đọc mRNA và tạo protein.')},
+  {k:'rer', t: W('4. The new protein goes inside the rough ER and is folded into shape.','4. La proteína nueva entra al RE rugoso y se dobla para tomar su forma.','4. Protein mới đi vào lưới nội chất hạt và được gấp thành hình dạng.')},
+  {k:'golgi', t: W('5. A small bubble (vesicle) carries the protein to the Golgi apparatus.','5. Una burbuja pequeña (vesícula) lleva la proteína al aparato de Golgi.','5. Một bóng nhỏ (túi tiết) mang protein tới bộ máy Golgi.')},
+  {k:'golgi', t: W('6. The Golgi changes, sorts and packs the protein.','6. El Golgi modifica, clasifica y empaca la proteína.','6. Golgi biến đổi, phân loại và đóng gói protein.')},
+  {k:'membrane', t: W('7. A new vesicle carries it to the cell membrane and releases it outside the cell.','7. Una nueva vesícula la lleva a la membrana celular y la suelta afuera de la célula.','7. Một túi tiết mới mang nó tới màng tế bào và thả ra bên ngoài tế bào.')}
+];
+// order used for "what comes next?" test questions
+const JORDER = ['nucleus','rer','golgi','membrane'];
+
+</script>
+<script>
+/* CELL EXPLORER LAB — DRAWINGS (whole cells + close-ups). Uses globals from app.js: cellKey, narrow(), L(), showCyto. */
+/* ================= DRAWING HELPERS ================= */
+let seed = 1; const rnd = ()=> (seed = seed*16807 % 2147483647) / 2147483647;
+const NOSHADOW = ['cytoplasm','wall','membrane','ribosome','vacuole'];
+const G = (id, inner, cls='part') => `<g class="${cls}" data-p="${id}"${cls==='part' && !NOSHADOW.includes(id) ? ' filter="url(#soft)"' : ''}>${inner}</g>`;
+const f = n => (+n).toFixed(1);
+// smooth curve through points (Catmull-Rom → Bezier)
+function smooth(pts, closed){
+  const n = pts.length, at = i => closed ? pts[(i+n)%n] : pts[Math.max(0, Math.min(n-1, i))];
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for(let i=0; i<(closed?n:n-1); i++){ const [p0,p1,p2,p3] = [at(i-1),at(i),at(i+1),at(i+2)];
+    d += `C${f(p1[0]+(p2[0]-p0[0])/6)} ${f(p1[1]+(p2[1]-p0[1])/6)} ${f(p2[0]-(p3[0]-p1[0])/6)} ${f(p2[1]-(p3[1]-p1[1])/6)} ${f(p2[0])} ${f(p2[1])}`; }
+  return d + (closed?'Z':'');
+}
+const pol = (cx,cy,r,deg) => [cx + r*Math.cos(deg*Math.PI/180), cy + r*Math.sin(deg*Math.PI/180)];
+const hexPts = (x,y,r,rot=30) => [0,1,2,3,4,5].map(k=>{ const [px,py] = pol(x,y,r,k*60+rot); return f(px)+','+f(py); }).join(' ');
+function loop(x,y,rx,ry,n=14){ const p = []; for(let i=0;i<n;i++){ const a = i/n*Math.PI*2, w = .7+.3*rnd(); p.push([x+Math.cos(a)*rx*w, y+Math.sin(a)*ry*w]); } return smooth(p,true); }
+
+// small molecule icons (centered on 0,0) — used for moving molecules and the key
+const MOL = {
+  o2:  ()=>`<circle cx="-6" r="8" fill="#e0433b"/><circle cx="6" r="8" fill="#e0433b"/>`,
+  co2: ()=>`<circle cx="-12" r="7" fill="#e0433b"/><circle r="8" fill="#3a3a3a"/><circle cx="12" r="7" fill="#e0433b"/>`,
+  h2o: ()=>`<circle r="9" fill="#e0433b"/><circle cx="-9" cy="6" r="5" fill="#fff" stroke="#8aa" stroke-width="1.5"/><circle cx="9" cy="6" r="5" fill="#fff" stroke="#8aa" stroke-width="1.5"/>`,
+  glu: ()=>`<polygon points="${hexPts(0,0,11,0)}" fill="#ffd23f" stroke="#a37b00" stroke-width="2.5"/>`,
+  food:()=>`<circle cx="-11" r="6" fill="#c8913a"/><circle r="6" fill="#c8913a"/><circle cx="11" r="6" fill="#c8913a"/><path d="M-11 0H11" stroke="#7a5418" stroke-width="2"/>`,
+  ion: ()=>`<circle r="8" fill="#3fbf5a" stroke="#1f7a33" stroke-width="2"/><path d="M-4 0h8M0 -4v8" stroke="#fff" stroke-width="2.4"/>`,
+  mrna:()=>`<path d="M-16 0q4 -7 8 0t8 0t8 0t8 0" stroke="#e0433b" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+  ribo:()=>`<ellipse cy="3" rx="9" ry="7" fill="#34346e"/><ellipse cy="-6" rx="6.5" ry="4.5" fill="#5a5aa8"/>`,
+  prot:()=>`<circle cx="-12" r="4.5" fill="#ffb020" stroke="#a86b00" stroke-width="1.5"/><circle cx="-4" r="4.5" fill="#ffb020" stroke="#a86b00" stroke-width="1.5"/><circle cx="4" r="4.5" fill="#ffb020" stroke="#a86b00" stroke-width="1.5"/><circle cx="12" r="4.5" fill="#ffb020" stroke="#a86b00" stroke-width="1.5"/>`,
+  atp: ()=>`<polygon points="0,-16 4.5,-5 16,-5 7,2 10.5,14 0,7 -10.5,14 -7,2 -16,-5 -4.5,-5" fill="#ffd23f" stroke="#c08a00" stroke-width="2"/>`
+};
+function key(items, y=650){ let x = 30, s = '<g>'; items.forEach(([m,tt])=>{ const t = L(tt); s += `<g transform="translate(${x+14} ${y-6})">${MOL[m]()}</g><text class="key" x="${x+36}" y="${y}">${t}</text>`; x += 52 + t.length*9.2; }); return s + '</g>'; }
+
+// organelle pictures for the whole-cell view
+function mito(x,y,rot,s=1){
+  // cristae = one smooth ribbon that folds up and down (like the textbook pictures)
+  const pts = [[-31,0]]; for(let i=0;i<7;i++) pts.push([-27+i*9, i%2 ? 10 : -10]); pts.push([31,0]);
+  const z = smooth(pts);
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><ellipse rx="44" ry="21" fill="url(#gMito)" stroke="#c4622a" stroke-width="2.2"/><ellipse rx="37.5" ry="15" fill="#fde2c8"/>` +
+    `<path d="${z}" fill="none" stroke="#c9531d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="${z}" fill="none" stroke="#f2894a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<ellipse cx="-14" cy="-14" rx="16" ry="3.5" fill="#fff" opacity=".45"/></g>`; }
+function chloro(x,y,rot){ let g = ''; for(const gx of [-20,-4,12]) for(let k=0;k<4;k++) g += `<rect x="${gx}" y="${-8+k*4}" width="11" height="2.6" rx="1.2" fill="#1f5a1a"/>`;
+  return `<g transform="translate(${x} ${y}) rotate(${rot})"><ellipse rx="36" ry="17" fill="url(#gChl)" stroke="#3a7a2a" stroke-width="2.2"/><path d="M-26 4 Q0 -2 26 4" stroke="#2e6b22" stroke-width="1.5" fill="none"/>${g}<ellipse cx="-12" cy="-11" rx="13" ry="3" fill="#fff" opacity=".4"/></g>`; }
+const ball = (x,y,r,grad,stroke) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${grad})" stroke="${stroke}" stroke-width="2"/><ellipse cx="${f(x-r*.32)}" cy="${f(y-r*.42)}" rx="${f(r*.38)}" ry="${f(r*.2)}" fill="#fff" opacity=".55"/>`;
+// equation line at the top of a close-up (shrinks long Spanish/Vietnamese lines to fit)
+function eqText(eq, x){ const t = L(eq), fs = Math.min(21, 960/(t.length*.52)); return `<text class="eq" x="${x}" y="40" text-anchor="middle" style="font-size:${f(fs)}px">${t}</text>`; }
+// CENTRIOLES = two short barrels at right angles (each made of 9 groups of tubes)
+function centrioles(x,y){ const barrel = (rot)=>{ let s = `<rect x="-19" y="-8" width="38" height="16" rx="5" fill="#f0c95a" stroke="#a77d10" stroke-width="1.8"/>`;
+    for(let i=0;i<7;i++) s += `<line x1="${-15+i*5}" y1="-6" x2="${-15+i*5}" y2="6" stroke="#b58612" stroke-width="2.2" stroke-linecap="round"/>`;
+    return `<g transform="rotate(${rot})">${s}<ellipse cx="-12" cy="-4.5" rx="7" ry="1.6" fill="#fff" opacity=".5"/></g>`; };
+  return `<g transform="translate(${x} ${y})"><g transform="translate(-6 6)">${barrel(0)}</g><g transform="translate(10 -6)">${barrel(90)}</g></g>`; }
+// CYTOSKELETON = thin protein fibers (faint lines under the organelles)
+function fibers(lines){ return lines.map(([p,w,o])=>`<path d="${smooth(p)}" fill="none" stroke="#9a78bf" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/>`).join(''); }
+function animalFibers(edge, C){ const out = [], start = [528,468];
+  for(let a=0;a<360;a+=24){ const e = edge(a), end = [C[0]+(e[0]-C[0])*.9, C[1]+(e[1]-C[1])*.9], mid = [(start[0]+end[0])/2 + (rnd()-.5)*40, (start[1]+end[1])/2 + (rnd()-.5)*40];
+    out.push([[start, mid, end], 2, .45]); }                       // microtubules spread out from the centrioles
+  for(let i=0;i<10;i++){ const a = rnd()*360, b = a + 60 + rnd()*120, p1 = edge(a), p2 = edge(b), k = .85;
+    out.push([[[C[0]+(p1[0]-C[0])*k, C[1]+(p1[1]-C[1])*k], [C[0]+(rnd()-.5)*200, C[1]+(rnd()-.5)*200], [C[0]+(p2[0]-C[0])*k, C[1]+(p2[1]-C[1])*k]], 1.3, .35]); }
+  out.push([[[528,468],[440,440],[355,419],[250,392]], 2, .5]);    // the labeled fiber
+  return out; }
+function plantFibers(){ const out = [];
+  for(let i=0;i<9;i++){ const y = 95+rnd()*500; out.push([[[255, y], [400+rnd()*200, y+(rnd()-.5)*120], [745, y+(rnd()-.5)*80]], 1.3, .35]); }
+  for(let i=0;i<5;i++){ const x = 265+rnd()*470; out.push([[[x, 85], [x+(rnd()-.5)*120, 340], [x+(rnd()-.5)*80, 598]], 1.3, .35]); }
+  out.push([[[262,597],[330,596],[400,599],[500,597],[620,599],[740,597]], 2, .5]);   // the labeled fiber along the bottom
+  return out; }
+function nucleus(x,y,r){ let s = `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#gNuc)" stroke="#6b4aa6" stroke-width="6"/><circle cx="${x}" cy="${y}" r="${r-6}" fill="none" stroke="#c9b5ea" stroke-width="2"/><ellipse cx="${f(x-r*.35)}" cy="${f(y-r*.5)}" rx="${f(r*.32)}" ry="${f(r*.12)}" fill="#fff" opacity=".35"/>`;
+  for(let i=0;i<40;i++){ const a = rnd()*360, d = rnd()*(r-14); const [cx,cy] = pol(x,y,d,a); s += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(2+rnd()*3)}" fill="#6d4fa3" opacity=".35"/>`; }
+  for(let a=0;a<360;a+=30){ const [px,py] = pol(x,y,r,a+8); s += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="4" ry="2.6" transform="rotate(${a+98} ${f(px)} ${f(py)})" fill="#4a2c82"/>`; }
+  return s; }
+// ROUGH ER = stacked, folded flat sacs (cisternae) wrapped around the nucleus, studded with ribosomes.
+// The first sac touches the nuclear envelope because the two are connected.
+function rough(cx,cy,radii,a0,a1,w=14){ let s = '', dotsS = '';
+  radii.forEach((r,ri)=>{ const n = Math.max(10, Math.round((a1-a0)/3)), out = [], inn = [], ph = ri*1.7;
+    const wav = i => 1.3*Math.sin(i*.45+ph);
+    for(let i=0;i<=n;i++){ const a = a0+(a1-a0)*i/n; out.push(pol(cx,cy,r+w/2+wav(i),a)); inn.unshift(pol(cx,cy,r-w/2+wav(i),a)); }
+    const capA = (w*.75/r)*180/Math.PI;
+    const d = smooth([...out, pol(cx,cy,r+wav(n),a1+capA), ...inn, pol(cx,cy,r+wav(0),a0-capA)], true);
+    s += `<path d="${d}" fill="url(#gRER)" stroke="#3f82bd" stroke-width="2.2" stroke-linejoin="round"/><path d="${smooth(out.map((p,i)=>pol(cx,cy,r+wav(i)-1, a0+(a1-a0)*i/n)))}" fill="none" stroke="#d6ecfb" stroke-width="2.5" stroke-linecap="round"/>`;
+    const step = 12/r*180/Math.PI;
+    for(let a=a0+1; a<=a1; a+=step){ const i = (a-a0)/(a1-a0)*n; dotsS += `<circle cx="${f(pol(cx,cy,r+w/2+wav(i)+4.5,a)[0])}" cy="${f(pol(cx,cy,r+w/2+wav(i)+4.5,a)[1])}" r="2.9" fill="url(#gRibo)"/>`;
+      if(ri>0) dotsS += `<circle cx="${f(pol(cx,cy,r-w/2+wav(i)-4.5,a+step/2)[0])}" cy="${f(pol(cx,cy,r-w/2+wav(i)-4.5,a+step/2)[1])}" r="2.9" fill="url(#gRibo)"/>`; } });
+  return s + dotsS; }
+// SMOOTH ER placed FURTHER OUT than the rough ER (nucleus → rough ER → smooth ER).
+// A short neck joins it to the end of the outer rough-ER sac (rEnd at angle aJoin), then it snakes back and forth
+// along curved rows that follow the rough ER's curve. Same tube width as the rough-ER sacs.
+function erOuter(cx,cy,rEnd,aJoin,radii,aStart,aEnd){
+  const neck = [pol(cx,cy,rEnd,aJoin), pol(cx,cy,(rEnd+radii[0])/2, aJoin-2)];
+  return [...neck, ...erRows(cx,cy,radii,aStart,aEnd)];
+}
+function erRows(cx,cy,radii,aStart,aEnd){
+  const pts = [], n = 14;
+  radii.forEach((r,i)=>{ const from = i%2===0 ? aStart : aEnd, to = i%2===0 ? aEnd : aStart;
+    for(let k=0;k<=n;k++) pts.push(pol(cx,cy, r + 1*Math.sin(k*.6+i), from+(to-from)*k/n));
+    if(i < radii.length-1){ const dir = to > from ? 1 : -1, rm = (r+radii[i+1])/2; pts.push(pol(cx,cy, rm, to + dir*(radii[i]-radii[i+1])/2/rm*180/Math.PI*0.9)); } });
+  return pts;
+}
+function smoothER(paths, w=17, ends=[]){
+  const line = (p, col, sw) => `<path d="${smooth(p)}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const tip = ([x,y], col, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}"/>`;
+  return paths.map(p=>line(p,'#2a8a84',w)).join('') + ends.map(e=>tip(e,'#2a8a84',w*.72)).join('') +
+         paths.map(p=>line(p,'#b8ece6',w-7)).join('') + ends.map(e=>tip(e,'#b8ece6',w*.72-3.5)).join('') +
+         paths.map(p=>line(p,'rgba(255,255,255,.7)',2.2)).join(''); }
+// GOLGI = a stack of curved, flattened sacs (cisternae) with swollen ends, and little vesicles budding off the edges.
+function golgiStack(x, y, rot=0, sc=1){
+  let g = '', ves = '';
+  [104,122,134,126,110,92].forEach((L,i)=>{ const cy = (i-2.5)*17, top = [], bot = [], n = 16;
+    for(let k=0;k<=n;k++){ const u = -L/2 + L*k/n, e = Math.abs(u)/(L/2), t = 3.6 + 5.2*e**5, bend = .0042*u*u;
+      top.push([u, cy+bend-t]); bot.unshift([u, cy+bend+t]); }
+    const endY = cy + .0042*(L/2)**2;
+    g += `<path d="${smooth([...top,[L/2+5,endY],...bot,[-L/2-5,endY]], true)}" fill="url(#gGol)" stroke="#a8325a" stroke-width="2.4"/>`;
+    // vesicles: one budding at an end of some sacs, others floating nearby
+    if(i%2===0) ves += `<circle cx="${f(L/2+9)}" cy="${f(endY-2)}" r="6.5" fill="url(#gGol)" stroke="#a8325a" stroke-width="2"/>`;
+    if(i%2===1) ves += `<circle cx="${f(-L/2-9)}" cy="${f(endY-2)}" r="6" fill="url(#gGol)" stroke="#a8325a" stroke-width="2"/>`; });
+  [[86,-58,7],[100,-36,5.5],[-92,-50,6.5],[-80,78,6],[92,84,7.5],[0,-72,5.5],[40,-66,6]].forEach(([vx,vy,r])=>{ ves += `<circle cx="${vx}" cy="${vy}" r="${r}" fill="url(#gGol)" stroke="#a8325a" stroke-width="2"/>`; });
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})">${g}${ves}</g>`;
+}
+function dots(n, inside, avoid, r=3.2, color='#34346e', box=[200,40,600,600]){ let s = '', k = 0, t = 0; dots.first = null;
+  while(k<n && t++<5000){ const x = box[0]+rnd()*box[2], y = box[1]+rnd()*box[3]; if(!inside(x,y) || avoid.some(([ax,ay,ar])=>(x-ax)**2+(y-ay)**2 < ar*ar)) continue; s += `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${color}"/>`; k++; if(!dots.first) dots.first = [x,y]; } return s; }
+
+const DEFS = `<defs>
+<radialGradient id="gCyto" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff1f4"/><stop offset="1" stop-color="#f4c9d5"/></radialGradient>
+<radialGradient id="gNuc" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#e3d6f7"/><stop offset="1" stop-color="#a98bd9"/></radialGradient>
+<radialGradient id="gNucl" cx=".35" cy=".3"><stop offset="0" stop-color="#8b62c9"/><stop offset="1" stop-color="#3d1f6b"/></radialGradient>
+<radialGradient id="gMito" cx=".4" cy=".3"><stop offset="0" stop-color="#ffc08a"/><stop offset="1" stop-color="#e57a35"/></radialGradient>
+<radialGradient id="gChl" cx=".4" cy=".3"><stop offset="0" stop-color="#8fd36f"/><stop offset="1" stop-color="#3f8f2e"/></radialGradient>
+<radialGradient id="gLys" cx=".35" cy=".3"><stop offset="0" stop-color="#f08a7c"/><stop offset="1" stop-color="#b0362b"/></radialGradient>
+<radialGradient id="gVac" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#e8f6fd"/><stop offset="1" stop-color="#9fd3ee"/></radialGradient>
+<radialGradient id="gGol" cx=".35" cy=".3"><stop offset="0" stop-color="#ffd0dc"/><stop offset="1" stop-color="#e46f8e"/></radialGradient>
+<radialGradient id="gHead" cx=".35" cy=".3"><stop offset="0" stop-color="#ffd58a"/><stop offset="1" stop-color="#f09a2e"/></radialGradient>
+<radialGradient id="gMatrix" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff6ea"/><stop offset="1" stop-color="#fde0bf"/></radialGradient>
+<radialGradient id="gStroma" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#f3fbe8"/><stop offset="1" stop-color="#d4edbb"/></radialGradient>
+<linearGradient id="gWall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b6d98a"/><stop offset="1" stop-color="#7fae4a"/></linearGradient>
+<linearGradient id="gOut" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfeaf8"/><stop offset="1" stop-color="#e9f6fc"/></linearGradient>
+<linearGradient id="gDisc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cc24f"/><stop offset="1" stop-color="#2f7d22"/></linearGradient>
+<pattern id="pFib" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="14" stroke="#4f7d2a" stroke-width="1.6" opacity=".35"/></pattern>
+<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.6" flood-color="#5a2340" flood-opacity=".22"/></filter>
+<linearGradient id="gRER" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9dcf6"/><stop offset="1" stop-color="#6fa9dc"/></linearGradient>
+<radialGradient id="gRibo" cx=".35" cy=".3"><stop offset="0" stop-color="#7a7ac0"/><stop offset="1" stop-color="#2b2b62"/></radialGradient>
+</defs>`;
+
+/* =====================================================================
+   WHOLE CELLS — each returns {svg, anchors:{part:[x,y]}, zoom:{kind:[x,y]}}
+   ===================================================================== */
+function animal(){
+  const C = [500,340], RX = 300, RY = 262, wob = a => 1 + .035*Math.sin(3*a+.5) + .025*Math.cos(5*a);
+  const edge = deg => { const a = deg*Math.PI/180; return [C[0]+RX*wob(a)*Math.cos(a), C[1]+RY*wob(a)*Math.sin(a)]; };
+  const pts = []; for(let i=0;i<24;i++) pts.push(edge(i*15));
+  const d = smooth(pts, true), N = [470,310];
+  const inside = (x,y)=> ((x-C[0])/(RX*.9))**2 + ((y-C[1])/(RY*.9))**2 < 1;
+  let s = G('cytoplasm', `<path d="${d}" fill="url(#gCyto)"/>`);
+  if(showCyto) s += G('cytoskel', fibers(animalFibers(edge, C)));
+  s += G('ribosome', dots(46, inside, [[528,468,36],[...N,182],[330,480,95],[300,190,55],[738,430,55],[560,565,55],[468,540,32],[735,250,30],[250,330,40],[395,160,35],[650,475,90],[590,450,40],[250,430,22]]));
+  const riboAt = dots.first;
+  s += G('rer', rough(...N, [104,126,148,170], -70, 50));
+  s += G('nucleus', nucleus(...N, 95));
+  s += G('nucleolus', ball(458, 300, 30, 'gNucl', '#2f1656'));
+  s += G('golgi', golgiStack(338, 478, -28, .95));
+  // smooth ER continues from the END of the rough ER (they are one connected network)
+  s += G('ser', smoothER([erOuter(...N, 170, 50, [194,216], 42, -40)], 16));
+  s += G('mito', mito(300,190,-35) + mito(738,430,75) + mito(560,565,6));
+  s += G('centrioles', centrioles(528,468));
+  s += G('lyso', ball(468,540,19,'gLys','#8e2a20') + ball(735,250,17,'gLys','#8e2a20'));
+  s += G('vacuole', ball(250,330,27,'gVac','#5aa7d0') + ball(395,160,22,'gVac','#5aa7d0'));
+  s += G('membrane', `<path d="${d}" fill="none" stroke="#d9922a" stroke-width="16"/><path d="${d}" fill="none" stroke="#f8d68a" stroke-width="5"/>`);
+  return {svg:s, anchors:{membrane:edge(200), cytoplasm:[250,432], nucleus:pol(...N,95,150), nucleolus:[458,300], ribosome:riboAt, rer:pol(...N,174,-20), ser:pol(...N,205,0),
+    golgi:[338,478], mito:[300,190], lyso:[468,540], vacuole:[250,330], centrioles:[528,468], cytoskel:[355,419]}, zoom:{nuc:pol(...N,100,-15), mem:edge(-48), mito:[300,190]}};
+}
+function plant(){
+  const inside = (x,y)=> x>250 && x<750 && y>100 && y<600;
+  let s = G('wall', `<rect x="220" y="50" width="560" height="580" rx="34" fill="url(#gWall)" stroke="#5f8f3a" stroke-width="2"/><rect x="220" y="50" width="560" height="580" rx="34" fill="url(#pFib)"/>`);
+  s += G('cytoplasm', `<rect x="245" y="75" width="510" height="530" rx="20" fill="url(#gCyto)"/>`);
+  if(showCyto) s += G('cytoskel', fibers(plantFibers()));
+  s += G('vacuole', `<rect x="345" y="292" width="340" height="246" rx="42" fill="url(#gVac)" stroke="#4a9cc4" stroke-width="4"/>`);
+  s += G('ribosome', dots(26, inside, [[515,410,150],[345,410,40],[550,240,110],[345,165,110],[605,228,70],[480,170,80],[640,130,50],[700,190,45],[600,207,45],[480,220,30],[292,400,30],[722,400,30],[520,575,180]]));
+  const riboAt = dots.first;
+  s += G('rer', rough(345,165,[72,92,112],-35,30,13));
+  s += G('nucleus', nucleus(345,165,64));
+  s += G('nucleolus', ball(337,158,21,'gNucl','#2f1656'));
+  s += G('golgi', golgiStack(605, 228, 0, .62));
+  s += G('ser', smoothER([erOuter(345,165, 112, 30, [134,156], 28, -25)], 15));
+  s += G('mito', mito(645,128,12,.85) + mito(712,192,80,.8));
+  let ch = ''; [290,375,460].forEach(y=>{ ch += chloro(278,y,90) + chloro(722,y,90); }); [410,515,620].forEach(x=>{ ch += chloro(x,575,0); });
+  s += G('chloro', ch);
+  s += G('membrane', `<rect x="243" y="73" width="514" height="534" rx="22" fill="none" stroke="#d9922a" stroke-width="7"/>`);
+  return {svg:s, anchors:{wall:[231,560], membrane:[757,560], cytoplasm:[300,540], nucleus:pol(345,165,64,200), nucleolus:[337,158], ribosome:riboAt, rer:pol(345,165,116,-10),
+    ser:pol(345,165,145,5), golgi:[605,228], mito:[645,128], vacuole:[515,415], chloro:[278,375], cytoskel:[330,597]}, zoom:{nuc:pol(345,165,68,-5), mem:[768,300], mito:[645,128], chloro:[278,375]}};
+}
+function bacteria(){
+  const inside = (x,y)=> x>230 && x<770 && y>245 && y<435 && !((x<320||x>680) && (Math.min(Math.hypot(x-320,y-340),Math.hypot(x-680,y-340))>95));
+  let s = G('wall', `<rect x="190" y="215" width="620" height="250" rx="125" fill="url(#gWall)" stroke="#5f8f3a" stroke-width="2"/>`);
+  s += G('cytoplasm', `<rect x="212" y="237" width="576" height="206" rx="103" fill="url(#gCyto)"/>`);
+  s += G('ribosome', dots(70, inside, [[500,340,45]]));
+  const riboAt = dots.first;
+  let dna = ''; for(let l=0; l<2; l++){ const d = loop(500,340,150,62,22); dna += `<path d="${d}" fill="none" stroke="#b83a82" stroke-width="5"/><path d="${d}" fill="none" stroke="#f08cc4" stroke-width="2"/>`; }
+  s += G('nucleoid', dna);
+  s += G('membrane', `<rect x="209" y="234" width="582" height="212" rx="106" fill="none" stroke="#d9922a" stroke-width="7"/>`);
+  return {svg:s, anchors:{wall:[300,220], membrane:[700,443], cytoplasm:[300,400], nucleoid:[590,330], ribosome:riboAt}, zoom:{mem:[600,226]}};
+}
+
+/* =====================================================================
+   CLOSE-UPS — each returns {svg, labels:[[part,[anchorX,anchorY],[textX,textY,'start'|'end'?]]]}
+   Moving molecules go in MOVERS: {id, pts:[[x,y]...], dur:seconds, off:0-1}
+   ===================================================================== */
+let MOVERS = [];
+const mover = (id, m) => `<g id="${id}">${MOL[m]()}</g>`;
+
+// Carrier protein outlines. A = open to the OUTSIDE (glucose pocket on top), B = open to the INSIDE.
+// Same number of points in the same order, so the page can blend smoothly between them.
+const CAR_A = [[506,252],[536,232],[550,262],[560,290],[570,262],[584,232],[614,252],[620,322],[618,392],[606,458],[582,474],[568,476],[560,476],[552,476],[538,474],[514,458],[502,392],[500,322]];
+const CAR_B = [[512,250],[538,238],[552,238],[560,238],[568,238],[582,238],[608,250],[618,322],[620,392],[614,458],[586,478],[570,448],[560,418],[550,448],[534,478],[506,458],[500,392],[502,322]];
+const carrierD = k => smooth(CAR_A.map((p,i)=>[p[0]+(CAR_B[i][0]-p[0])*k, p[1]+(CAR_B[i][1]-p[1])*k]), true);
+
+function memScene(){
+  const animal = cellKey==='animal', wall = cellKey!=='animal';
+  const TOP = 272, BOT = 428;            // head centers of the two layers
+  const prot = [[250,350],[495,625],[765,835]];
+  const free = x => !prot.some(([a,b])=> x>a-8 && x<b+8);
+  const cholX = animal ? [160,430,700,915] : [];
+  let s = `<rect width="1000" height="680" fill="url(#gOut)"/><rect y="${TOP}" width="1000" height="${BOT-TOP}" fill="#fdf3e4"/><rect y="${BOT}" width="1000" height="${680-BOT}" fill="#fbe1e8"/>`;
+  s += `<text class="reg" x="24" y="${wall?208:150}">${L(T.rOut)}</text><text class="reg" x="24" y="660">${L(T.rIn)}</text>`;
+  if(wall){ let fib = '';
+    if(cellKey==='plant') for(let i=0;i<16;i++){ const y = 78+rnd()*70; fib += `<path d="M-10 ${f(y)} Q500 ${f(y+(rnd()-.5)*60)} 1010 ${f(y+(rnd()-.5)*30)}" stroke="#4f7d2a" stroke-width="${f(4+rnd()*4)}" fill="none" stroke-linecap="round" opacity=".75"/>`; }
+    else { for(let x=0;x<1010;x+=26) fib += `<line x1="${x}" y1="74" x2="${x}" y2="156" stroke="#4f7d2a" stroke-width="3"/>`; for(let y=80;y<156;y+=16) fib += `<line x1="0" y1="${y}" x2="1000" y2="${y}" stroke="#6f9a3f" stroke-width="5"/>`; }
+    s += G('mwall', `<rect y="70" width="1000" height="90" fill="#b6d98a"/>${fib}`, 'mp'); }
+  let heads = '', tails = '';
+  for(let x=24, i=0; x<990; x+=28, i++){ if(!free(x) || cholX.some(c=>Math.abs(c-x)<10)) continue;
+    const dl = `style="animation-delay:-${((i*.37)%2.4).toFixed(2)}s"`;
+    tails += `<g class="lipid" ${dl}><path d="M${x-5} ${TOP+12} q-4 18 0 34 q4 16 0 30"/><path d="M${x+5} ${TOP+12} l0 30 l7 12 l0 22"/><path d="M${x-5} ${BOT-12} q-4 -18 0 -34 q4 -16 0 -30"/><path d="M${x+5} ${BOT-12} l0 -32 l-6 -12 l0 -20"/></g>`;
+    heads += `<g class="lipid" ${dl}><circle cx="${x}" cy="${TOP}" r="12.5"/><circle cx="${x}" cy="${BOT}" r="12.5"/></g>`; }
+  s += G('tails', `<g stroke="#b48d55" stroke-width="4.5" fill="none" stroke-linecap="round">${tails}</g>`, 'mp');
+  s += G('head', `<g fill="url(#gHead)" stroke="#c97a1d" stroke-width="2.5">${heads}</g>`, 'mp');
+  if(animal){ let c = ''; cholX.forEach(x=>{ for(const [y,fl] of [[TOP+20,1],[BOT-20,-1]]) c += `<g transform="translate(${x} ${y}) scale(1 ${fl})"><circle r="6" fill="#e8c53a" stroke="#a8861c" stroke-width="2"/><path d="M-5 6 h10 v26 h-10z" fill="#f3d75a" stroke="#a8861c" stroke-width="2"/><path d="M0 32 l0 12" stroke="#a8861c" stroke-width="3"/></g>`; }); s += G('chol', c, 'mp'); }
+  s += G('channel', `<rect x="250" y="236" width="42" height="228" rx="20" fill="#7a6bd6" stroke="#4c3fa3" stroke-width="3"/><rect x="308" y="236" width="42" height="228" rx="20" fill="#8f82e2" stroke="#4c3fa3" stroke-width="3"/>`, 'mp');
+  s += G('carrier', `<path id="carPath" d="${carrierD(0)}" fill="#4f8fd6" stroke="#2c5f9e" stroke-width="3"/>`, 'mp');
+  let sugar = ''; [[800,222],[800,204],[786,188],[814,188],[800,170],[776,170]].forEach(([x,y])=>{ sugar += `<polygon points="${hexPts(x,y,8)}" fill="#4fc19a" stroke="#22795d" stroke-width="2"/>`; });
+  s += G('glyco', `<path d="M800 236 L800 172 M800 188 L786 188 M800 188 L814 188 M800 170 L776 170" stroke="#22795d" stroke-width="3"/>${sugar}<path d="M768 466 C760 400 762 300 772 244 Q800 226 828 244 C840 300 840 400 832 466 Q800 482 768 466Z" fill="#d06aa0" stroke="#963b6c" stroke-width="3"/>`, 'mp');
+  const top0 = wall ? 182 : 120;
+  s += G('small', mover('o2a','o2') + mover('o2b','o2') + mover('co2','co2'), 'mp');
+  s += `<g class="mp" data-p="channel">${mover('ion','ion')}</g><g class="mp" data-p="carrier">${mover('glu','glu')}</g>`;
+  s += G('bilayer', `<path d="M975 ${TOP-14} h12 v${BOT-TOP+28} h-12" fill="none" stroke="#2e1a47" stroke-width="3"/>`, 'mp');
+  MOVERS = [{id:'o2a', pts:[[440,top0],[440,620]], dur:9, off:.1},{id:'o2b', pts:[[692,top0],[692,620]], dur:11, off:.55},{id:'co2', pts:[[887,620],[887,top0]], dur:10, off:.3},
+            {id:'ion', pts:[[300,top0],[300,620]], dur:8, off:.2},{id:'glu', carrier:true, top0, dur:8, off:0}];
+  const labels = [['head',[136,TOP],[40,wall?242:222,'start']],['tails',[164,BOT-40],[150,512]],['channel',[300,464],[300,560]],['carrier',[560,478],[560,600]],
+    ['glyco',[814,188],[836,wall?214:160,'start']],['bilayer',[987,BOT+14],[985,528,'end']],['small',[440,top0],[480,wall?242:205]]];
+  if(animal) labels.push(['chol',[430,BOT-24],[420,512]]);
+  if(wall) labels.push(['mwall',[640,115],[640,52]]);
+  return {svg:s, labels};
+}
+
+function mitoScene(){
+  const cx = 500, cy = 350, RX = 430, RY = 212, rx = 396, ry = 178;
+  const hh = x => ry*Math.sqrt(Math.max(0, 1-((x-cx)/rx)**2));   // half-height of the inner membrane at x
+  let s = `<rect width="1000" height="680" fill="url(#gCyto)"/>${narrow()?'':eqText(ZOOM.mito.eq, 500)}`;
+  s += `<text class="reg" x="24" y="${cy+RY+48}">${L(T.rCyto)}</text>`;
+  s += G('ims', `<ellipse cx="${cx}" cy="${cy}" rx="${RX}" ry="${RY}" fill="#ffd0a8"/>`, 'mp');
+  let mx = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#gMatrix)"/>`;
+  mx += dots(70, (x,y)=> ((x-cx)/(rx-20))**2 + ((y-cy)/(ry-20))**2 < 1, [], 2.6, '#7a5418', [cx-rx, cy-ry, 2*rx, 2*ry]);
+  s += G('matrix', mx, 'mp');
+  s += G('mdna', [[330,410],[650,300]].map(([x,y])=>{ const d = loop(x,y,26,16); return `<path d="${d}" fill="none" stroke="#b83a82" stroke-width="4"/>`; }).join(''), 'mp');
+  // cristae: folds of the inner membrane, alternating from top and bottom
+  let cr = ''; const W = 14;
+  [190,262,334,406,478,550,622,694,766,830].forEach((x,i)=>{ const top = i%2===0, e = hh(x), depth = e*1.05, y0 = top ? cy-e-5 : cy+e+5, dir = top ? 1 : -1;
+    const yEnd = y0 + dir*(depth); const d = `M${x-W} ${f(y0)} L${x-W} ${f(yEnd)} A${W} ${W} 0 0 ${top?0:1} ${x+W} ${f(yEnd)} L${x+W} ${f(y0)}`;
+    cr += `<path d="${d}" fill="#ffd0a8" stroke="#d06a2b" stroke-width="7" stroke-linejoin="round"/>`;
+    for(let y = y0+dir*20; dir*(yEnd - y) > 6; y += dir*22) for(const sx of [-1,1]) cr += `<circle cx="${x+sx*(W+7)}" cy="${f(y)}" r="3.4" fill="#8a3e12"/>`; });
+  s += G('min', `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#d06a2b" stroke-width="7"/>`, 'mp');
+  s += G('cristae', cr, 'mp');
+  s += G('mout', `<ellipse cx="${cx}" cy="${cy}" rx="${RX}" ry="${RY}" fill="none" stroke="#b8571f" stroke-width="11"/>`, 'mp');
+  s += mover('mo2','o2') + mover('mfood','food') + mover('mco2','co2') + mover('mh2o','h2o');
+  s += `<g class="mp" data-p="atp">${mover('atp1','atp')}${mover('atp2','atp')}${mover('atp3','atp')}</g>`;
+  if(!narrow()) s += key(ZOOM.mito.key, 664);
+  MOVERS = [{id:'mo2', pts:[[40,90],[150,190],[300,300]], dur:7, off:0},{id:'mfood', pts:[[40,560],[140,500],[440,420]], dur:8, off:.3},
+    {id:'mco2', pts:[[560,320],[760,230],[960,110]], dur:7, off:.5},{id:'mh2o', pts:[[600,400],[800,470],[960,560]], dur:8, off:.15},
+    {id:'atp1', pts:[[520,350],[760,330],[975,300]], dur:5, off:0},{id:'atp2', pts:[[600,380],[800,400],[975,420]], dur:5, off:.33},{id:'atp3', pts:[[440,330],[700,250],[975,200]], dur:5, off:.66}];
+  return {svg:s, labels:[['mout',[148,226],[30,118,'start']],['ims',[352,160],[330,96]],['min',[pol(cx,cy,0,0)[0]+rx*Math.cos(-1.15), cy+ry*Math.sin(-1.15)],[720,96]],
+    ['cristae',[766+14, cy-hh(766)+60],[985,250,'end']],['matrix',[870,360],[985,470,'end']],['mdna',[330,425],[330,612]],['atp',[760,330],[700,612]]]};
+}
+
+function chloroScene(){
+  const cx = 500, cy = 355, RX = 430, RY = 205, rx = 410, ry = 186;
+  let s = `<rect width="1000" height="680" fill="url(#gCyto)"/>${narrow()?'':eqText(ZOOM.chloro.eq, 540)}`;
+  // sun + light rays
+  let rays = `<circle cx="52" cy="62" r="28" fill="#ffc23a" stroke="#e09a00" stroke-width="3"/>`;
+  [[90,95,230,300],[70,110,170,330],[100,80,330,260],[110,70,440,250]].forEach(([x1,y1,x2,y2])=>{ rays += `<line class="ray" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f5b400" stroke-width="5" stroke-linecap="round"/>`; });
+  s += G('stroma', `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#gStroma)"/>` + dots(45, (x,y)=> ((x-cx)/(rx-20))**2 + ((y-cy)/(ry-20))**2 < 1, [[230,355,60],[365,330,60],[500,365,60],[635,335,60],[770,360,60]], 2.6, '#34346e', [cx-rx, cy-ry, 2*rx, 2*ry]), 'mp');
+  s += G('cdna', [[300,460],[700,250]].map(([x,y])=>{ const d = loop(x,y,24,15); return `<path d="${d}" fill="none" stroke="#b83a82" stroke-width="4"/>`; }).join(''), 'mp');
+  // grana = stacks of thylakoid discs, joined by thin thylakoid bridges
+  const stacks = [[230,355],[365,330],[500,365],[635,335],[770,360]], N = 7, DH = 15;
+  let th = '';
+  for(let i=0;i<stacks.length-1;i++){ const [x1,y1] = stacks[i], [x2,y2] = stacks[i+1]; th += `<path d="M${x1+34} ${y1-DH} L${x2-34} ${y2+DH}" stroke="#3f9a2e" stroke-width="6" stroke-linecap="round"/><path d="M${x1+34} ${y1+2*DH} L${x2-34} ${y2-DH}" stroke="#3f9a2e" stroke-width="6" stroke-linecap="round"/>`; }
+  stacks.forEach(([x,y])=>{ for(let k=0;k<N;k++) th += `<rect x="${x-40}" y="${f(y-N*DH/2+k*DH)}" width="80" height="13" rx="6.5" fill="url(#gDisc)" stroke="#1f5a1a" stroke-width="1.5"/>`; });
+  s += G('thyl', th, 'mp');
+  const [gx,gy] = stacks[3];
+  s += G('granum', `<path d="M${gx+48} ${gy-N*DH/2} h10 v${N*DH-2} h-10" fill="none" stroke="#2e1a47" stroke-width="3"/>`, 'mp');
+  s += G('cmem', `<ellipse cx="${cx}" cy="${cy}" rx="${RX}" ry="${RY}" fill="none" stroke="#2e6b22" stroke-width="8"/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#5aa83f" stroke-width="5"/>`, 'mp');
+  s += G('light', rays, 'mp');
+  s += mover('cco2','co2') + mover('ch2o','h2o') + mover('co2o','o2') + mover('cglu','glu') + mover('cglu2','glu');
+  if(!narrow()) s += key(ZOOM.chloro.key, 664);
+  MOVERS = [{id:'cco2', pts:[[40,600],[200,540],[430,440]], dur:7, off:0},{id:'ch2o', pts:[[40,470],[160,420],[365,350]], dur:7, off:.4},
+    {id:'co2o', pts:[[365,320],[620,200],[970,110]], dur:7, off:.2},{id:'cglu', pts:[[440,430],[700,470],[970,560]], dur:8, off:.6},{id:'cglu2', pts:[[570,420],[780,480],[970,600]], dur:8, off:.1}];
+  return {svg:s, labels:[['light',[230,300],[94,70,'start']],['cmem',[cx-RX*.9, cy+RY*.44],[30,560,'start']],['thyl',[500,365-N*DH/2+6],[560,112]],
+    ['granum',[gx+58,gy],[985,210,'end']],['stroma',[420,460],[440,612]],['cdna',[300,474],[230,612]]]};
+}
+
+// NUCLEUS + ROUGH ER: the nucleus is a huge circle whose edge runs down the left side.
+function nucScene(){
+  const C = [-260,340], RI = 520, RO = 548;                    // inner + outer nuclear membranes
+  const xEnv = y => C[0] + Math.sqrt(RO*RO - (y-C[1])**2);     // x of the outer membrane at height y
+  const ring = r => `M${C[0]-r} ${C[1]}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`;
+  let s = `<rect width="1000" height="680" fill="url(#gCyto)"/><circle cx="${C[0]}" cy="${C[1]}" r="${RI}" fill="#efe6fa"/>`;
+  s += `<text class="reg" x="24" y="600">${L(T.rNucIn)}</text><text class="reg" x="976" y="664" text-anchor="end">${L(T.rCyto2)}</text>`;
+  // chromatin threads + nucleolus
+  let ch = ''; for(let i=0;i<9;i++){ const p = []; let x = 20+rnd()*190, y = 30+rnd()*600; for(let k=0;k<6;k++){ p.push([x,y]); x = Math.min(225, Math.max(10, x+(rnd()-.5)*90)); y += (rnd()-.5)*110; } ch += `<path d="${smooth(p)}" fill="none" stroke="#7a56b8" stroke-width="3.5" opacity=".75" stroke-linecap="round"/>`; }
+  s += G('chrom', ch, 'mp');
+  s += G('nucleolus', `<circle cx="70" cy="360" r="74" fill="url(#gNucl)" stroke="#2f1656" stroke-width="3"/>`, 'mp');
+  // envelope: two membranes with the (ER-colored) space between them
+  s += G('env', `<path d="${ring(RO)}${ring(RI)}" fill="#cfe6f8" fill-rule="evenodd"/><circle cx="${C[0]}" cy="${C[1]}" r="${RO}" fill="none" stroke="#5d3e93" stroke-width="7"/><circle cx="${C[0]}" cy="${C[1]}" r="${RI}" fill="none" stroke="#5d3e93" stroke-width="7"/>`, 'mp');
+  // rough ER sacs grow out of the OUTER membrane; their insides open into the space between the membranes
+  const sacsY = [150, 330, 510]; let er = '', rib = '', poly = '', pr = '';
+  sacsY.forEach((y,i)=>{ const x0 = xEnv(y), top = [], bot = [];
+    for(let x = x0; x <= 940; x += 40){ const w = 3*Math.sin(x/70+i); top.push([x, y-13+w]); bot.unshift([x, y+13+w]); }
+    const endW = 3*Math.sin(940/70+i);
+    er += `<path d="M${f(x0-15)} ${y-11} L${smooth([...top, [956, y+endW], ...bot]).slice(1)} L${f(x0-15)} ${y+11}Z" fill="#cfe6f8" stroke="none"/>`;
+    er += `<path d="${smooth([...top, [956, y+endW], ...bot])}" fill="none" stroke="#3a7fb8" stroke-width="6" stroke-linecap="round"/>`;
+    for(let x = x0+34; x < 930; x += 30) for(const side of [-1,1]){ const w = 3*Math.sin(x/70+i), yy = y + side*(13+9) + w;
+      rib += `<g transform="translate(${f(x)} ${f(yy)}) scale(1 ${-side})">${MOL.ribo()}</g>`; }
+    pr += `<g transform="translate(${760-i*60} ${y+2})">${MOL.prot()}</g>`; });
+  // a "polysome": one mRNA read by a row of ribosomes on the top sac
+  poly = `<path d="M556 118 ${[0,1,2,3,4,5,6].map(k=>`q7.5 -8 15 0 t15 0`).join(' ')}" fill="none" stroke="#e0433b" stroke-width="3.5" stroke-linecap="round"/>`;
+  s += G('rer', er, 'mp');
+  // nuclear pores: the two membranes join around a hole, with a ring of pore proteins
+  let pores = ''; [-30,-11,9,28].forEach(a=>{
+    pores += `<g transform="translate(${C[0]} ${C[1]}) rotate(${a})"><rect x="${RI-6}" y="-15" width="${RO-RI+12}" height="30" fill="#f6eefc"/>` +
+      `<path d="M${RI} -15 H${RO} M${RI} 15 H${RO}" stroke="#5d3e93" stroke-width="7" stroke-linecap="round"/>` +
+      `<rect x="${RI-12}" y="-24" width="${RO-RI+24}" height="10" rx="5" fill="#9b7fd8" stroke="#4f3590" stroke-width="2"/><rect x="${RI-12}" y="14" width="${RO-RI+24}" height="10" rx="5" fill="#9b7fd8" stroke="#4f3590" stroke-width="2"/>` +
+      `<path d="M${RI-12} -14 l-18 8 M${RI-12} 14 l-18 -8" stroke="#4f3590" stroke-width="2"/></g>`; });
+  s += G('pore', pores, 'mp');
+  s += G('ribo', rib, 'mp');
+  s += G('mrna', poly + mover('nmrna','mrna'), 'mp');
+  s += G('prot', pr + mover('np1','prot') + mover('np2','prot'), 'mp');
+  s += `<g class="mp" data-p="ribo">${mover('nsub','ribo')}</g>`;
+  const pore = (a, r=534) => pol(C[0], C[1], r, a);
+  MOVERS = [{id:'nmrna', pts:[[110,250],[200,238],pore(-11,500),pore(-11,575),[420,215],[556,122]], dur:7, off:0},
+    {id:'nsub', pts:[[110,400],[210,415],pore(9,500),pore(9,575),[400,440],[470,470]], dur:8, off:.5},
+    {id:'np1', pts:[[640,150],[930,150]], dur:6, off:0},{id:'np2', pts:[[480,330],[930,330]], dur:7, off:.4}];
+  return {svg:s, labels:[['chrom',[150,210],[24,40,'start']],['nucleolus',[70,330],[24,470,'start']],['pore',pore(-11,560),[340,252,'start']],['env',pore(3,RO),[340,420,'start']],
+    ['mrna',[600,116],[600,62]],['prot',[760,152],[860,62]],['ribo',[700,330-22],[720,252,'start']],['rer',[900,333],[985,420,'end']]]};
+}
+
+/* =====================================================================
+   ENERGY LINK (plant cell): sugar + oxygen travel from chloroplasts to mitochondria;
+   carbon dioxide goes back; ATP energy stars come out of the mitochondria.
+   ===================================================================== */
+function energyScene(){
+  const c = plant();
+  let s = c.svg + '<g>' + mover('eg1','glu') + mover('eg2','glu') + mover('eg3','glu') + mover('eo1','o2') + mover('ec1','co2') + mover('ea1','atp') + mover('ea2','atp') + mover('ea3','atp') + '</g>';
+  MOVERS = [{id:'eg1', pts:[[722,290],[732,245],[712,208]], dur:4, off:0},
+    {id:'eg2', pts:[[278,290],[300,245],[470,250],[600,170],[640,140]], dur:7, off:.3},
+    {id:'eg3', pts:[[515,575],[700,520],[742,380],[716,215]], dur:7, off:.6},
+    {id:'eo1', pts:[[722,375],[748,300],[720,210]], dur:5, off:.2},
+    {id:'ec1', pts:[[700,170],[668,240],[715,292]], dur:5, off:.5},
+    {id:'ea1', pts:[[712,192],[640,280],[560,300]], dur:4, off:0},{id:'ea2', pts:[[645,128],[560,200],[470,230]], dur:4, off:.4},{id:'ea3', pts:[[712,200],[690,330],[610,420]], dur:4, off:.7}];
+  return {svg:s, anchors:c.anchors, zoom:c.zoom};
+}
+
+/* =====================================================================
+   REAL SIZES: the three cells at the SAME scale (11 px = 1 µm)
+   ===================================================================== */
+function sizesScene(){
+  const u = 11;  // pixels per micrometer
+  let s = `<rect width="1000" height="680" fill="#fbf9f4"/>`;
+  // plant cell 50 × 40 µm
+  const px = 30, py = 110, pw = 50*u, ph = 40*u;
+  s += `<rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="18" fill="url(#gWall)" stroke="#5f8f3a" stroke-width="2"/><rect x="${px+12}" y="${py+12}" width="${pw-24}" height="${ph-24}" rx="12" fill="url(#gCyto)" stroke="#d9922a" stroke-width="4"/>`;
+  s += `<rect x="${px+90}" y="${py+110}" width="${pw-150}" height="${ph-160}" rx="40" fill="url(#gVac)" stroke="#4a9cc4" stroke-width="3"/>` + ball(px+80, py+70, 34, 'gNuc', '#6b4aa6');
+  [[px+40,py+180],[px+40,py+280],[px+pw-40,py+150],[px+pw-40,py+300],[px+250,py+ph-34],[px+380,py+ph-34]].forEach(([x,y],i)=>{ s += chloro(x, y, i<4 ? 90 : 0); });
+  // animal cell 20 µm
+  const ax = 760, ay = 300, ar = 10*u;
+  s += `<circle cx="${ax}" cy="${ay}" r="${ar}" fill="url(#gCyto)" stroke="#d9922a" stroke-width="6"/>` + ball(ax-10, ay-6, 34, 'gNuc', '#6b4aa6') + mito(ax+52, ay+52, 30, .55) + mito(ax-60, ay+40, -20, .5);
+  // bacterium 2 × 0.8 µm (tiny!) with a dashed ring so you can find it
+  const bx = 900, by = 300;
+  s += `<rect x="${bx-u}" y="${by-.4*u}" width="${2*u}" height="${.8*u}" rx="${.4*u}" fill="#8fbf57" stroke="#4f7d2a" stroke-width="1.5"/><circle cx="${bx}" cy="${by}" r="30" fill="none" stroke="#e0447c" stroke-width="3" stroke-dasharray="6 5"/>`;
+  // scale bar 10 µm
+  s += `<g transform="translate(800 600)"><path d="M0 0h${10*u}M0 -8v16M${10*u} -8v16" stroke="#1a1424" stroke-width="3"/><text class="key" x="${5*u}" y="30" text-anchor="middle">${L(T.szBar)}</text></g>`;
+  s += `<text class="key" x="${px+pw/2}" y="${py+ph+34}" text-anchor="middle">${L(T.szPlant)}</text><text class="key" x="${ax}" y="${ay+ar+34}" text-anchor="middle">${L(T.szAnimal)}</text><text class="key" x="${bx-6}" y="${by+58}" text-anchor="middle">${L(T.szBact)}</text>`;
+  return {svg:s};
+}
+
+/* =====================================================================
+   FOLLOW A PROTEIN: where the moving protein goes in each step (whole-cell coordinates)
+   token = what is drawn: mRNA, protein, or protein inside a vesicle
+   ===================================================================== */
+const JPATH = {
+  animal: [[[480,322]], [[480,322],[540,285],[560,268]], [[560,268],[590,256],[606,247]], [[606,247],...[-20,-5,10,25,40,48].map(a=>pol(470,310,148,a))],
+           [pol(470,310,148,48),[530,428],[450,446],[392,458]], [[392,458],[340,478],[298,500]], [[298,500],[262,512],[212,530]]],
+  plant:  [[[352,170]], [[352,170],[395,158],[410,154]], [[410,154],[430,150],[445,147]], [[445,147],...[-5,5,15,25,30].map(a=>pol(345,165,92,a))],
+           [pol(345,165,92,30),[480,262],[550,262],[585,240]], [[585,240],[605,228],[640,222]], [[640,222],[700,250],[757,262],[775,262]]]
+};
+const JTOKEN = ['mrna','mrna','prot','prot','ves','prot','ves'];
+const tokenSVG = t => t==='ves' ? `<circle r="15" fill="url(#gGol)" stroke="#a8325a" stroke-width="2.5"/><g transform="scale(.6)">${MOL.prot()}</g>` : MOL[t]();
+
+</script>
+<script>
+/* =====================================================================
+   CELL EXPLORER LAB — APP (state, drawing on screen, practice modes)
+   Words live in words.js, pictures in draw.js, Test + TEST PREP in prep.js.
+   ===================================================================== */
+
+/* ---------------- STATE ---------------- */
+let lang = 'en', cellKey = 'animal', view = 'cell', tab = 'find', mode = 'practice';
+let selected = null, showLabels = true, showHots = true, showCyto = true;
+let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const QUIZ = {on:false};            // filled in by prep.js while a Test / TEST PREP question is showing
+const $ = id => document.getElementById(id);
+const svg = $('svg');
+const L = o => o ? (o[lang] || o.en) : '';
+const fill = (s, x, y) => s.replace('{x}', x).replace('{y}', y);
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const narrow = ()=> svg.clientWidth < 620;
+const still = ()=> matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isZoom = v => !!ZOOM[v];
+const cellParts = c => ORDER.filter(k=> PARTS[k].has[['animal','plant','bacteria'].indexOf(c)]==='y' && (showCyto || k!=='cytoskel'));
+const zoomParts = z => Object.keys(ZOOM[z].parts).filter(k=>{ const p = ZOOM[z].parts[k]; return (!p.only || p.only===cellKey) && (!p.not || p.not!==cellKey); });
+function partsHere(){ if(isZoom(view)) return zoomParts(view); if(view==='energy') return ['chloro','mito']; if(view==='sizes') return []; return cellParts(cellKey); }
+const DATA = k => isZoom(view) ? ZOOM[view].parts[k] : PARTS[k];
+const nameOf = (k, v=view) => L((isZoom(v) ? ZOOM[v].parts[k] : PARTS[k]).n);
+function jobOf(k, v=view, c=cellKey){ const j = (isZoom(v) ? ZOOM[v].parts[k] : PARTS[k]).job; return j.en ? L(j) : L(j[c] || Object.values(j)[0]); }
+const ICON_SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
+const ICON_ZOOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>';
+const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------------- READ ALOUD (browser voices) ---------------- */
+function speak(text){
+  try{ const sy = window.speechSynthesis; if(!sy) return; sy.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/______/g, ' blank ')), code = {en:'en-US', es:'es-MX', vi:'vi-VN'}[lang];
+    u.lang = code; u.rate = .9; const v = sy.getVoices().find(v=>v.lang.replace('_','-').startsWith(code.slice(0,2))); if(v) u.voice = v; sy.speak(u); }catch(e){}
+}
+const readBtn = id => `<button class="sbtn" data-read="${id}">${ICON_SPK}${L(T.read)}</button>`;
+const READ = {};   // id → text to read
+
+/* ---------------- WHAT IS SHOWN ON THE DRAWING ---------------- */
+const inQuiz = ()=> QUIZ.on;
+const labelsOn = ()=> showLabels && !inQuiz() && (!['find','journey','compare','broken','city'].includes(tab) || (tab==='city' && !CITY.quiz));
+const hotsOn = ()=> showHots && !inQuiz() && !['journey','sizes'].includes(tab);
+const lettersOn = ()=> !inQuiz() && mode==='practice' && tab==='explore' && view==='cell';
+
+let cur = null;
+function render(){
+  seed = 3;
+  const hl = inQuiz() ? QUIZ.hl : selected;
+  svg.classList.toggle('hasSel', !!hl);
+  if(view==='sizes'){ svg.setAttribute('viewBox','0 0 1000 680'); svg.innerHTML = DEFS + sizesScene().svg; MOVERS = []; }
+  else if(isZoom(view)){
+    const m = ({nuc:nucScene, mem:memScene, mito:mitoScene, chloro:chloroScene})[view]();
+    svg.setAttribute('viewBox','0 0 1000 680');
+    svg.innerHTML = DEFS + m.svg + overlay(m.labels.map(([k,[ax,ay],[tx,ty,an]])=>({k, ax, ay, tx, ty, an: an || (tx > 900 ? 'end' : 'middle')})));
+    place(0);
+  } else {
+    cur = view==='energy' ? energyScene() : ({animal, plant, bacteria})[cellKey]();
+    if(view!=='energy') MOVERS = [];
+    svg.setAttribute('viewBox', narrow() ? '175 30 650 620' : '0 0 1000 680');
+    svg.innerHTML = DEFS + cur.svg + overlay(columns(cur.anchors)) + (tab==='journey' && !inQuiz() ? `<g id="jtok" filter="url(#soft)"></g>` : '');
+    if(view==='energy') place(0);
+    if(tab==='journey') drawToken();
+  }
+  svg.querySelectorAll('[data-p]').forEach(g=> g.classList.toggle('sel', g.dataset.p===hl));
+}
+const scale = ()=> svg.clientWidth / svg.viewBox.baseVal.width;
+// label text, and long labels split onto two lines so they fit the margin
+const labText = k => { const d = DATA(k); return tab==='city' && d.city ? L(d.city) : L(d.lab || d.n); };
+function labLines(k){ const txt = labText(k); if(txt.length*.56*19 <= 168 || !txt.includes(' ')) return [txt];
+  const w = txt.split(' '); let best = 1, bd = 1e9;
+  for(let i=1;i<w.length;i++){ const d2 = Math.abs(w.slice(0,i).join(' ').length - w.slice(i).join(' ').length); if(d2 < bd){ bd = d2; best = i; } }
+  return [w.slice(0,best).join(' '), w.slice(best).join(' ')]; }
+// whole-cell labels go in two margin columns (balanced, never overlapping)
+function columns(A){
+  const ids = partsHere().filter(k=>A[k]), Lc = [], Rc = [];
+  ids.forEach(k=>{ const [x,y] = A[k]; (x < 500 ? Lc : Rc).push({k, ax:x, ay:y}); });
+  const by = (arr, dir)=> arr.sort((a,b)=> dir*(a.ax-b.ax));
+  while(Lc.length - Rc.length > 1){ by(Lc,-1); Rc.push(Lc.shift()); }
+  while(Rc.length - Lc.length > 1){ by(Rc, 1); Lc.push(Rc.shift()); }
+  // a two-line label needs 20 more px below it
+  const lay = (col, left)=>{ col.sort((a,b)=>a.ay-b.ay); col.forEach(o=> o.h = labLines(o.k).length);
+    let prev = -1e9, prevH = 1; col.forEach(o=>{ o.ty = Math.max(o.ay, prev + 40 + 20*(prevH-1), 36); prev = o.ty; prevH = o.h; });
+    let next = 1e9; for(let i=col.length-1;i>=0;i--){ col[i].ty = Math.min(col[i].ty, next - 40 - 20*(col[i].h-1), 660 - 20*(col[i].h-1)); next = col[i].ty; }
+    col.forEach(o=>{ o.tx = left ? 176 : 824; o.an = left ? 'end' : 'start'; o.elbow = true; }); };
+  lay(Lc, true); lay(Rc, false); return [...Lc, ...Rc];
+}
+// labels (text + leader line) and hotspots (pulsing dots, or letters in Explore). Phones: numbered/lettered dots.
+function overlay(items){
+  const keys = partsHere(), lab = labelsOn(), hot = hotsOn(), letters = lettersOn();
+  const done = exSet(), nextK = letters ? exNext() : null;
+  let s = '<g class="lab">';
+  items.filter(o=>keys.includes(o.k)).forEach(o=>{
+    const on = o.k===selected, idx = keys.indexOf(o.k), letter = String.fromCharCode(65+idx);
+    const isDone = letters && done.has(o.k), isNext = o.k===nextK;
+    const showText = lab && (!letters || isDone);
+    if(narrow()){
+      if(!lab && !hot && !letters) return;
+      const big = lab || letters, r = (big ? 12 : 8)/scale();
+      const fillC = on ? '#ffd23f' : isDone ? '#14917f' : isNext ? '#ffd23f' : '#2e1a47', tc = (on || isNext) ? '#2e1a47' : '#fff';
+      s += `<g data-p="${o.k}" class="hs${isNext?' nextL':''}">${hot?`<circle class="ring" cx="${f(o.ax)}" cy="${f(o.ay)}" r="${f(r)}"/>`:''}<circle cx="${f(o.ax)}" cy="${f(o.ay)}" r="${f(r)}" fill="${fillC}" stroke="#fff" stroke-width="${f(2.5/scale())}"/>` +
+        (big ? `<text x="${f(o.ax)}" y="${f(o.ay+r*.42)}" text-anchor="middle" style="font-size:${f(r*1.15)}px;fill:${tc};stroke:none;font-weight:800">${letters ? letter : idx+1}</text>` : '') + '</g>';
+      return; }
+    s += `<g data-p="${o.k}" class="${on?'on':''}">`;
+    if(showText){ const ex = o.an==='end' ? o.tx+10 : o.an==='start' ? o.tx-10 : o.tx, d = DATA(o.k);
+      s += o.elbow ? `<polyline points="${ex},${f(o.ty-6)} ${o.an==='end'?ex+12:ex-12},${f(o.ty-6)} ${f(o.ax)},${f(o.ay)}"/>`
+                   : `<line x1="${f(o.ax)}" y1="${f(o.ay)}" x2="${f(o.an==='middle'?o.tx:ex)}" y2="${f(o.ty+(o.ty>o.ay?-18:6))}"/>`;
+      const lines = o.elbow ? labLines(o.k) : [labText(o.k)];
+      const longest = Math.max(...lines.map(t=>t.length)), fs = o.elbow ? Math.min(19, 168/(longest*.56)) : 19;
+      s += `<text x="${o.tx}" y="${f(o.ty)}" text-anchor="${o.an}" style="font-size:${f(fs)}px">${lines.map((t,i)=>`<tspan x="${o.tx}" dy="${i?f(fs*1.05):0}">${esc(t)}</tspan>`).join('')}</text>`; }
+    if(letters){
+      const fc = on ? '#ffd23f' : isDone ? '#14917f' : isNext ? '#ffd23f' : '#fff', tc = isDone && !on ? '#fff' : '#2e1a47';
+      s += `<g class="hs${isNext?' nextL':''}">${hot && (isNext || !isDone) ? `<circle class="ring" cx="${f(o.ax)}" cy="${f(o.ay)}" r="13"/>` : ''}<circle cx="${f(o.ax)}" cy="${f(o.ay)}" r="13" fill="${fc}" stroke="#e0447c" stroke-width="3"/><text class="letter" x="${f(o.ax)}" y="${f(o.ay+5.5)}" text-anchor="middle" fill="${tc}">${letter}</text></g>`;
+    } else if(hot) s += `<g class="hs"><circle class="ring" cx="${f(o.ax)}" cy="${f(o.ay)}" r="9"/><circle cx="${f(o.ax)}" cy="${f(o.ay)}" r="9" fill="${on?'#ffd23f':'#fff'}" stroke="#e0447c" stroke-width="3.5"/></g>`;
+    else if(showText) s += `<circle cx="${f(o.ax)}" cy="${f(o.ay)}" r="4" fill="var(--ink)"/>`;
+    s += '</g>'; });
+  return s + '</g>';
+}
+
+/* ---------------- MOVING MOLECULES + CARRIER PROTEIN ---------------- */
+let clock = 0;
+const ease = k => k<.5 ? 2*k*k : 1-(-2*k+2)**2/2;
+function along(pts, t){ if(pts.length===1) return pts[0]; const seg = []; let Ln = 0; for(let i=1;i<pts.length;i++){ const d = Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]); seg.push(d); Ln += d; }
+  let r = t*Ln; for(let i=0;i<seg.length;i++){ if(r <= seg[i]){ const k = seg[i] ? r/seg[i] : 0; return [pts[i][0]+(pts[i+1][0]-pts[i][0])*k, pts[i][1]+(pts[i+1][1]-pts[i][1])*k]; } r -= seg[i]; } return pts[pts.length-1]; }
+function place(dt){
+  if(moving) clock += dt;
+  MOVERS.forEach(m=>{ const el = svg.querySelector('#'+m.id); if(!el) return;
+    const t = ((clock/m.dur) + m.off) % 1; let x, y, op = Math.min(1, t*10, (1-t)*10);
+    if(m.carrier){   // glucose drifts into the pocket → protein changes shape → glucose let go inside → protein resets
+      let k = 0; x = 560;
+      if(t < .3){ y = m.top0 + (272-m.top0)*(t/.3); } else if(t < .4){ y = 272; }
+      else if(t < .65){ k = ease((t-.4)/.25); y = 272 + (436-272)*k; } else if(t < .75){ k = 1; y = 436; }
+      else { const e = (t-.75)/.25; k = 1-ease(e); y = 436 + (630-436)*e; }
+      const p = svg.querySelector('#carPath'); if(p) p.setAttribute('d', carrierD(k));
+    } else [x, y] = along(m.pts, t);
+    el.setAttribute('transform', `translate(${f(x)} ${f(y)})`); el.setAttribute('opacity', f(op)); });
+}
+/* ---- Follow a protein: the moving token ---- */
+const JR = {step:0, t0:0, playing:false, timer:null};
+function drawToken(){ const g = svg.querySelector('#jtok'); if(!g || cellKey==='bacteria') return; g.innerHTML = tokenSVG(JTOKEN[JR.step]); moveToken(performance.now()); }
+function moveToken(now){ const g = svg.querySelector('#jtok'); if(!g || cellKey==='bacteria') return;
+  const path = JPATH[cellKey][JR.step], k = still() ? 1 : Math.min(1, (now - JR.t0)/1600), [x,y] = along(path, ease(k));
+  g.setAttribute('transform', `translate(${f(x)} ${f(y)})`); }
+// speed check: if this computer draws slowly, turn off shadows + small animations
+const FR = [];
+let lastT = 0;
+function tick(t){
+  const dt = Math.min(.05, (t-lastT)/1000);
+  if(document.visibilityState==='visible' && lastT && FR.length < 90){ FR.push(t-lastT); if(FR.length===90){ const m = FR.slice().sort((a,b)=>a-b)[45]; if(m > 30) document.body.classList.add('lite'); } }
+  lastT = t;
+  if(isZoom(view) || view==='energy') place(dt);
+  if(tab==='journey' && view==='cell') moveToken(t);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ---------------- ZOOMING IN AND OUT ---------------- */
+function animView(from, to, ms, done){ const t0 = performance.now();
+  const step = now => { const k = ease(Math.min(1, (now-t0)/ms)); svg.setAttribute('viewBox', from.map((v,i)=> f(v+(to[i]-v)*k)).join(' ')); k < 1 ? requestAnimationFrame(step) : done(); };
+  requestAnimationFrame(step); }
+function goZoom(z){
+  if(view!=='cell') return; selected = null;
+  if(z==='energy'){ view = 'energy'; clock = 0; render(); ui(); return; }
+  render();
+  const vb = svg.viewBox.baseVal, from = [vb.x, vb.y, vb.width, vb.height], [zx,zy] = cur.zoom[z], w = vb.width/9, h = vb.height/9;
+  svg.insertAdjacentHTML('beforeend', `<circle cx="${zx}" cy="${zy}" r="40" fill="none" stroke="#e0443c" stroke-width="6"/>`);
+  const finish = ()=>{ svg.classList.add('fade'); setTimeout(()=>{ view = z; clock = 0; if(tab==='find') newFind(); render(); ui(); svg.classList.remove('fade'); }, still()?0:350); };
+  if(still()) return finish();
+  setTimeout(()=> animView(from, [zx-w/2, zy-h/2, w, h], 900, finish), 350);
+}
+function goCell(){ view = 'cell'; selected = null; MOVERS = []; if(tab==='find') newFind(); render(); ui(); }
+
+/* =====================================================================
+   PRACTICE MODES
+   ===================================================================== */
+/* ---- Explore: tap the lettered hotspots in ABC order ---- */
+const EX = {animal:new Set(), plant:new Set(), bacteria:new Set(), msg:null};
+const exSet = ()=> EX[cellKey];
+const exNext = ()=> cellParts(cellKey).find(k=>!exSet().has(k)) || null;
+const letterOf = k => String.fromCharCode(65 + cellParts(cellKey).indexOf(k));
+function exploreTap(k){
+  if(view!=='cell'){ selected = k; EX.msg = null; return; }
+  const nx = exNext();
+  if(exSet().has(k) || k===nx){ exSet().add(k); selected = k; const n2 = exNext(); EX.msg = n2 ? {c:'info', t: fill(L(T.exNext), letterOf(n2))} : {c:'ok', t: L(T.exDone)}; }
+  else EX.msg = {c:'bad', t: fill(L(T.exNotYet), letterOf(nx))};
+}
+/* ---- Find it ---- */
+const FD = {type:'mix', k:null, asJob:false, streak:0, msg:null, solved:false};
+function newFind(){ const pool = partsHere().filter(k=>k!==FD.k); FD.k = pick(pool.length ? pool : partsHere()); FD.asJob = FD.type==='job' || (FD.type==='mix' && Math.random()<.5); FD.msg = null; FD.solved = false; selected = null; }
+function findTap(k){ if(FD.solved) return;
+  if(k===FD.k){ FD.solved = true; FD.streak++; selected = k; FD.msg = {c:'ok', t: fill(L(T.fRight), nameOf(k))}; }
+  else { FD.streak = 0; FD.msg = {c:'bad', t: fill(L(T.fWrong), nameOf(k))}; } }
+/* ---- Compare cells ---- */
+const CMP = {list:[], i:0, pickd:new Set(), checked:false, score:0};
+function newCompare(){ CMP.list = shuffle(ORDER); CMP.i = 0; CMP.pickd = new Set(); CMP.checked = false; CMP.score = 0; }
+const CELLKEYS = ['animal','plant','bacteria'];
+/* ---- What's broken? ---- */
+const BR = {list:[], i:0, choices:[], answered:null, score:0};
+function newBroken(){ const here = cellParts(cellKey); BR.list = shuffle(BROKEN.filter(c=>here.includes(c.k))); BR.i = 0; BR.score = 0; brChoices(); }
+function brChoices(){ const c = BR.list[BR.i]; if(!c) return; const others = shuffle(cellParts(cellKey).filter(k=>k!==c.k && k!=='cytoplasm')).slice(0,3); BR.choices = shuffle([c.k, ...others]); BR.answered = null; selected = null; }
+
+/* ---- Cell City: each part is a city building; tap to learn, or Quiz me ---- */
+const CITY = {quiz:false, k:null, solved:false, msg:null, streak:0};
+function newCity(){ const pool = cellParts(cellKey).filter(k=>k!==CITY.k); CITY.k = pick(pool); CITY.solved = false; CITY.msg = null; selected = null; }
+function cityTap(k){
+  if(!CITY.quiz){ selected = k; return; }
+  if(CITY.solved) return;
+  if(k===CITY.k){ CITY.solved = true; CITY.streak++; selected = k; CITY.msg = {c:'ok', t: `${nameOf(k)} = ${L(PARTS[k].city)}`}; }
+  else { CITY.streak = 0; CITY.msg = {c:'bad', t: `${nameOf(k)} = ${L(PARTS[k].city)}`}; } }
+
+/* ---------------- TAPS ON THE DRAWING ---------------- */
+function onPartTap(k){
+  if(inQuiz()) return;
+  if(tab==='explore') exploreTap(k);
+  else if(tab==='find') findTap(k);
+  else if(tab==='city') cityTap(k);
+  else if(tab==='cards'){ selected = k; const c = document.querySelector(`.wcard[data-p="${k}"]`); if(c) c.scrollIntoView({behavior: still()?'auto':'smooth', block:'center'}); }
+  else return;
+  render(); ui();
+}
+svg.addEventListener('click', e=>{ const g = e.target.closest('[data-p]'); if(g) onPartTap(g.dataset.p); });
+
+/* ---------------- SIDE PANEL ---------------- */
+function partCard(k){
+  const d = DATA(k), z = isZoom(view), cellIdx = CELLKEYS.indexOf(cellKey);
+  const zk = !z && view==='cell' && d.zoom && CELLS[cellKey].zooms.includes(d.zoom) ? d.zoom : null;
+  READ.part = `${L(d.n)}. ${jobOf(k)} ${!z && d.like ? L(T.like)+' '+L(d.like) : ''}`;
+  return `<h2><i style="background:${d.c}"></i>${esc(L(d.n))}</h2><p>${esc(jobOf(k))}</p>` +
+    (!z && d.like ? `<p class="like"><b>${L(T.like)}</b> ${esc(L(d.like))}</p>` : '') +
+    (!z && d.has ? '<div class="chips">' + CELLKEYS.map((c,i)=>`<span class="chip ${d.has[i]}">${L(T[c])} ${d.has[i]==='y'?'✓':'✗'}</span>`).join('') + '</div>' : '') +
+    `<div class="row">${readBtn('part')}${zk ? `<button class="zoom" data-z="${zk}">${ICON_ZOOM}${L(T.zoomBtn)}</button>` : ''}</div>`;
+}
+const msgHTML = m => m ? `<div class="msg ${m.c}">${esc(m.t)}</div>` : '';
+function zoomIntro(){ const z = ZOOM[view]; READ.intro = `${L(z.title)}. ${L(z.intro)} ${z.eq ? L(z.eq) : ''}`;
+  return `<h2>${L(z.title)}</h2><p>${L(z.intro)}</p>${z.eq?`<p class="eqbox">${L(z.eq)}</p>`:''}` +
+    (z.key && narrow() ? '<div class="chips">' + z.key.map(([m,t])=>`<span class="chip"><svg width="30" height="22" viewBox="-17 -14 34 28" style="vertical-align:middle">${MOL[m]()}</svg> ${L(t)}</span>`).join('') + '</div>' : '') +
+    (z.intro2 ? `<p>${L(z.intro2)}</p>` : '') + (view==='mem' && MEMNOTE[cellKey] ? `<p><b>Note:</b> ${L(MEMNOTE[cellKey])}</p>` : '') +
+    `<p>${L(T.zoomIntro)}</p><div class="row">${readBtn('intro')}</div>`; }
+function panel(){
+  const info = $('info');
+  if(inQuiz()) return quizPanel(info);        // prep.js
+  if(view==='energy'){ READ.intro = L(T.enTitle)+'. '+L(T.enText); info.innerHTML = `<h2>${L(T.enTitle)}</h2><p>${L(T.enText)}</p><div class="row">${readBtn('intro')}</div>` + (selected ? '<hr>' + partCard(selected) : ''); return; }
+  if(tab==='explore'){
+    if(isZoom(view)){ info.innerHTML = selected ? partCard(selected) : zoomIntro(); return; }
+    const keys = cellParts(cellKey), nx = exNext();
+    READ.intro = L(T.exIntro);
+    info.innerHTML = (selected ? partCard(selected) : `<h2>${L(CELLS[cellKey].n)}</h2><p>${L(T.exIntro)}</p>${nx?`<div class="msg info">${fill(L(T.exNext), letterOf(nx))}</div>`:''}<div class="row">${readBtn('intro')}</div>`) +
+      msgHTML(selected ? EX.msg : (EX.msg && EX.msg.c==='bad' ? EX.msg : null)) +
+      `<div class="letters">${keys.map(k=>`<button class="${exSet().has(k)?'':'todo'}" data-letter="${k}" aria-label="${letterOf(k)}${exSet().has(k)?': '+esc(nameOf(k)):''}">${letterOf(k)}</button>`).join('')}</div>` +
+      (exSet().size ? `<div class="row" style="margin-top:10px"><button class="sbtn" data-act="exReset">${L(T.startOver)}</button></div>` : '');
+    return; }
+  if(tab==='find'){
+    if(!FD.k || !partsHere().includes(FD.k)) newFind();
+    const p = FD.asJob ? `<p class="prompt">${L(T.fTapJob)}</p><p class="eqbox">${esc(jobOf(FD.k))}</p>` : `<p class="prompt">${esc(fill(L(T.fTapName), nameOf(FD.k)))}</p>`;
+    READ.find = FD.asJob ? L(T.fTapJob)+' '+jobOf(FD.k) : fill(L(T.fTapName), nameOf(FD.k));
+    info.innerHTML = `<div class="row" style="margin-bottom:10px"><span style="font-weight:800">${L(T.tFind)}:</span>` +
+      ['name','job','mix'].map(t=>`<button class="sbtn" data-ftype="${t}" style="${FD.type===t?'border-color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)':''}">${L(T['f'+t[0].toUpperCase()+t.slice(1)])}</button>`).join('') + '</div>' +
+      p + msgHTML(FD.msg) + `<div class="row">${readBtn('find')}${FD.solved ? `<button class="sbtn go pulse" data-act="fNext">${L(T.next)}</button>` : `<button class="sbtn" data-act="fShow">${L(T.showMe)}</button>`}</div>` +
+      `<p style="margin-top:10px"><b>${L(T.streak)}:</b> ${FD.streak}</p>` + (view==='cell' ? `<p class="note">${L(T.fZoomHint)}</p>` : '');
+    return; }
+  if(tab==='compare'){
+    if(!CMP.list.length) newCompare();
+    if(CMP.i >= CMP.list.length){ info.innerHTML = `<h2>${fill(L(T.cmpDone), CMP.score+' / '+CMP.list.length)}</h2><button class="sbtn go" data-act="cmpAgain">${L(T.again)}</button>`; return; }
+    const k = CMP.list[CMP.i], d = PARTS[k];
+    let fb = '';
+    if(CMP.checked){ const ok = CELLKEYS.every((c,i)=> (d.has[i]==='y') === CMP.pickd.has(c));
+      const ans = CELLKEYS.filter((c,i)=>d.has[i]==='y').map(c=>L(T[c])).join(', ') || L(T.none);
+      const notes = CELLKEYS.map((c,i)=> d.note && d.note[i] ? `${L(T[c])}: ${L(d.note[i])}` : '').filter(Boolean).join(' · ');
+      fb = `<div class="msg ${ok?'ok':'bad'}">${ok ? L(T.cmpRight) : L(T.cmpWrong)+' '+ans}${notes ? `<br><span style="font-weight:600">${esc(notes)}</span>` : ''}</div>`; }
+    READ.cmp = L(T.cmpQ)+' '+L(d.n);
+    info.innerHTML = `<p class="progress">${CMP.i+1} / ${CMP.list.length} · ${L(T.score)}: ${CMP.score}</p><h2><i style="background:${d.c}"></i>${esc(L(d.n))}</h2><p class="prompt">${L(T.cmpQ)}</p><p class="note">${L(T.cmpHelp)}</p>` +
+      `<div class="tri">${CELLKEYS.map(c=>`<button data-cmp="${c}" aria-pressed="${CMP.pickd.has(c)}" ${CMP.checked?'disabled':''}>${L(T[c])}</button>`).join('')}</div>` + fb +
+      `<div class="row">${readBtn('cmp')}${CMP.checked ? `<button class="sbtn go pulse" data-act="cmpNext">${L(T.next)}</button>` : `<button class="sbtn go" data-act="cmpCheck">${L(T.check)}</button>`}</div>`;
+    return; }
+  if(tab==='broken'){
+    if(!BR.list.length) newBroken();
+    if(BR.i >= BR.list.length){ info.innerHTML = `<h2>${fill(L(T.cmpDone), BR.score+' / '+BR.list.length)}</h2><button class="sbtn go" data-act="brAgain">${L(T.again)}</button>`; return; }
+    const c = BR.list[BR.i];
+    READ.br = L(c.t);
+    info.innerHTML = `<p class="progress">${BR.i+1} / ${BR.list.length} · ${L(T.score)}: ${BR.score}</p><p>${L(T.brIntro)}</p><p class="prompt">${esc(L(c.t))}</p>` +
+      `<div class="choices">${BR.choices.map(k=>`<button class="choice ${BR.answered ? (k===c.k ? 'right' : (k===BR.answered ? 'wrong' : '')) : ''}" data-br="${k}" ${BR.answered?'disabled':''}>${esc(nameOf(k,'cell'))}</button>`).join('')}</div>` +
+      (BR.answered ? `<div class="msg ${BR.answered===c.k?'ok':'bad'}">${BR.answered===c.k ? L(T.cmpRight) : fill(L(T.answerWas), nameOf(c.k,'cell'))}</div><p><b>${L(T.brWhy)}</b> ${esc(nameOf(c.k,'cell'))}: ${esc(jobOf(c.k,'cell'))}</p>` : '') +
+      `<div class="row">${readBtn('br')}${BR.answered ? `<button class="sbtn go pulse" data-act="brNext">${L(T.next)}</button>` : ''}</div>`;
+    return; }
+  if(tab==='journey'){
+    if(cellKey==='bacteria'){ info.innerHTML = `<h2>${L(T.tJourney)}</h2><p>${L(T.jBact)}</p><div class="row"><button class="sbtn go" data-cellgo="animal">${L(CELLS.animal.n)}</button><button class="sbtn go" data-cellgo="plant">${L(CELLS.plant.n)}</button></div>`; return; }
+    const st = JOURNEY[JR.step];
+    READ.j = L(st.t);
+    info.innerHTML = `<h2>${L(T.tJourney)}</h2><p>${L(T.jIntro)}</p><p class="progress">${fill(L(T.jStep), JR.step+1, JOURNEY.length)}</p><p class="prompt" style="font-size:19px">${esc(L(st.t))}</p>` +
+      `<div class="row">${readBtn('j')}<button class="sbtn" data-act="jBack" ${JR.step===0?'disabled':''}>${L(T.jBack)}</button>` +
+      (JR.step < JOURNEY.length-1 ? `<button class="sbtn go" data-act="jNext">${L(T.next)}</button>` : `<button class="sbtn go" data-act="jRestart">${L(T.restart)}</button>`) +
+      `<button class="sbtn" data-act="jPlay">${JR.playing ? '❚❚' : L(T.jPlay)}</button></div>`;
+    return; }
+  if(tab==='sizes'){ READ.sz = L(T.szIntro)+' '+L(T.szNote); info.innerHTML = `<h2>${L(T.szTitle)}</h2><p>${L(T.szIntro)}</p><p>${L(T.szNote)}</p><div class="row">${readBtn('sz')}</div>`; return; }
+  if(tab==='city'){
+    const sw = `<div class="row" style="margin-bottom:10px"><button class="sbtn" data-city="learn" style="${!CITY.quiz?'border-color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)':''}">${L(T.cityLearn)}</button><button class="sbtn" data-city="quiz" style="${CITY.quiz?'border-color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)':''}">${L(T.cityQuiz)}</button></div>`;
+    const card = k => { const d = PARTS[k]; READ.city = `${L(d.n)}: ${L(d.city)}. ${L(d.like)} ${jobOf(k,'cell')}`;
+      return `<h2><i style="background:${d.c}"></i>${esc(L(d.n))} = ${esc(L(d.city))}</h2><p class="like">${esc(L(d.like))}</p><p><b>${L(T.brWhy)}</b> ${esc(jobOf(k,'cell'))}</p><div class="row">${readBtn('city')}</div>`; };
+    if(!CITY.quiz){ READ.cityI = L(T.cityIntro); info.innerHTML = sw + (selected ? card(selected) : `<h2>${L(T.tCity)}</h2><p>${L(T.cityIntro)}</p><div class="row">${readBtn('cityI')}</div>`); return; }
+    if(!CITY.k || !cellParts(cellKey).includes(CITY.k)) newCity();
+    READ.cityQ = fill(L(T.cityQ), L(PARTS[CITY.k].city));
+    info.innerHTML = sw + `<p class="prompt">${esc(fill(L(T.cityQ), L(PARTS[CITY.k].city)))}</p>` + msgHTML(CITY.msg) +
+      (CITY.solved ? `<p class="like">${esc(L(PARTS[CITY.k].like))}</p>` : '') +
+      `<div class="row">${readBtn('cityQ')}${CITY.solved ? `<button class="sbtn go pulse" data-act="cityNext">${L(T.next)}</button>` : `<button class="sbtn" data-act="cityShow">${L(T.showMe)}</button>`}</div><p style="margin-top:10px"><b>${L(T.streak)}:</b> ${CITY.streak}</p>`;
+    return; }
+  if(tab==='cards'){ info.innerHTML = selected ? partCard(selected) : `<h2>${L(T.tCards)}</h2><p>${L(T.cdIntro)}</p>`; return; }
+}
+
+/* ---------------- WORD CARDS (picture + 3 languages + sentence frame) ---------------- */
+function buildCards(){
+  const box = $('cards'); if(tab!=='cards'){ box.innerHTML = ''; return; }
+  const pics = {};
+  svg.querySelectorAll('g.part[data-p]').forEach(g=>{ try{ const b = g.getBBox(), pad = 8; if(b.width<1) return;
+    pics[g.dataset.p] = `<svg viewBox="${f(b.x-pad)} ${f(b.y-pad)} ${f(b.width+2*pad)} ${f(b.height+2*pad)}" preserveAspectRatio="xMidYMid meet">${DEFS}${g.outerHTML.replace(' sel','')}</svg>`; }catch(e){} });
+  box.innerHTML = cellParts(cellKey).map(k=>{ const d = PARTS[k];
+    READ['card_'+k] = `${L(d.n)}. ${jobOf(k,'cell')} ${L(T.like)} ${L(d.like)} ${L(d.frame)}`;
+    return `<div class="wcard" data-p="${k}"><div class="wpic">${pics[k] || ''}</div>` +
+      `<div class="wnames"><b>${esc(L(d.n))}</b>${['en','es','vi'].filter(x=>x!==lang).map(x=>`<span><em>${x.toUpperCase()}</em>${esc(d.n[x])}</span>`).join('')}</div>` +
+      `<p style="margin:0">${esc(jobOf(k,'cell'))}</p><p class="like" style="margin:0"><b>${L(T.like)}</b> ${esc(L(d.like))}</p>` +
+      `<div class="frame">${esc(L(d.frame))}<div class="row" style="margin-top:6px"><button class="sbtn" data-ans="${k}">${L(T.showAns)}</button><span class="ansTxt" id="ans_${k}" hidden>${esc(L(d.ans))}</span></div></div>` +
+      `<div class="row">${readBtn('card_'+k)}</div></div>`; }).join('');
+}
+
+/* ---------------- EVERYTHING ELSE ON THE PAGE ---------------- */
+function ui(){
+  const quiz = inQuiz(), prepOn = typeof PREP!=='undefined' && PREP.active;
+  document.documentElement.lang = lang;
+  $('title').textContent = L(T.title);
+  $('prepBtn').textContent = prepOn ? L(T.leavePrep) : L(T.prep);
+  [...$('langSeg').children].forEach(b=>b.setAttribute('aria-pressed', b.dataset.l===lang));
+  [...$('cellSeg').children].forEach(b=>{ b.textContent = L(CELLS[b.dataset.c].n); b.setAttribute('aria-pressed', b.dataset.c===cellKey); b.disabled = quiz || tab==='sizes'; });
+  $('labelsT').textContent = L(T.labels); $('hotsT').textContent = L(T.hots); $('cytoT').textContent = L(T.cyto);
+  [...$('modeSeg').children].forEach(b=>{ b.textContent = L(T[b.dataset.m]); b.setAttribute('aria-pressed', b.dataset.m===mode); b.disabled = prepOn; });
+  $('gPractice').textContent = L(T.gPractice); $('gThink').textContent = L(T.gThink); $('gLab').textContent = L(T.gLab);
+  const TABN = {explore:T.tExplore, find:T.tFind, cards:T.tCards, compare:T.tCompare, broken:T.tBroken, journey:T.tJourney, sizes:T.tSizes, city:T.tCity};
+  document.querySelectorAll('.tab').forEach(b=>{ b.textContent = L(TABN[b.dataset.t]); b.setAttribute('aria-pressed', mode==='practice' && b.dataset.t===tab); b.disabled = mode!=='practice' || prepOn; });
+  document.body.classList.toggle('testmode', mode==='test' && !prepOn);
+  // parts list
+  const showList = !quiz && mode==='practice' && (['explore','cards'].includes(tab) || (tab==='city' && !CITY.quiz)) && view!=='sizes';
+  $('plistCard').hidden = !showList;
+  if(showList){ const letters = lettersOn();
+    $('plTitle').textContent = isZoom(view) ? L(T.partsZoom) : L(T.partsIn);
+    $('plist').innerHTML = partsHere().map((k,i)=>{ const hidden = letters && !exSet().has(k), cityN = tab==='city' && PARTS[k] && PARTS[k].city;
+      return `<button class="btn" data-p="${k}" aria-pressed="${k===selected}" ${hidden?'disabled style="opacity:.5"':''}>${letters ? `<b>${String.fromCharCode(65+i)}</b>` : (narrow()&&showLabels?`<b>${i+1}</b>`:'')}<i style="background:${DATA(k).c}"></i>${hidden ? '?' : esc(L(DATA(k).n)) + (cityN ? ' = '+esc(L(PARTS[k].city)) : '')}</button>`; }).join(''); }
+  // note + zoom bar under the drawing
+  $('note').textContent = view==='sizes' ? '' : isZoom(view) ? L(ZOOM[view].note) : view==='energy' ? L(T.notScale) : L(CELLS[cellKey].size)+' '+L(T.notScale);
+  const zb = $('zbar');
+  if(quiz || mode!=='practice' || !['explore','find'].includes(tab)) zb.innerHTML = '';
+  else if(view!=='cell') zb.innerHTML = `<button class="zoom ghost" data-act="move">${moving ? L(T.pause) : L(T.play)}</button><button class="zoom" data-act="back">${L(T.back)}</button>`;
+  else zb.innerHTML = `<span>${L(T.zoomIn)}</span>` + CELLS[cellKey].zooms.map(k=>`<button class="zoom" data-z="${k}">${ICON_ZOOM}${k==='energy' ? L(T.energyBtn) : L(ZOOM[k].btn)}</button>`).join('');
+  // table + word cards
+  $('tableCard').hidden = quiz || mode!=='practice' || tab==='compare';
+  $('tableT').textContent = L(T.table); $('srcT').textContent = L(T.src); table();
+  $('cardsBox').hidden = !(tab==='cards' && mode==='practice' && !quiz); $('cardsIntro').textContent = L(T.cdIntro); buildCards();
+  panel();
+}
+function table(){ let h = `<thead><tr><th>${L(T.part)}</th>${CELLKEYS.map(c=>`<th>${L(T[c])}</th>`).join('')}</tr></thead><tbody>`;
+  ORDER.forEach(k=>{ const p = PARTS[k]; h += `<tr><td>${esc(L(p.n))}</td>` + p.has.map((v,i)=>`<td class="${v}">${v==='y'?'✓ '+L(T.yes):'✗ '+L(T.no)}${p.note&&p.note[i]?`<small>${esc(L(p.note[i]))}</small>`:''}</td>`).join('') + '</tr>'; });
+  $('cmp').innerHTML = h + '</tbody>'; }
+
+/* ---------------- BUTTONS ---------------- */
+function setTab(t){ tab = t; selected = null; EX.msg = null; stopPlay();
+  view = t==='sizes' ? 'sizes' : 'cell'; MOVERS = [];
+  if(t==='find') newFind(); if(t==='compare') newCompare(); if(t==='broken') newBroken(); if(t==='city'){ CITY.k = null; if(CITY.quiz) newCity(); } if(t==='journey'){ JR.step = 0; JR.t0 = performance.now(); selected = JOURNEY[0].k; }
+  render(); ui(); }
+function setCell(c){ cellKey = c; selected = null; EX.msg = null; if(view!=='sizes') view = 'cell'; MOVERS = []; stopPlay();
+  if(tab==='find') newFind(); if(tab==='broken') newBroken(); if(tab==='city' && CITY.quiz) newCity(); if(tab==='journey'){ JR.step = 0; JR.t0 = performance.now(); selected = cellKey==='bacteria' ? null : JOURNEY[0].k; }
+  render(); ui(); }
+function jGo(s){ JR.step = Math.max(0, Math.min(JOURNEY.length-1, s)); JR.t0 = performance.now(); selected = JOURNEY[JR.step].k; render(); ui(); }
+function stopPlay(){ JR.playing = false; clearInterval(JR.timer); }
+document.addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.read){ speak(READ[b.dataset.read] || ''); return; }
+  if(b.dataset.z){ goZoom(b.dataset.z); return; }
+  if(b.dataset.letter){ selected = b.dataset.letter; EX.msg = null; render(); ui(); return; }
+  if(b.dataset.ftype){ FD.type = b.dataset.ftype; FD.streak = 0; newFind(); render(); ui(); return; }
+  if(b.dataset.cmp){ CMP.pickd.has(b.dataset.cmp) ? CMP.pickd.delete(b.dataset.cmp) : CMP.pickd.add(b.dataset.cmp); ui(); return; }
+  if(b.dataset.br){ const c = BR.list[BR.i]; BR.answered = b.dataset.br; if(BR.answered===c.k) BR.score++; selected = c.k; render(); ui(); return; }
+  if(b.dataset.city){ CITY.quiz = b.dataset.city==='quiz'; CITY.streak = 0; selected = null; if(CITY.quiz) newCity(); render(); ui(); return; }
+  if(b.dataset.ans){ const a = $('ans_'+b.dataset.ans); if(a) a.hidden = false; return; }
+  if(b.dataset.cellgo){ setCell(b.dataset.cellgo); return; }
+  if(b.closest('#plist') && b.dataset.p){ const k = b.dataset.p; if(tab==='explore') exploreTap(k); else selected = (selected===k ? null : k); render(); ui(); return; }
+  const a = b.dataset.act;
+  if(a==='back') goCell();
+  else if(a==='move'){ moving = !moving; ui(); }
+  else if(a==='exReset'){ exSet().clear(); selected = null; EX.msg = null; render(); ui(); }
+  else if(a==='fNext'){ newFind(); render(); ui(); }
+  else if(a==='fShow'){ selected = FD.k; render(); ui(); }
+  else if(a==='cityNext'){ newCity(); render(); ui(); }
+  else if(a==='cityShow'){ selected = CITY.k; render(); ui(); }
+  else if(a==='cmpCheck'){ const d = PARTS[CMP.list[CMP.i]]; if(CELLKEYS.every((c,i)=> (d.has[i]==='y') === CMP.pickd.has(c))) CMP.score++; CMP.checked = true;
+    if(d.has[CELLKEYS.indexOf(cellKey)]==='y') selected = CMP.list[CMP.i]; render(); ui(); }
+  else if(a==='cmpNext'){ CMP.i++; CMP.pickd = new Set(); CMP.checked = false; selected = null; render(); ui(); }
+  else if(a==='cmpAgain'){ newCompare(); ui(); }
+  else if(a==='brNext'){ BR.i++; brChoices(); render(); ui(); }
+  else if(a==='brAgain'){ newBroken(); render(); ui(); }
+  else if(a==='jNext'){ stopPlay(); jGo(JR.step+1); }
+  else if(a==='jBack'){ stopPlay(); jGo(JR.step-1); }
+  else if(a==='jRestart'){ stopPlay(); jGo(0); }
+  else if(a==='jPlay'){ if(JR.playing){ stopPlay(); ui(); return; } JR.playing = true; if(JR.step===JOURNEY.length-1) jGo(0); else ui();
+    JR.timer = setInterval(()=>{ if(JR.step >= JOURNEY.length-1){ stopPlay(); ui(); return; } jGo(JR.step+1); }, 3400); }
+});
+$('langSeg').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b) return; lang = b.dataset.l; render(); ui(); });
+$('cellSeg').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b || b.disabled) return; setCell(b.dataset.c); });
+document.querySelectorAll('.tab').forEach(b=> b.addEventListener('click', ()=>{ if(!b.disabled) setTab(b.dataset.t); }));
+$('modeSeg').addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b || b.disabled) return; mode = b.dataset.m; stopPlay();
+  if(mode==='test'){ view = 'cell'; selected = null; startTest(); } else { QUIZ.on = false; setTab(tab); } });
+$('labels').addEventListener('change', e=>{ showLabels = e.target.checked; render(); ui(); });
+$('hots').addEventListener('change', e=>{ showHots = e.target.checked; render(); ui(); });
+$('cyto').addEventListener('change', e=>{ showCyto = e.target.checked; if(selected==='cytoskel') selected = null; if(tab==='find') newFind(); render(); ui(); });
+let lastNarrow = null; const ro = new ResizeObserver(()=>{ if(narrow()!==lastNarrow){ lastNarrow = narrow(); render(); ui(); } }); ro.observe(svg);
+
+</script>
+<script>
+/* =====================================================================
+   CELL EXPLORER LAB — TEST (2 of 2) and yellow TEST PREP (10 questions, 1 miss allowed, certificate)
+   Questions store part KEYS, so the words switch language even in the middle of a test.
+   ===================================================================== */
+const PREP = {active:false};
+
+/* ---------- question makers ---------- */
+const zoomCells = {nuc:['animal','plant'], mem:['animal','plant','bacteria'], mito:['animal','plant'], chloro:['plant']};
+const zpartsFor = (z, c) => Object.keys(ZOOM[z].parts).filter(k=>{ const p = ZOOM[z].parts[k]; return (!p.only || p.only===c) && (!p.not || p.not!==c); });
+function distract(correct, pool, n=3){ return shuffle([correct, ...shuffle(pool.filter(k=>k!==correct)).slice(0,n)]); }
+const Q = {
+  identify(c){ const k = pick(cellParts(c)); return {type:'identify', cell:c, view:'cell', hl:k, ans:k, opts:distract(k, cellParts(c))}; },
+  job(c){ const k = pick(cellParts(c).filter(k=>k!=='cytoplasm')); return {type:'job', cell:c, view:'cell', hl:null, ans:k, opts:distract(k, cellParts(c))}; },
+  has(){ const single = [['nucleoid','bacteria'],['lyso','animal'],['chloro','plant'],['centrioles','animal']],
+               missing = [['wall','animal'],['nucleus','bacteria'],['nucleolus','bacteria'],['rer','bacteria'],['ser','bacteria'],['golgi','bacteria'],['mito','bacteria']];
+    const not = Math.random() < .5, [k, c] = pick(not ? missing : single);
+    return {type: not ? 'hasNot' : 'has', cell:cellKey, view:'cell', hl:null, k, ans:c, opts:shuffle(['animal','plant','bacteria'])}; },
+  zoom(){ const z = pick(Object.keys(zoomCells)), c = pick(zoomCells[z]), ks = zpartsFor(z, c), k = pick(ks);
+    return {type:'zoom', cell:c, view:z, hl:k, ans:k, opts:distract(k, ks)}; },
+  broken(c){ const here = cellParts(c), cs = BROKEN.filter(b=>here.includes(b.k)), b = pick(cs);
+    return {type:'broken', cell:c, view:'cell', hl:null, t:b.t, ans:b.k, opts:distract(b.k, here.filter(k=>k!=='cytoplasm'))}; },
+  next(){ const i = Math.floor(Math.random()*(JORDER.length-1)), k = JORDER[i], a = JORDER[i+1];
+    return {type:'next', cell: pick(['animal','plant']), view:'cell', hl:k, k, ans:a, opts:distract(a, ['rer','golgi','membrane','mito','lyso','nucleolus'].filter(x=>x!==k))}; },
+  small(){ return {type:'small', cell:cellKey, view:'sizes', hl:null, ans:'bacteria', opts:shuffle(['animal','plant','bacteria'])}; }
+};
+const isCellAns = q => ['has','hasNot','small'].includes(q.type);
+const optText = (q, k) => isCellAns(q) ? L(CELLS[k].n) : q.type==='zoom' ? L(ZOOM[q.view].parts[k].n) : L(PARTS[k].n);
+function qText(q){
+  switch(q.type){
+    case 'identify': return {p: L(T.qWhich)};
+    case 'job': return {p: L(T.qJob), sub: jobOf(q.ans, 'cell', q.cell)};
+    case 'has': return {p: fill(L(T.qHas), L(PARTS[q.k].n))};
+    case 'hasNot': return {p: fill(L(T.qHasNot), L(PARTS[q.k].n))};
+    case 'zoom': return {p: L(T.qZoom), sub: L(ZOOM[q.view].title)};
+    case 'broken': return {p: fill(L(T.qBroken), L(q.t))};
+    case 'next': return {p: fill(L(T.qNextJ), L(PARTS[q.k].n))};
+    case 'small': return {p: L(T.qSmall)};
+  }
+}
+function whyText(q){
+  if(q.type==='has' || q.type==='hasNot'){ const d = PARTS[q.k]; return `${L(d.n)}: ` + CELLKEYS.map((c,i)=>`${L(T[c])} ${d.has[i]==='y'?'✓':'✗'}`).join(' · '); }
+  if(q.type==='small') return L(T.szNote);
+  if(q.type==='zoom') return `${L(ZOOM[q.view].parts[q.ans].n)}: ${jobOf(q.ans, q.view, q.cell)}`;
+  if(q.type==='next') return JOURNEY.map(s=>L(s.t)).filter((s,i)=>i===4 && q.ans==='golgi' || i===2 && q.ans==='rer' || i===6 && q.ans==='membrane').join(' ');
+  return `${L(PARTS[q.ans].n)}: ${jobOf(q.ans, 'cell', q.cell)}`;
+}
+
+/* ---------- running a quiz ---------- */
+function showQuestion(){
+  const q = QUIZ.qs[QUIZ.i]; QUIZ.answered = null;
+  cellKey = q.cell; view = q.view; QUIZ.hl = q.hl; selected = null; MOVERS = [];
+  render(); ui(); window.scrollTo({top:0, behavior: still() ? 'auto' : 'smooth'});
+}
+function startTest(){
+  mode = 'test'; PREP.active = false; document.body.classList.remove('prepmode');
+  const types = shuffle(['identify','job','has']).slice(0,2);
+  QUIZ.on = true; QUIZ.kind = 'test'; QUIZ.i = 0; QUIZ.right = 0; QUIZ.miss = 0;
+  QUIZ.qs = types.map(t=> t==='has' ? Q.has() : Q[t](cellKey));
+  showQuestion();
+}
+function startPrep(){
+  PREP.active = true; mode = 'practice'; document.body.classList.add('prepmode');
+  QUIZ.on = true; QUIZ.kind = 'prep'; QUIZ.i = 0; QUIZ.right = 0; QUIZ.miss = 0;
+  QUIZ.qs = shuffle([Q.identify('animal'), Q.identify('plant'), Q.identify('bacteria'), Q.job(pick(['animal','plant'])), Q.job(pick(['animal','plant','bacteria'])),
+    Q.has(), Q.has(), Q.broken('animal'), Q.broken('plant'), Math.random()<.5 ? Q.identify(pick(['animal','plant'])) : Q.small()]);
+  // Jaime: Test + TEST PREP ask about the major organelles only. The close-ups (Q.zoom) and the protein path (Q.next)
+  // are for previewing in Practice and are NOT tested. Their question makers are kept below in case that changes.
+  showQuestion();
+}
+function quitQuiz(){ QUIZ.on = false; QUIZ.hl = null; PREP.active = false; document.body.classList.remove('prepmode'); mode = 'practice'; view = 'cell'; setTab(tab); }
+function quizPanel(info){
+  const q = QUIZ.qs[QUIZ.i], tx = qText(q), prep = QUIZ.kind==='prep', a = QUIZ.answered;
+  READ.q = tx.p + ' ' + (tx.sub || '') + ' ' + q.opts.map(k=>optText(q,k)).join(', ');
+  info.innerHTML = `<p class="progress">${prep ? L(T.prep)+' · ' : L(T.test)+' · '}${fill(L(T.q), QUIZ.i+1, QUIZ.qs.length)}${prep && QUIZ.miss ? ' · ✗ 1' : ''}</p>` +
+    (QUIZ.i===0 && a===null ? `<p class="note">${prep ? L(T.prIntro) : L(T.tsIntro)}</p>` : '') +
+    `<p class="prompt">${esc(tx.p)}</p>${tx.sub ? `<p class="eqbox">${esc(tx.sub)}</p>` : ''}` +
+    `<div class="choices">${q.opts.map((k,i)=>`<button class="choice ${a!==null ? (k===q.ans ? 'right' : (k===a ? 'wrong' : '')) : ''}" data-qa="${k}" ${a!==null?'disabled':''}>${String.fromCharCode(65+i)}. ${esc(optText(q,k))}</button>`).join('')}</div>` +
+    (a!==null ? `<div class="msg bad">${L(T.prMiss)}</div><p><b>${L(T.brWhy)}</b> ${esc(whyText(q))}</p>` : '') +
+    `<div class="row">${readBtn('q')}${a!==null ? `<button class="sbtn go pulse" data-act="qNext">${L(T.next)}</button>` : ''}</div>`;
+}
+function answer(k){
+  const q = QUIZ.qs[QUIZ.i], ok = k===q.ans;
+  if(ok){ QUIZ.right++; return advance(); }
+  QUIZ.miss++;
+  if(QUIZ.kind==='test'){
+    pop(`<h2>${L(T.fail)}</h2><p>${esc(fill(L(T.answerWas), optText(q, q.ans)))}</p><p>${esc(whyText(q))}</p><div class="row"><button class="sbtn go" data-pop="retest">${L(T.tryAgain)}</button><button class="sbtn" data-pop="close">${L(T.close)}</button></div>`, 'bad'); return; }
+  if(QUIZ.miss===1){ QUIZ.answered = k; QUIZ.hl = q.hl || (q.type!=='has' && q.type!=='hasNot' && q.type!=='small' ? q.ans : null); render(); ui(); return; }
+  pop(`<h2>${L(T.prEnd)}</h2><p>${esc(fill(L(T.answerWas), optText(q, q.ans)))}</p><p>${esc(whyText(q))}</p><div class="row"><button class="sbtn go" data-pop="reprep">${L(T.tryAgain)}</button><button class="sbtn" data-pop="leave">${L(T.leave)}</button></div>`, 'bad');
+}
+function advance(){
+  QUIZ.i++;
+  if(QUIZ.i < QUIZ.qs.length) return showQuestion();
+  confetti();
+  if(QUIZ.kind==='test') pop(`<h2>${L(T.pass)}</h2><p>2 / 2</p><div class="row"><button class="sbtn go" data-pop="retest">${L(T.again)}</button><button class="sbtn" data-pop="close">${L(T.close)}</button></div>`, 'ok');
+  else pop(`<h2>${esc(fill(L(T.prPass), QUIZ.right))}</h2><label>${L(T.name)}<input id="cName" autocomplete="off"></label><label>${L(T.period)}<input id="cPer" autocomplete="off" inputmode="numeric"></label><div class="row"><button class="sbtn go" data-pop="cert">${L(T.makeCert)}</button></div><div id="certOut"></div>`, 'gold');
+}
+
+/* ---------- pop-up, confetti, certificate ---------- */
+function pop(html, cls){ $('popBox').className = 'box ' + (cls||''); $('popBox').innerHTML = html; $('pop').hidden = false; const f1 = $('popBox').querySelector('input,button'); if(f1) f1.focus(); }
+function unpop(){ $('pop').hidden = true; }
+function confetti(){
+  if(still()) return; const c = $('confetti'), x = c.getContext('2d'); c.hidden = false; c.width = innerWidth; c.height = innerHeight;
+  const cols = ['#e0447c','#ffd23f','#14917f','#4f9bd3','#ee8a4d','#8a68bd'], P = Array.from({length:150}, ()=>({x:Math.random()*c.width, y:-20-Math.random()*c.height*.5, vx:(Math.random()-.5)*3, vy:2+Math.random()*4, r:4+Math.random()*5, a:Math.random()*6, c:pick(cols)}));
+  const t0 = performance.now();
+  (function fr(t){ x.clearRect(0,0,c.width,c.height); P.forEach(p=>{ p.x += p.vx; p.y += p.vy; p.a += .1; x.fillStyle = p.c; x.save(); x.translate(p.x,p.y); x.rotate(p.a); x.fillRect(-p.r,-p.r/2,p.r*2,p.r); x.restore(); });
+    if(t - t0 < 2800) requestAnimationFrame(fr); else c.hidden = true; })(t0);
+}
+function makeCert(){
+  const name = ($('cName').value || '').trim().slice(0,40), per = ($('cPer').value || '').trim().slice(0,10);
+  const c = document.createElement('canvas'); c.width = 1100; c.height = 760; const x = c.getContext('2d'), fam = '"Atkinson Hyperlegible Next", Verdana, sans-serif';
+  x.fillStyle = '#fffbe8'; x.fillRect(0,0,1100,760); x.strokeStyle = '#e0a800'; x.lineWidth = 26; x.strokeRect(13,13,1074,734); x.strokeStyle = '#2e1a47'; x.lineWidth = 3; x.strokeRect(40,40,1020,680);
+  x.fillStyle = '#2e1a47'; x.textAlign = 'center';
+  x.font = `800 30px ${fam}`; x.fillText(L(T.prep) + ' · ' + L(T.title), 550, 120);
+  x.font = `800 56px ${fam}`; x.fillText(L(T.certTitle), 550, 210);
+  x.fillStyle = '#b0105a'; x.font = `800 64px ${fam}`; x.fillText(name || '________', 550, 340);
+  x.fillStyle = '#2e1a47'; x.font = `600 32px ${fam}`; x.fillText(L(T.certLine), 550, 410);
+  x.font = `800 44px ${fam}`; x.fillText(`${QUIZ.right} / 10`, 550, 490);
+  const d = new Date(), date = `${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`;
+  x.font = `600 26px ${fam}`; x.fillText(`${L(T.period)}: ${per || '—'}    ·    ${date}`, 550, 570);
+  // little cell badge
+  x.fillStyle = '#f6d3dc'; x.strokeStyle = '#d9922a'; x.lineWidth = 6; x.beginPath(); x.ellipse(550, 650, 60, 40, 0, 0, Math.PI*2); x.fill(); x.stroke();
+  x.fillStyle = '#8a68bd'; x.beginPath(); x.arc(540, 648, 17, 0, Math.PI*2); x.fill();
+  const url = c.toDataURL('image/png');
+  $('certOut').innerHTML = `<img src="${url}" alt="${esc(L(T.certTitle))}"><div class="row" style="margin-top:8px"><button class="sbtn go" data-pop="copy">${L(T.copyCert)}</button><button class="sbtn" data-pop="leave">${L(T.close)}</button></div><p id="copyMsg"></p>`;
+  makeCert.canvas = c;
+  sendScore(name, per);
+}
+/* ---------- SCORE SEND v1: passing scores go to Mr. Avila's Lab Scores sheet (score-collector/Code.gs).
+   window.SCORE_URL is only set in the GitHub copy (build.py); on claude.ai nothing is sent. ---------- */
+const SEND_T = {
+  en:{sending:'Sending your score to Mr. Avila…', sent:'✓ Score sent to Mr. Avila.', fail:'Could not send your score. Copy your certificate into your Google Doc instead.'},
+  es:{sending:'Enviando tu puntaje al Sr. Avila…', sent:'✓ Puntaje enviado al Sr. Avila.', fail:'No se pudo enviar tu puntaje. Copia tu certificado en tu Google Doc.'},
+  vi:{sending:'Đang gửi điểm cho thầy Avila…', sent:'✓ Đã gửi điểm cho thầy Avila.', fail:'Không gửi được điểm. Hãy dán giấy chứng nhận vào Google Doc của bạn.'}};
+let sentAs = '';
+async function sendScore(name, per){
+  const url = window.SCORE_URL; if(!url || !name) return;
+  const M = SEND_T[lang] || SEND_T.en, msg = document.createElement('p'); msg.className = 'note'; msg.setAttribute('role','status'); $('certOut').prepend(msg);
+  if(sentAs === name+'|'+per){ msg.textContent = M.sent; return; }
+  msg.textContent = M.sending;
+  try{ await fetch(url, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({lab:'Cell Explorer Lab', name, period:per, score:QUIZ.right, total:10, passed:true, lang})});
+    sentAs = name+'|'+per; msg.textContent = M.sent; }
+  catch(e){ msg.textContent = M.fail; }
+}
+async function copyCert(){
+  const msg = $('copyMsg');
+  try{ const blob = await new Promise(r=>makeCert.canvas.toBlob(r, 'image/png')); await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); msg.className = 'msg ok'; msg.textContent = L(T.copied); }
+  catch(e){ msg.className = 'msg info'; msg.textContent = L(T.copyFail); }
+}
+
+/* ---------- buttons ---------- */
+document.addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.qa && QUIZ.on && QUIZ.answered===null){ answer(b.dataset.qa); return; }
+  if(b.dataset.act==='qNext'){ advance(); return; }
+  const p = b.dataset.pop; if(!p) return;
+  if(p==='close'){ unpop(); quitQuiz(); }
+  else if(p==='retest'){ unpop(); startTest(); }
+  else if(p==='reprep'){ unpop(); startPrep(); }
+  else if(p==='leave'){ unpop(); quitQuiz(); }
+  else if(p==='stay'){ unpop(); }
+  else if(p==='cert') makeCert();
+  else if(p==='copy') copyCert();
+});
+$('prepBtn').addEventListener('click', ()=>{
+  if(!PREP.active){ startPrep(); return; }
+  if(QUIZ.i>0 || QUIZ.answered!==null) pop(`<h2>${L(T.prSure)}</h2><div class="row"><button class="sbtn go" data-pop="stay">${L(T.stay)}</button><button class="sbtn" data-pop="leave">${L(T.leave)}</button></div>`, 'gold');
+  else quitQuiz();
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('pop').hidden && !$('popBox').querySelector('[data-pop=retest],[data-pop=reprep],#cName')) unpop(); });
+
+/* ---------- start ---------- */
+render(); ui();
+
+</script>
+
+</html>
