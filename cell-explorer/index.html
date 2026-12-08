@@ -413,6 +413,12 @@ const PARTS = {
     note: [null, W('most plant cells have none','la mayoría de las células vegetales no tienen','hầu hết tế bào thực vật không có'), null]}
 };
 // Order used for lists, the table and the Explore letters (A, B, C …)
+// Jaime: Explore numbers match the "Cell Labeling Worksheets" Google Doc (1–13 animal/plant, 1–5 bacteria).
+const WORKSHEET = {
+  animal:  ['mito','membrane','vacuole','nucleus','cytoskel','cytoplasm','golgi','rer','nucleolus','ser','ribosome','centrioles','lyso'],
+  plant:   ['nucleus','nucleolus','chloro','ribosome','cytoplasm','wall','cytoskel','mito','rer','ser','golgi','vacuole','membrane'],
+  bacteria:['wall','ribosome','cytoplasm','nucleoid','membrane']
+};
 const ORDER = ['wall','membrane','cytoplasm','cytoskel','nucleus','nucleolus','nucleoid','ribosome','rer','ser','golgi','vacuole','lyso','mito','chloro','centrioles'];
 
 const CELLS = {
@@ -512,11 +518,11 @@ const T = {
   yes: W('yes','sí','có'), no: W('no','no','không'),
   src: W('Sources: OpenStax Biology 2e, ch. 4.2–4.5 (cells and their parts), 5.1–5.3 (membrane and transport), 7.1–7.4 (cellular respiration), 8.1–8.3 (photosynthesis). Drawings are not to scale.','Fuentes: OpenStax Biology 2e, cap. 4.2–4.5, 5.1–5.3, 7.1–7.4, 8.1–8.3. Los dibujos no están a escala.','Nguồn: OpenStax Biology 2e, chương 4.2–4.5, 5.1–5.3, 7.1–7.4, 8.1–8.3. Hình vẽ không theo tỉ lệ.'),
   // Explore
-  exIntro: W('Tap the hotspots in ABC order. Each one tells you what that part is and what it does.','Toca los puntos en orden ABC. Cada uno te dice qué es esa parte y qué hace.','Chạm vào các điểm theo thứ tự ABC. Mỗi điểm cho biết bộ phận đó là gì và làm gì.'),
-  exNotYet: W('Not yet! Find letter {x} first.','¡Todavía no! Primero busca la letra {x}.','Chưa được! Hãy tìm chữ {x} trước.'),
-  exNext: W('Next: find letter {x}.','Siguiente: busca la letra {x}.','Tiếp theo: tìm chữ {x}.'),
+  exIntro: W('Tap the hotspots in number order (1, 2, 3 …). They match your worksheet. Each one tells you what that part is and what it does.','Toca los puntos en orden de números (1, 2, 3 …). Coinciden con tu hoja de trabajo. Cada uno te dice qué es esa parte y qué hace.','Chạm vào các điểm theo thứ tự số (1, 2, 3 …). Chúng khớp với phiếu bài tập của bạn. Mỗi điểm cho biết bộ phận đó là gì và làm gì.'),
+  exNotYet: W('Not yet! Find number {x} first.','¡Todavía no! Primero busca el número {x}.','Chưa được! Hãy tìm số {x} trước.'),
+  exNext: W('Next: find number {x}.','Siguiente: busca el número {x}.','Tiếp theo: tìm số {x}.'),
   exDone: W('You found every part!','¡Encontraste todas las partes!','Bạn đã tìm thấy mọi bộ phận!'),
-  startOver: W('Start over at A','Empezar de nuevo en A','Bắt đầu lại từ A'),
+  startOver: W('Start over at 1','Empezar de nuevo en 1','Bắt đầu lại từ 1'),
   zoomIntro: W('Tap any part of this close-up to learn about it.','Toca cualquier parte de este acercamiento para aprender sobre ella.','Chạm vào bất kỳ phần nào trong hình phóng to để tìm hiểu.'),
   // Find it
   fName: W('Name','Nombre','Tên'), fJob: W('Job','Función','Chức năng'), fMix: W('Mix','Mezcla','Trộn'),
@@ -772,7 +778,7 @@ function animal(){
   s += G('ribosome', dots(46, inside, [[528,468,36],[...N,182],[330,480,95],[300,190,55],[738,430,55],[560,565,55],[468,540,32],[735,250,30],[250,330,40],[395,160,35],[650,475,90],[590,450,40],[250,430,22]]));
   const riboAt = dots.first;
   s += G('rer', rough(...N, [104,126,148,170], -70, 50));
-  const riboPt = rough.outer[rough.outer.length-2], riboDot = ptrFrom(...N, riboPt, 62, 12);   // a ribosome near the end of the rough ER
+  const riboPt = rough.outer[rough.outer.length-2], riboDot = ptrFrom(...N, riboPt, 78, 12);   // a ribosome near the end of the rough ER
   s += G('nucleus', nucleus(...N, 95));
   s += G('nucleolus', ball(458, 300, 30, 'gNucl', '#2f1656'));
   s += G('golgi', golgiStack(338, 478, -28, .95));
@@ -783,7 +789,7 @@ function animal(){
   s += G('lyso', ball(468,540,19,'gLys','#8e2a20') + ball(735,250,17,'gLys','#8e2a20'));
   s += G('vacuole', ball(250,330,27,'gVac','#5aa7d0') + ball(395,160,22,'gVac','#5aa7d0'));
   s += G('membrane', `<path d="${d}" fill="none" stroke="#d9922a" stroke-width="16"/><path d="${d}" fill="none" stroke="#f8d68a" stroke-width="5"/>`);
-  const memPt = edge(-92), memDot = ptrFrom(...C, memPt, -50, 0);   // hotspot just inside the cell
+  const memPt = edge(-92), memDot = ptrFrom(...C, memPt, -92, 0);   // hotspot just inside the cell
   return {svg:s, anchors:{membrane:memDot, cytoplasm:[250,432], nucleus:pol(...N,95,150), nucleolus:[458,300], ribosome:riboDot, rer:pol(...N,174,-20), ser:pol(...N,205,0),
     golgi:[338,478], mito:[300,190], lyso:[468,540], vacuole:[250,330], centrioles:[528,468], cytoskel:[355,419]}, point:{ribosome:riboPt, membrane:memPt}, zoom:{nuc:pol(...N,100,-15), mem:edge(-48), mito:[300,190]}};
 }
@@ -796,7 +802,7 @@ function plant(){
   s += G('ribosome', dots(26, inside, [[515,410,150],[345,410,40],[550,240,110],[345,165,110],[605,228,70],[480,170,80],[640,130,50],[700,190,45],[600,207,45],[480,220,30],[292,400,30],[722,400,30],[520,575,180]]));
   const riboAt = dots.first;
   s += G('rer', rough(345,165,[72,92,112],-35,30,13));
-  const riboPt = rough.outer[rough.outer.length-2], riboDot = ptrFrom(345,165, riboPt, 52, 14);
+  const riboPt = rough.outer[rough.outer.length-2], riboDot = ptrFrom(345,165, riboPt, 72, 16);
   s += G('nucleus', nucleus(345,165,64));
   s += G('nucleolus', ball(337,158,21,'gNucl','#2f1656'));
   s += G('golgi', golgiStack(605, 228, 0, .62));
@@ -805,8 +811,8 @@ function plant(){
   let ch = ''; [290,375,460].forEach(y=>{ ch += chloro(278,y,90) + chloro(722,y,90); }); [410,515,620].forEach(x=>{ ch += chloro(x,575,0); });
   s += G('chloro', ch);
   s += G('membrane', `<rect x="243" y="73" width="514" height="534" rx="22" fill="none" stroke="#d9922a" stroke-width="7"/>`);
-  return {svg:s, anchors:{wall:[196,470], membrane:[696,574], cytoplasm:[300,540], nucleus:pol(345,165,64,200), nucleolus:[337,158], ribosome:riboDot, rer:pol(345,165,116,-10),
-    ser:pol(345,165,145,5), golgi:[605,228], mito:[645,128], vacuole:[515,415], chloro:[278,375], cytoskel:[330,597]}, point:{ribosome:riboPt, wall:[232,470], membrane:[757,592]}, zoom:{nuc:pol(345,165,68,-5), mem:[768,300], mito:[645,128], chloro:[278,375]}};
+  return {svg:s, anchors:{wall:[186,24], membrane:[676,556], cytoplasm:[300,540], nucleus:pol(345,165,64,200), nucleolus:[337,158], ribosome:riboDot, rer:pol(345,165,116,-10),
+    ser:pol(345,165,145,5), golgi:[605,228], mito:[645,128], vacuole:[515,415], chloro:[278,375], cytoskel:[330,597]}, point:{ribosome:riboPt, wall:[234,66], membrane:[757,592]}, zoom:{nuc:pol(345,165,68,-5), mem:[768,300], mito:[645,128], chloro:[278,375]}};
 }
 function bacteria(){
   const inside = (x,y)=> x>230 && x<770 && y>245 && y<435 && !((x<320||x>680) && (Math.min(Math.hypot(x-320,y-340),Math.hypot(x-680,y-340))>95));
@@ -819,7 +825,7 @@ function bacteria(){
   s += G('membrane', `<rect x="209" y="234" width="582" height="212" rx="106" fill="none" stroke="#d9922a" stroke-width="7"/>`);
   // pick the ribosome closest to the bottom middle, so its pointer is short
   const bRibo = dots.all.reduce((b,p)=> Math.hypot(p[0]-560,p[1]-425) < Math.hypot(b[0]-560,b[1]-425) ? p : b, dots.all[0]);
-  return {svg:s, anchors:{wall:[300,168], membrane:[690,404], cytoplasm:[300,400], nucleoid:[590,330], ribosome:[bRibo[0],505]},
+  return {svg:s, anchors:{wall:[300,146], membrane:[656,378], cytoplasm:[300,400], nucleoid:[590,330], ribosome:[bRibo[0],505]},
     point:{wall:[300,226], membrane:[706,446], ribosome:bRibo}, zoom:{mem:[600,226]}};
 }
 
@@ -1085,7 +1091,7 @@ function render(){
   } else {
     cur = view==='energy' ? energyScene() : ({animal, plant, bacteria})[cellKey]();
     if(view!=='energy') MOVERS = [];
-    svg.setAttribute('viewBox', narrow() ? '175 0 650 672' : '0 0 1000 680');
+    svg.setAttribute('viewBox', narrow() ? '158 0 684 680' : '0 0 1000 680');
     svg.innerHTML = DEFS + cur.svg + overlay(columns(cur.anchors)) + (tab==='journey' && !inQuiz() ? `<g id="jtok" filter="url(#soft)"></g>` : '');
     if(view==='energy') place(0);
     if(tab==='journey') drawToken();
@@ -1122,8 +1128,19 @@ function overlay(items){
     // pointer from the hotspot to a tiny part (ribosome), so the hotspot doesn't cover it
     const pt = !isZoom(view) && cur && cur.point && cur.point[o.k];
     if(pt && (lab || hot || letters)){ const k = narrow() ? 1/scale()*.9 : 1;
-      s += `<g data-p="${o.k}" style="pointer-events:none"><line x1="${f(o.ax)}" y1="${f(o.ay)}" x2="${f(pt[0])}" y2="${f(pt[1])}" stroke="#e0447c" stroke-width="${f(2.5*k)}" stroke-linecap="round"/><circle cx="${f(pt[0])}" cy="${f(pt[1])}" r="${f(7*k)}" fill="none" stroke="#e0447c" stroke-width="${f(2.5*k)}"/></g>`; }
-    const on = o.k===selected, idx = keys.indexOf(o.k), letter = String.fromCharCode(65+idx);
+      // easy-to-see pointer: white edge + dark magenta line + arrowhead touching the part + ring around it
+      const dx = pt[0]-o.ax, dy = pt[1]-o.ay, Ln = Math.hypot(dx,dy) || 1, ux = dx/Ln, uy = dy/Ln, rr = 8*k;
+      const tip = [pt[0]-ux*rr, pt[1]-uy*rr], base = [tip[0]-ux*11*k, tip[1]-uy*11*k], side = [-uy*6*k, ux*6*k];
+      const start = [o.ax+ux*12*k, o.ay+uy*12*k];
+      const head = `${f(tip[0])},${f(tip[1])} ${f(base[0]+side[0])},${f(base[1]+side[1])} ${f(base[0]-side[0])},${f(base[1]-side[1])}`;
+      s += `<g data-p="${o.k}" style="pointer-events:none">` +
+        `<line x1="${f(start[0])}" y1="${f(start[1])}" x2="${f(base[0])}" y2="${f(base[1])}" stroke="#fff" stroke-width="${f(7*k)}" stroke-linecap="round"/>` +
+        `<polygon points="${head}" fill="#fff" stroke="#fff" stroke-width="${f(4*k)}" stroke-linejoin="round"/>` +
+        `<circle cx="${f(pt[0])}" cy="${f(pt[1])}" r="${f(rr)}" fill="none" stroke="#fff" stroke-width="${f(6*k)}"/>` +
+        `<line x1="${f(start[0])}" y1="${f(start[1])}" x2="${f(base[0])}" y2="${f(base[1])}" stroke="#a3124f" stroke-width="${f(3.2*k)}" stroke-linecap="round"/>` +
+        `<polygon points="${head}" fill="#a3124f"/>` +
+        `<circle cx="${f(pt[0])}" cy="${f(pt[1])}" r="${f(rr)}" fill="none" stroke="#a3124f" stroke-width="${f(3*k)}"/></g>`; }
+    const on = o.k===selected, idx = keys.indexOf(o.k), letter = lettersOn() ? letterOf(o.k) : String.fromCharCode(65+idx);
     const isDone = letters && done.has(o.k), isNext = o.k===nextK;
     const showText = lab && (!letters || isDone);
     if(narrow()){
@@ -1208,8 +1225,9 @@ function goCell(){ view = 'cell'; selected = null; MOVERS = []; if(tab==='find')
 /* ---- Explore: tap the lettered hotspots in ABC order ---- */
 const EX = {animal:new Set(), plant:new Set(), bacteria:new Set(), msg:null};
 const exSet = ()=> EX[cellKey];
-const exNext = ()=> cellParts(cellKey).find(k=>!exSet().has(k)) || null;
-const letterOf = k => String.fromCharCode(65 + cellParts(cellKey).indexOf(k));
+const exOrder = ()=> WORKSHEET[cellKey].filter(k=> cellParts(cellKey).includes(k));
+const exNext = ()=> exOrder().find(k=>!exSet().has(k)) || null;
+const letterOf = k => String(WORKSHEET[cellKey].indexOf(k) + 1);   // worksheet number
 function exploreTap(k){
   if(view!=='cell'){ selected = k; EX.msg = null; return; }
   const nx = exNext();
@@ -1278,7 +1296,7 @@ function panel(){
     READ.intro = L(T.exIntro);
     info.innerHTML = (selected ? partCard(selected) : `<h2>${L(CELLS[cellKey].n)}</h2><p>${L(T.exIntro)}</p>${nx?`<div class="msg info">${fill(L(T.exNext), letterOf(nx))}</div>`:''}<div class="row">${readBtn('intro')}</div>`) +
       msgHTML(selected ? EX.msg : (EX.msg && EX.msg.c==='bad' ? EX.msg : null)) +
-      `<div class="letters">${keys.map(k=>`<button class="${exSet().has(k)?'':'todo'}" data-letter="${k}" aria-label="${letterOf(k)}${exSet().has(k)?': '+esc(nameOf(k)):''}">${letterOf(k)}</button>`).join('')}</div>` +
+      `<div class="letters">${exOrder().map(k=>`<button class="${exSet().has(k)?'':'todo'}" data-letter="${k}" aria-label="${letterOf(k)}${exSet().has(k)?': '+esc(nameOf(k)):''}">${letterOf(k)}</button>`).join('')}</div>` +
       (exSet().size ? `<div class="row" style="margin-top:10px"><button class="sbtn" data-act="exReset">${L(T.startOver)}</button></div>` : '');
     return; }
   if(tab==='find'){
@@ -1372,8 +1390,8 @@ function ui(){
   $('plistCard').hidden = !showList;
   if(showList){ const letters = lettersOn();
     $('plTitle').textContent = isZoom(view) ? L(T.partsZoom) : L(T.partsIn);
-    $('plist').innerHTML = partsHere().map((k,i)=>{ const hidden = letters && !exSet().has(k), cityN = tab==='city' && PARTS[k] && PARTS[k].city;
-      return `<button class="btn" data-p="${k}" aria-pressed="${k===selected}" ${hidden?'disabled style="opacity:.5"':''}>${letters ? `<b>${String.fromCharCode(65+i)}</b>` : (narrow()&&showLabels?`<b>${i+1}</b>`:'')}<i style="background:${DATA(k).c}"></i>${hidden ? '?' : esc(L(DATA(k).n)) + (cityN ? ' = '+esc(L(PARTS[k].city)) : '')}</button>`; }).join(''); }
+    $('plist').innerHTML = (letters ? exOrder() : partsHere()).map((k,i)=>{ const hidden = letters && !exSet().has(k), cityN = tab==='city' && PARTS[k] && PARTS[k].city;
+      return `<button class="btn" data-p="${k}" aria-pressed="${k===selected}" ${hidden?'disabled style="opacity:.5"':''}>${letters ? `<b>${letterOf(k)}</b>` : (narrow()&&showLabels?`<b>${i+1}</b>`:'')}<i style="background:${DATA(k).c}"></i>${hidden ? '?' : esc(L(DATA(k).n)) + (cityN ? ' = '+esc(L(PARTS[k].city)) : '')}</button>`; }).join(''); }
   // note + zoom bar under the drawing
   $('note').textContent = view==='sizes' ? '' : isZoom(view) ? L(ZOOM[view].note) : view==='energy' ? L(T.notScale) : L(CELLS[cellKey].size)+' '+L(T.notScale);
   const zb = $('zbar');
