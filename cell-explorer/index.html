@@ -1465,6 +1465,15 @@ const Q = {
     return {type:'next', cell: pick(['animal','plant']), view:'cell', hl:k, k, ans:a, opts:distract(a, ['rer','golgi','membrane','mito','lyso','nucleolus'].filter(x=>x!==k))}; },
   small(){ return {type:'small', cell:cellKey, view:'sizes', hl:null, ans:'bacteria', opts:shuffle(['animal','plant','bacteria'])}; }
 };
+// Jaime: never ask about the same organelle twice in a row (also across "Try again").
+// Each maker builds one question; if it lands on the same organelle as the question before, build it again.
+const organOf = q => (q.type==='has' || q.type==='hasNot') ? q.k : q.ans;
+let lastOrgan = null;
+function noRepeats(makers){
+  return makers.map(make=>{ let q = make();
+    for(let i=0; i<40 && organOf(q)===lastOrgan; i++) q = make();
+    lastOrgan = organOf(q); return q; });
+}
 function withNA(q){
   q.key = q.ans;                                   // q.key = the choice that is correct; q.ans stays the real part/cell
   if(Math.random() < .2){ q.opts = q.opts.filter(k=>k!==q.ans); q.key = 'na'; }
@@ -1505,14 +1514,14 @@ function startTest(){
   const types = shuffle(['identify','job','has']).slice(0,2);
   QUIZ.on = true; QUIZ.kind = 'test'; QUIZ.i = 0; QUIZ.right = 0; QUIZ.miss = 0;
   const ap = ()=> pick(['animal','plant']);   // each question picks the animal OR plant cell at random (never bacteria)
-  QUIZ.qs = types.map(t=> t==='has' ? Q.has() : Q[t](ap())).map(withNA);
+  QUIZ.qs = noRepeats(types.map(t=> t==='has' ? ()=>Q.has() : ()=>Q[t](ap()))).map(withNA);
   showQuestion();
 }
 function startPrep(){
   PREP.active = true; mode = 'practice'; document.body.classList.add('prepmode');
   QUIZ.on = true; QUIZ.kind = 'prep'; QUIZ.i = 0; QUIZ.right = 0; QUIZ.miss = 0;
-  QUIZ.qs = shuffle([Q.identify('animal'), Q.identify('plant'), Q.identify(pick(['animal','plant'])), Q.job('animal'), Q.job('plant'),
-    Q.has(), Q.has(), Q.broken('animal'), Q.broken('plant'), Q.identify(pick(['animal','plant']))]).map(withNA);
+  QUIZ.qs = noRepeats(shuffle([()=>Q.identify('animal'), ()=>Q.identify('plant'), ()=>Q.identify(pick(['animal','plant'])), ()=>Q.job('animal'), ()=>Q.job('plant'),
+    ()=>Q.has(), ()=>Q.has(), ()=>Q.broken('animal'), ()=>Q.broken('plant'), ()=>Q.identify(pick(['animal','plant']))])).map(withNA);
   // Jaime: Test + TEST PREP ask about the major organelles only. The close-ups (Q.zoom) and the protein path (Q.next)
   // are for previewing in Practice and are NOT tested. Their question makers are kept below in case that changes.
   showQuestion();
