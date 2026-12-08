@@ -559,6 +559,8 @@ const T = {
   qSmall: W('Which of these cells is usually the SMALLEST?','¿Cuál de estas células suele ser la MÁS PEQUEÑA?','Tế bào nào thường NHỎ NHẤT?'),
   qBroken: W('What’s broken? {x}','¿Qué está dañado? {x}','Cái gì bị hỏng? {x}'),
   pass: W('You passed! Great job!','¡Aprobaste! ¡Muy bien!','Bạn đã đạt! Giỏi lắm!'), fail: W('Not this time.','Esta vez no.','Lần này chưa được.'),
+  na: W('N/A – the correct answer is not listed','N/A – la respuesta correcta no está en la lista','N/A – đáp án đúng không có trong danh sách'),
+  naWas: W('The correct answer was not listed. It is: {x}','La respuesta correcta no estaba en la lista. Es: {x}','Đáp án đúng không có trong danh sách. Đó là: {x}'),
   answerWas: W('The answer was: {x}','La respuesta era: {x}','Đáp án là: {x}'), tryAgain: W('Try again','Intentar otra vez','Thử lại'), close: W('Close','Cerrar','Đóng'),
   // Test prep
   prIntro: W('10 questions about all three cells and the close-ups. You may miss 1. Get 9 or 10 right to earn your certificate.','10 preguntas sobre las tres células y los acercamientos. Puedes fallar 1. Contesta 9 o 10 bien para ganar tu certificado.','10 câu hỏi về cả ba tế bào và các hình phóng to. Bạn được sai 1 câu. Đúng 9 hoặc 10 câu để nhận chứng nhận.'),
@@ -683,7 +685,7 @@ function nucleus(x,y,r){ let s = `<circle cx="${x}" cy="${y}" r="${r}" fill="url
   return s; }
 // ROUGH ER = stacked, folded flat sacs (cisternae) wrapped around the nucleus, studded with ribosomes.
 // The first sac touches the nuclear envelope because the two are connected.
-function rough(cx,cy,radii,a0,a1,w=14){ let s = '', dotsS = '';
+function rough(cx,cy,radii,a0,a1,w=14){ let s = '', dotsS = ''; rough.outer = [];   // rough.outer = ribosomes on the outside of the outermost sac
   radii.forEach((r,ri)=>{ const n = Math.max(10, Math.round((a1-a0)/3)), out = [], inn = [], ph = ri*1.7;
     const wav = i => 1.3*Math.sin(i*.45+ph);
     for(let i=0;i<=n;i++){ const a = a0+(a1-a0)*i/n; out.push(pol(cx,cy,r+w/2+wav(i),a)); inn.unshift(pol(cx,cy,r-w/2+wav(i),a)); }
@@ -691,9 +693,12 @@ function rough(cx,cy,radii,a0,a1,w=14){ let s = '', dotsS = '';
     const d = smooth([...out, pol(cx,cy,r+wav(n),a1+capA), ...inn, pol(cx,cy,r+wav(0),a0-capA)], true);
     s += `<path d="${d}" fill="url(#gRER)" stroke="#3f82bd" stroke-width="2.2" stroke-linejoin="round"/><path d="${smooth(out.map((p,i)=>pol(cx,cy,r+wav(i)-1, a0+(a1-a0)*i/n)))}" fill="none" stroke="#d6ecfb" stroke-width="2.5" stroke-linecap="round"/>`;
     const step = 12/r*180/Math.PI;
-    for(let a=a0+1; a<=a1; a+=step){ const i = (a-a0)/(a1-a0)*n; dotsS += `<circle cx="${f(pol(cx,cy,r+w/2+wav(i)+4.5,a)[0])}" cy="${f(pol(cx,cy,r+w/2+wav(i)+4.5,a)[1])}" r="2.9" fill="url(#gRibo)"/>`;
+    for(let a=a0+1; a<=a1; a+=step){ const i = (a-a0)/(a1-a0)*n; if(ri===radii.length-1) rough.outer.push(pol(cx,cy,r+w/2+wav(i)+4.5,a)); dotsS += `<circle cx="${f(pol(cx,cy,r+w/2+wav(i)+4.5,a)[0])}" cy="${f(pol(cx,cy,r+w/2+wav(i)+4.5,a)[1])}" r="2.9" fill="url(#gRibo)"/>`;
       if(ri>0) dotsS += `<circle cx="${f(pol(cx,cy,r-w/2+wav(i)-4.5,a+step/2)[0])}" cy="${f(pol(cx,cy,r-w/2+wav(i)-4.5,a+step/2)[1])}" r="2.9" fill="url(#gRibo)"/>`; } });
   return s + dotsS; }
+// Tiny parts (a ribosome) would be hidden under a hotspot, so the hotspot sits a little way off
+// and a pointer line runs from it to the part. ptrFrom(center, part, push-out px, turn degrees)
+function ptrFrom(cx,cy,[px,py],dr,da){ const r = Math.hypot(px-cx,py-cy), a = Math.atan2(py-cy,px-cx)*180/Math.PI; return pol(cx,cy,r+dr,a+da); }
 // SMOOTH ER placed FURTHER OUT than the rough ER (nucleus → rough ER → smooth ER).
 // A short neck joins it to the end of the outer rough-ER sac (rEnd at angle aJoin), then it snakes back and forth
 // along curved rows that follow the rough ER's curve. Same tube width as the rough-ER sacs.
@@ -766,6 +771,7 @@ function animal(){
   s += G('ribosome', dots(46, inside, [[528,468,36],[...N,182],[330,480,95],[300,190,55],[738,430,55],[560,565,55],[468,540,32],[735,250,30],[250,330,40],[395,160,35],[650,475,90],[590,450,40],[250,430,22]]));
   const riboAt = dots.first;
   s += G('rer', rough(...N, [104,126,148,170], -70, 50));
+  const riboPt = rough.outer[rough.outer.length-2], riboDot = ptrFrom(...N, riboPt, 62, 12);   // a ribosome near the end of the rough ER
   s += G('nucleus', nucleus(...N, 95));
   s += G('nucleolus', ball(458, 300, 30, 'gNucl', '#2f1656'));
   s += G('golgi', golgiStack(338, 478, -28, .95));
@@ -776,8 +782,8 @@ function animal(){
   s += G('lyso', ball(468,540,19,'gLys','#8e2a20') + ball(735,250,17,'gLys','#8e2a20'));
   s += G('vacuole', ball(250,330,27,'gVac','#5aa7d0') + ball(395,160,22,'gVac','#5aa7d0'));
   s += G('membrane', `<path d="${d}" fill="none" stroke="#d9922a" stroke-width="16"/><path d="${d}" fill="none" stroke="#f8d68a" stroke-width="5"/>`);
-  return {svg:s, anchors:{membrane:edge(200), cytoplasm:[250,432], nucleus:pol(...N,95,150), nucleolus:[458,300], ribosome:riboAt, rer:pol(...N,174,-20), ser:pol(...N,205,0),
-    golgi:[338,478], mito:[300,190], lyso:[468,540], vacuole:[250,330], centrioles:[528,468], cytoskel:[355,419]}, zoom:{nuc:pol(...N,100,-15), mem:edge(-48), mito:[300,190]}};
+  return {svg:s, anchors:{membrane:edge(200), cytoplasm:[250,432], nucleus:pol(...N,95,150), nucleolus:[458,300], ribosome:riboDot, rer:pol(...N,174,-20), ser:pol(...N,205,0),
+    golgi:[338,478], mito:[300,190], lyso:[468,540], vacuole:[250,330], centrioles:[528,468], cytoskel:[355,419]}, point:{ribosome:riboPt}, zoom:{nuc:pol(...N,100,-15), mem:edge(-48), mito:[300,190]}};
 }
 function plant(){
   const inside = (x,y)=> x>250 && x<750 && y>100 && y<600;
@@ -788,6 +794,7 @@ function plant(){
   s += G('ribosome', dots(26, inside, [[515,410,150],[345,410,40],[550,240,110],[345,165,110],[605,228,70],[480,170,80],[640,130,50],[700,190,45],[600,207,45],[480,220,30],[292,400,30],[722,400,30],[520,575,180]]));
   const riboAt = dots.first;
   s += G('rer', rough(345,165,[72,92,112],-35,30,13));
+  const riboPt = rough.outer[rough.outer.length-2], riboDot = ptrFrom(345,165, riboPt, 52, 14);
   s += G('nucleus', nucleus(345,165,64));
   s += G('nucleolus', ball(337,158,21,'gNucl','#2f1656'));
   s += G('golgi', golgiStack(605, 228, 0, .62));
@@ -796,8 +803,8 @@ function plant(){
   let ch = ''; [290,375,460].forEach(y=>{ ch += chloro(278,y,90) + chloro(722,y,90); }); [410,515,620].forEach(x=>{ ch += chloro(x,575,0); });
   s += G('chloro', ch);
   s += G('membrane', `<rect x="243" y="73" width="514" height="534" rx="22" fill="none" stroke="#d9922a" stroke-width="7"/>`);
-  return {svg:s, anchors:{wall:[231,560], membrane:[757,560], cytoplasm:[300,540], nucleus:pol(345,165,64,200), nucleolus:[337,158], ribosome:riboAt, rer:pol(345,165,116,-10),
-    ser:pol(345,165,145,5), golgi:[605,228], mito:[645,128], vacuole:[515,415], chloro:[278,375], cytoskel:[330,597]}, zoom:{nuc:pol(345,165,68,-5), mem:[768,300], mito:[645,128], chloro:[278,375]}};
+  return {svg:s, anchors:{wall:[231,560], membrane:[757,560], cytoplasm:[300,540], nucleus:pol(345,165,64,200), nucleolus:[337,158], ribosome:riboDot, rer:pol(345,165,116,-10),
+    ser:pol(345,165,145,5), golgi:[605,228], mito:[645,128], vacuole:[515,415], chloro:[278,375], cytoskel:[330,597]}, point:{ribosome:riboPt}, zoom:{nuc:pol(345,165,68,-5), mem:[768,300], mito:[645,128], chloro:[278,375]}};
 }
 function bacteria(){
   const inside = (x,y)=> x>230 && x<770 && y>245 && y<435 && !((x<320||x>680) && (Math.min(Math.hypot(x-320,y-340),Math.hypot(x-680,y-340))>95));
@@ -974,7 +981,7 @@ function energyScene(){
     {id:'eo1', pts:[[722,375],[748,300],[720,210]], dur:5, off:.2},
     {id:'ec1', pts:[[700,170],[668,240],[715,292]], dur:5, off:.5},
     {id:'ea1', pts:[[712,192],[640,280],[560,300]], dur:4, off:0},{id:'ea2', pts:[[645,128],[560,200],[470,230]], dur:4, off:.4},{id:'ea3', pts:[[712,200],[690,330],[610,420]], dur:4, off:.7}];
-  return {svg:s, anchors:c.anchors, zoom:c.zoom};
+  return {svg:s, anchors:c.anchors, point:c.point, zoom:c.zoom};
 }
 
 /* =====================================================================
@@ -1107,6 +1114,10 @@ function overlay(items){
   const done = exSet(), nextK = letters ? exNext() : null;
   let s = '<g class="lab">';
   items.filter(o=>keys.includes(o.k)).forEach(o=>{
+    // pointer from the hotspot to a tiny part (ribosome), so the hotspot doesn't cover it
+    const pt = !isZoom(view) && cur && cur.point && cur.point[o.k];
+    if(pt && (lab || hot || letters)){ const k = narrow() ? 1/scale()*.9 : 1;
+      s += `<g data-p="${o.k}" style="pointer-events:none"><line x1="${f(o.ax)}" y1="${f(o.ay)}" x2="${f(pt[0])}" y2="${f(pt[1])}" stroke="#e0447c" stroke-width="${f(2.5*k)}" stroke-linecap="round"/><circle cx="${f(pt[0])}" cy="${f(pt[1])}" r="${f(7*k)}" fill="none" stroke="#e0447c" stroke-width="${f(2.5*k)}"/></g>`; }
     const on = o.k===selected, idx = keys.indexOf(o.k), letter = String.fromCharCode(65+idx);
     const isDone = letters && done.has(o.k), isNext = o.k===nextK;
     const showText = lab && (!letters || isDone);
@@ -1441,10 +1452,11 @@ function distract(correct, pool, n=3){ return shuffle([correct, ...shuffle(pool.
 const Q = {
   identify(c){ const k = pick(cellParts(c)); return {type:'identify', cell:c, view:'cell', hl:k, ans:k, opts:distract(k, cellParts(c))}; },
   job(c){ const k = pick(cellParts(c).filter(k=>k!=='cytoplasm')); return {type:'job', cell:c, view:'cell', hl:null, ans:k, opts:distract(k, cellParts(c))}; },
-  has(){ const single = [['nucleoid','bacteria'],['lyso','animal'],['chloro','plant'],['centrioles','animal']],
-               missing = [['wall','animal'],['nucleus','bacteria'],['nucleolus','bacteria'],['rer','bacteria'],['ser','bacteria'],['golgi','bacteria'],['mito','bacteria']];
+  // Jaime: Test + TEST PREP use ONLY the animal and plant cells (bacteria stay in Practice)
+  has(){ const single = [['lyso','animal'],['chloro','plant'],['centrioles','animal'],['wall','plant']],
+               missing = [['wall','animal'],['chloro','animal'],['centrioles','plant']];
     const not = Math.random() < .5, [k, c] = pick(not ? missing : single);
-    return {type: not ? 'hasNot' : 'has', cell:cellKey, view:'cell', hl:null, k, ans:c, opts:shuffle(['animal','plant','bacteria'])}; },
+    return {type: not ? 'hasNot' : 'has', cell: cellKey==='bacteria' ? pick(['animal','plant']) : cellKey, view:'cell', hl:null, k, ans:c, opts:shuffle(['animal','plant'])}; },
   zoom(){ const z = pick(Object.keys(zoomCells)), c = pick(zoomCells[z]), ks = zpartsFor(z, c), k = pick(ks);
     return {type:'zoom', cell:c, view:z, hl:k, ans:k, opts:distract(k, ks)}; },
   broken(c){ const here = cellParts(c), cs = BROKEN.filter(b=>here.includes(b.k)), b = pick(cs);
@@ -1453,8 +1465,14 @@ const Q = {
     return {type:'next', cell: pick(['animal','plant']), view:'cell', hl:k, k, ans:a, opts:distract(a, ['rer','golgi','membrane','mito','lyso','nucleolus'].filter(x=>x!==k))}; },
   small(){ return {type:'small', cell:cellKey, view:'sizes', hl:null, ans:'bacteria', opts:shuffle(['animal','plant','bacteria'])}; }
 };
+function withNA(q){
+  q.key = q.ans;                                   // q.key = the choice that is correct; q.ans stays the real part/cell
+  if(Math.random() < .2){ q.opts = q.opts.filter(k=>k!==q.ans); q.key = 'na'; }
+  q.opts = [...q.opts, 'na'];                      // N/A is always the last choice
+  return q;
+}
 const isCellAns = q => ['has','hasNot','small'].includes(q.type);
-const optText = (q, k) => isCellAns(q) ? L(CELLS[k].n) : q.type==='zoom' ? L(ZOOM[q.view].parts[k].n) : L(PARTS[k].n);
+const optText = (q, k) => k==='na' ? L(T.na) : isCellAns(q) ? L(CELLS[k].n) : q.type==='zoom' ? L(ZOOM[q.view].parts[k].n) : L(PARTS[k].n);
 function qText(q){
   switch(q.type){
     case 'identify': return {p: L(T.qWhich)};
@@ -1467,6 +1485,7 @@ function qText(q){
     case 'small': return {p: L(T.qSmall)};
   }
 }
+const answerLine = q => q.key==='na' ? fill(L(T.naWas), optText(q, q.ans)) : fill(L(T.answerWas), optText(q, q.ans));
 function whyText(q){
   if(q.type==='has' || q.type==='hasNot'){ const d = PARTS[q.k]; return `${L(d.n)}: ` + CELLKEYS.map((c,i)=>`${L(T[c])} ${d.has[i]==='y'?'✓':'✗'}`).join(' · '); }
   if(q.type==='small') return L(T.szNote);
@@ -1485,14 +1504,15 @@ function startTest(){
   mode = 'test'; PREP.active = false; document.body.classList.remove('prepmode');
   const types = shuffle(['identify','job','has']).slice(0,2);
   QUIZ.on = true; QUIZ.kind = 'test'; QUIZ.i = 0; QUIZ.right = 0; QUIZ.miss = 0;
-  QUIZ.qs = types.map(t=> t==='has' ? Q.has() : Q[t](cellKey));
+  const ap = ()=> cellKey==='bacteria' ? pick(['animal','plant']) : cellKey;   // never test on the bacterial cell
+  QUIZ.qs = types.map(t=> t==='has' ? Q.has() : Q[t](ap())).map(withNA);
   showQuestion();
 }
 function startPrep(){
   PREP.active = true; mode = 'practice'; document.body.classList.add('prepmode');
   QUIZ.on = true; QUIZ.kind = 'prep'; QUIZ.i = 0; QUIZ.right = 0; QUIZ.miss = 0;
-  QUIZ.qs = shuffle([Q.identify('animal'), Q.identify('plant'), Q.identify('bacteria'), Q.job(pick(['animal','plant'])), Q.job(pick(['animal','plant','bacteria'])),
-    Q.has(), Q.has(), Q.broken('animal'), Q.broken('plant'), Math.random()<.5 ? Q.identify(pick(['animal','plant'])) : Q.small()]);
+  QUIZ.qs = shuffle([Q.identify('animal'), Q.identify('plant'), Q.identify(pick(['animal','plant'])), Q.job('animal'), Q.job('plant'),
+    Q.has(), Q.has(), Q.broken('animal'), Q.broken('plant'), Q.identify(pick(['animal','plant']))]).map(withNA);
   // Jaime: Test + TEST PREP ask about the major organelles only. The close-ups (Q.zoom) and the protein path (Q.next)
   // are for previewing in Practice and are NOT tested. Their question makers are kept below in case that changes.
   showQuestion();
@@ -1504,18 +1524,18 @@ function quizPanel(info){
   info.innerHTML = `<p class="progress">${prep ? L(T.prep)+' · ' : L(T.test)+' · '}${fill(L(T.q), QUIZ.i+1, QUIZ.qs.length)}${prep && QUIZ.miss ? ' · ✗ 1' : ''}</p>` +
     (QUIZ.i===0 && a===null ? `<p class="note">${prep ? L(T.prIntro) : L(T.tsIntro)}</p>` : '') +
     `<p class="prompt">${esc(tx.p)}</p>${tx.sub ? `<p class="eqbox">${esc(tx.sub)}</p>` : ''}` +
-    `<div class="choices">${q.opts.map((k,i)=>`<button class="choice ${a!==null ? (k===q.ans ? 'right' : (k===a ? 'wrong' : '')) : ''}" data-qa="${k}" ${a!==null?'disabled':''}>${String.fromCharCode(65+i)}. ${esc(optText(q,k))}</button>`).join('')}</div>` +
+    `<div class="choices">${q.opts.map((k,i)=>`<button class="choice ${a!==null ? (k===q.key ? 'right' : (k===a ? 'wrong' : '')) : ''}" data-qa="${k}" ${a!==null?'disabled':''}>${String.fromCharCode(65+i)}. ${esc(optText(q,k))}</button>`).join('')}</div>` +
     (a!==null ? `<div class="msg bad">${L(T.prMiss)}</div><p><b>${L(T.brWhy)}</b> ${esc(whyText(q))}</p>` : '') +
     `<div class="row">${readBtn('q')}${a!==null ? `<button class="sbtn go pulse" data-act="qNext">${L(T.next)}</button>` : ''}</div>`;
 }
 function answer(k){
-  const q = QUIZ.qs[QUIZ.i], ok = k===q.ans;
+  const q = QUIZ.qs[QUIZ.i], ok = k===q.key;
   if(ok){ QUIZ.right++; return advance(); }
   QUIZ.miss++;
   if(QUIZ.kind==='test'){
-    pop(`<h2>${L(T.fail)}</h2><p>${esc(fill(L(T.answerWas), optText(q, q.ans)))}</p><p>${esc(whyText(q))}</p><div class="row"><button class="sbtn go" data-pop="retest">${L(T.tryAgain)}</button><button class="sbtn" data-pop="close">${L(T.close)}</button></div>`, 'bad'); return; }
+    pop(`<h2>${L(T.fail)}</h2><p>${esc(answerLine(q))}</p><p>${esc(whyText(q))}</p><div class="row"><button class="sbtn go" data-pop="retest">${L(T.tryAgain)}</button><button class="sbtn" data-pop="close">${L(T.close)}</button></div>`, 'bad'); return; }
   if(QUIZ.miss===1){ QUIZ.answered = k; QUIZ.hl = q.hl || (q.type!=='has' && q.type!=='hasNot' && q.type!=='small' ? q.ans : null); render(); ui(); return; }
-  pop(`<h2>${L(T.prEnd)}</h2><p>${esc(fill(L(T.answerWas), optText(q, q.ans)))}</p><p>${esc(whyText(q))}</p><div class="row"><button class="sbtn go" data-pop="reprep">${L(T.tryAgain)}</button><button class="sbtn" data-pop="leave">${L(T.leave)}</button></div>`, 'bad');
+  pop(`<h2>${L(T.prEnd)}</h2><p>${esc(answerLine(q))}</p><p>${esc(whyText(q))}</p><div class="row"><button class="sbtn go" data-pop="reprep">${L(T.tryAgain)}</button><button class="sbtn" data-pop="leave">${L(T.leave)}</button></div>`, 'bad');
 }
 function advance(){
   QUIZ.i++;
