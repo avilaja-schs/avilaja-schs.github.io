@@ -546,7 +546,8 @@ const T = {
   enTitle: W('Energy link: chloroplasts and mitochondria','Conexión de energía: cloroplastos y mitocondrias','Liên kết năng lượng: lục lạp và ti thể'),
   enText: W('Chloroplasts use light to make sugar and oxygen. Mitochondria use that sugar and oxygen to release energy (ATP), and give back carbon dioxide and water. Plant cells have BOTH.','Los cloroplastos usan la luz para fabricar azúcar y oxígeno. Las mitocondrias usan ese azúcar y oxígeno para liberar energía (ATP) y devuelven dióxido de carbono y agua. Las células vegetales tienen AMBOS.','Lục lạp dùng ánh sáng để tạo đường và oxy. Ti thể dùng đường và oxy đó để giải phóng năng lượng (ATP), rồi trả lại cacbon điôxit và nước. Tế bào thực vật có CẢ HAI.'),
   // Word cards
-  cdIntro: W('Word cards for every part in this cell, in English, Spanish and Vietnamese. Fill in the blank, then tap Show answer.','Tarjetas de palabras de cada parte de esta célula, en inglés, español y vietnamita. Completa el espacio y toca Mostrar respuesta.','Thẻ từ cho mọi bộ phận của tế bào này, bằng tiếng Anh, Tây Ban Nha và Việt. Điền vào chỗ trống rồi chạm Xem đáp án.'),
+  cdIntro: W('Word cards for every part in this cell. Write each part’s function on the line, then tap Show answer to check.','Tarjetas de palabras de cada parte de esta célula. Escribe la función de cada parte en la línea y toca Mostrar respuesta para revisar.','Thẻ từ cho mọi bộ phận của tế bào này. Viết chức năng của từng bộ phận vào dòng kẻ, rồi chạm Xem đáp án để kiểm tra.'),
+  func: W('Function:','Función:','Chức năng:'),
   showAns: W('Show answer','Mostrar respuesta','Xem đáp án'),
   // Test
   tsIntro: W('2 questions. Get both right to pass.','2 preguntas. Contesta ambas bien para aprobar.','2 câu hỏi. Trả lời đúng cả hai để đạt.'),
@@ -1344,12 +1345,12 @@ function buildCards(){
   svg.querySelectorAll('g.part[data-p]').forEach(g=>{ try{ const b = g.getBBox(), pad = 8; if(b.width<1) return;
     pics[g.dataset.p] = `<svg viewBox="${f(b.x-pad)} ${f(b.y-pad)} ${f(b.width+2*pad)} ${f(b.height+2*pad)}" preserveAspectRatio="xMidYMid meet">${DEFS}${g.outerHTML.replace(' sel','')}</svg>`; }catch(e){} });
   box.innerHTML = cellParts(cellKey).map(k=>{ const d = PARTS[k];
-    READ['card_'+k] = `${L(d.n)}. ${jobOf(k,'cell')} ${L(T.like)} ${L(d.like)} ${L(d.frame)}`;
+    READ['card_'+k] = L(d.n);
+    // Jaime: name only (no ES/VI names, no analogy). Students write the function on the line, then check it.
     return `<div class="wcard" data-p="${k}"><div class="wpic">${pics[k] || ''}</div>` +
-      `<div class="wnames"><b>${esc(L(d.n))}</b>${['en','es','vi'].filter(x=>x!==lang).map(x=>`<span><em>${x.toUpperCase()}</em>${esc(d.n[x])}</span>`).join('')}</div>` +
-      `<p style="margin:0">${esc(jobOf(k,'cell'))}</p><p class="like" style="margin:0"><b>${L(T.like)}</b> ${esc(L(d.like))}</p>` +
-      `<div class="frame">${esc(L(d.frame))}<div class="row" style="margin-top:6px"><button class="sbtn" data-ans="${k}">${L(T.showAns)}</button><span class="ansTxt" id="ans_${k}" hidden>${esc(L(d.ans))}</span></div></div>` +
-      `<div class="row">${readBtn('card_'+k)}</div></div>`; }).join('');
+      `<div class="wnames"><b>${esc(L(d.n))}</b></div>` +
+      `<div class="frame"><b>${L(T.func)}</b> <span id="blank_${k}">________________</span><span class="ansTxt" id="ans_${k}" hidden>${esc(jobOf(k,'cell'))}</span>` +
+      `<div class="row" style="margin-top:8px"><button class="sbtn" data-ans="${k}">${L(T.showAns)}</button>${readBtn('card_'+k)}</div></div></div>`; }).join('');
 }
 
 /* ---------------- EVERYTHING ELSE ON THE PAGE ---------------- */
@@ -1408,7 +1409,7 @@ document.addEventListener('click', e=>{
   if(b.dataset.cmp){ CMP.pickd.has(b.dataset.cmp) ? CMP.pickd.delete(b.dataset.cmp) : CMP.pickd.add(b.dataset.cmp); ui(); return; }
   if(b.dataset.br){ const c = BR.list[BR.i]; BR.answered = b.dataset.br; if(BR.answered===c.k) BR.score++; selected = c.k; render(); ui(); return; }
   if(b.dataset.city){ CITY.quiz = b.dataset.city==='quiz'; CITY.streak = 0; selected = null; if(CITY.quiz) newCity(); render(); ui(); return; }
-  if(b.dataset.ans){ const a = $('ans_'+b.dataset.ans); if(a) a.hidden = false; return; }
+  if(b.dataset.ans){ const a = $('ans_'+b.dataset.ans), bl = $('blank_'+b.dataset.ans); if(a) a.hidden = false; if(bl) bl.hidden = true; return; }
   if(b.dataset.cellgo){ setCell(b.dataset.cellgo); return; }
   if(b.closest('#plist') && b.dataset.p){ const k = b.dataset.p; if(tab==='explore') exploreTap(k); else selected = (selected===k ? null : k); render(); ui(); return; }
   const a = b.dataset.act;
