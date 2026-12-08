@@ -1456,7 +1456,7 @@ const Q = {
   has(){ const single = [['lyso','animal'],['chloro','plant'],['centrioles','animal'],['wall','plant']],
                missing = [['wall','animal'],['chloro','animal'],['centrioles','plant']];
     const not = Math.random() < .5, [k, c] = pick(not ? missing : single);
-    return {type: not ? 'hasNot' : 'has', cell: cellKey==='bacteria' ? pick(['animal','plant']) : cellKey, view:'cell', hl:null, k, ans:c, opts:shuffle(['animal','plant'])}; },
+    return {type: not ? 'hasNot' : 'has', cell: pick(['animal','plant']), view:'cell', hl:null, k, ans:c, opts:shuffle(['animal','plant'])}; },
   zoom(){ const z = pick(Object.keys(zoomCells)), c = pick(zoomCells[z]), ks = zpartsFor(z, c), k = pick(ks);
     return {type:'zoom', cell:c, view:z, hl:k, ans:k, opts:distract(k, ks)}; },
   broken(c){ const here = cellParts(c), cs = BROKEN.filter(b=>here.includes(b.k)), b = pick(cs);
@@ -1504,7 +1504,7 @@ function startTest(){
   mode = 'test'; PREP.active = false; document.body.classList.remove('prepmode');
   const types = shuffle(['identify','job','has']).slice(0,2);
   QUIZ.on = true; QUIZ.kind = 'test'; QUIZ.i = 0; QUIZ.right = 0; QUIZ.miss = 0;
-  const ap = ()=> cellKey==='bacteria' ? pick(['animal','plant']) : cellKey;   // never test on the bacterial cell
+  const ap = ()=> pick(['animal','plant']);   // each question picks the animal OR plant cell at random (never bacteria)
   QUIZ.qs = types.map(t=> t==='has' ? Q.has() : Q[t](ap())).map(withNA);
   showQuestion();
 }
