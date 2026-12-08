@@ -733,8 +733,8 @@ function golgiStack(x, y, rot=0, sc=1){
   [[86,-58,7],[100,-36,5.5],[-92,-50,6.5],[-80,78,6],[92,84,7.5],[0,-72,5.5],[40,-66,6]].forEach(([vx,vy,r])=>{ ves += `<circle cx="${vx}" cy="${vy}" r="${r}" fill="url(#gGol)" stroke="#a8325a" stroke-width="2"/>`; });
   return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})">${g}${ves}</g>`;
 }
-function dots(n, inside, avoid, r=3.2, color='#34346e', box=[200,40,600,600]){ let s = '', k = 0, t = 0; dots.first = null;
-  while(k<n && t++<5000){ const x = box[0]+rnd()*box[2], y = box[1]+rnd()*box[3]; if(!inside(x,y) || avoid.some(([ax,ay,ar])=>(x-ax)**2+(y-ay)**2 < ar*ar)) continue; s += `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${color}"/>`; k++; if(!dots.first) dots.first = [x,y]; } return s; }
+function dots(n, inside, avoid, r=3.2, color='#34346e', box=[200,40,600,600]){ let s = '', k = 0, t = 0; dots.first = null; dots.all = [];
+  while(k<n && t++<5000){ const x = box[0]+rnd()*box[2], y = box[1]+rnd()*box[3]; if(!inside(x,y) || avoid.some(([ax,ay,ar])=>(x-ax)**2+(y-ay)**2 < ar*ar)) continue; s += `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${color}"/>`; k++; dots.all.push([x,y]); if(!dots.first) dots.first = [x,y]; } return s; }
 
 const DEFS = `<defs>
 <radialGradient id="gCyto" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fff1f4"/><stop offset="1" stop-color="#f4c9d5"/></radialGradient>
@@ -782,8 +782,9 @@ function animal(){
   s += G('lyso', ball(468,540,19,'gLys','#8e2a20') + ball(735,250,17,'gLys','#8e2a20'));
   s += G('vacuole', ball(250,330,27,'gVac','#5aa7d0') + ball(395,160,22,'gVac','#5aa7d0'));
   s += G('membrane', `<path d="${d}" fill="none" stroke="#d9922a" stroke-width="16"/><path d="${d}" fill="none" stroke="#f8d68a" stroke-width="5"/>`);
-  return {svg:s, anchors:{membrane:edge(200), cytoplasm:[250,432], nucleus:pol(...N,95,150), nucleolus:[458,300], ribosome:riboDot, rer:pol(...N,174,-20), ser:pol(...N,205,0),
-    golgi:[338,478], mito:[300,190], lyso:[468,540], vacuole:[250,330], centrioles:[528,468], cytoskel:[355,419]}, point:{ribosome:riboPt}, zoom:{nuc:pol(...N,100,-15), mem:edge(-48), mito:[300,190]}};
+  const memPt = edge(100), memDot = ptrFrom(...C, memPt, 42, 0);
+  return {svg:s, anchors:{membrane:memDot, cytoplasm:[250,432], nucleus:pol(...N,95,150), nucleolus:[458,300], ribosome:riboDot, rer:pol(...N,174,-20), ser:pol(...N,205,0),
+    golgi:[338,478], mito:[300,190], lyso:[468,540], vacuole:[250,330], centrioles:[528,468], cytoskel:[355,419]}, point:{ribosome:riboPt, membrane:memPt}, zoom:{nuc:pol(...N,100,-15), mem:edge(-48), mito:[300,190]}};
 }
 function plant(){
   const inside = (x,y)=> x>250 && x<750 && y>100 && y<600;
@@ -803,8 +804,8 @@ function plant(){
   let ch = ''; [290,375,460].forEach(y=>{ ch += chloro(278,y,90) + chloro(722,y,90); }); [410,515,620].forEach(x=>{ ch += chloro(x,575,0); });
   s += G('chloro', ch);
   s += G('membrane', `<rect x="243" y="73" width="514" height="534" rx="22" fill="none" stroke="#d9922a" stroke-width="7"/>`);
-  return {svg:s, anchors:{wall:[231,560], membrane:[757,560], cytoplasm:[300,540], nucleus:pol(345,165,64,200), nucleolus:[337,158], ribosome:riboDot, rer:pol(345,165,116,-10),
-    ser:pol(345,165,145,5), golgi:[605,228], mito:[645,128], vacuole:[515,415], chloro:[278,375], cytoskel:[330,597]}, point:{ribosome:riboPt}, zoom:{nuc:pol(345,165,68,-5), mem:[768,300], mito:[645,128], chloro:[278,375]}};
+  return {svg:s, anchors:{wall:[440,26], membrane:[712,566], cytoplasm:[300,540], nucleus:pol(345,165,64,200), nucleolus:[337,158], ribosome:riboDot, rer:pol(345,165,116,-10),
+    ser:pol(345,165,145,5), golgi:[605,228], mito:[645,128], vacuole:[515,415], chloro:[278,375], cytoskel:[330,597]}, point:{ribosome:riboPt, wall:[440,62], membrane:[757,566]}, zoom:{nuc:pol(345,165,68,-5), mem:[768,300], mito:[645,128], chloro:[278,375]}};
 }
 function bacteria(){
   const inside = (x,y)=> x>230 && x<770 && y>245 && y<435 && !((x<320||x>680) && (Math.min(Math.hypot(x-320,y-340),Math.hypot(x-680,y-340))>95));
@@ -815,7 +816,10 @@ function bacteria(){
   let dna = ''; for(let l=0; l<2; l++){ const d = loop(500,340,150,62,22); dna += `<path d="${d}" fill="none" stroke="#b83a82" stroke-width="5"/><path d="${d}" fill="none" stroke="#f08cc4" stroke-width="2"/>`; }
   s += G('nucleoid', dna);
   s += G('membrane', `<rect x="209" y="234" width="582" height="212" rx="106" fill="none" stroke="#d9922a" stroke-width="7"/>`);
-  return {svg:s, anchors:{wall:[300,220], membrane:[700,443], cytoplasm:[300,400], nucleoid:[590,330], ribosome:riboAt}, zoom:{mem:[600,226]}};
+  // pick the ribosome closest to the bottom middle, so its pointer is short
+  const bRibo = dots.all.reduce((b,p)=> Math.hypot(p[0]-560,p[1]-425) < Math.hypot(b[0]-560,b[1]-425) ? p : b, dots.all[0]);
+  return {svg:s, anchors:{wall:[300,168], membrane:[700,500], cytoplasm:[300,400], nucleoid:[590,330], ribosome:[bRibo[0],505]},
+    point:{wall:[300,226], membrane:[700,446], ribosome:bRibo}, zoom:{mem:[600,226]}};
 }
 
 /* =====================================================================
@@ -1080,7 +1084,7 @@ function render(){
   } else {
     cur = view==='energy' ? energyScene() : ({animal, plant, bacteria})[cellKey]();
     if(view!=='energy') MOVERS = [];
-    svg.setAttribute('viewBox', narrow() ? '175 30 650 620' : '0 0 1000 680');
+    svg.setAttribute('viewBox', narrow() ? '175 0 650 672' : '0 0 1000 680');
     svg.innerHTML = DEFS + cur.svg + overlay(columns(cur.anchors)) + (tab==='journey' && !inQuiz() ? `<g id="jtok" filter="url(#soft)"></g>` : '');
     if(view==='energy') place(0);
     if(tab==='journey') drawToken();
