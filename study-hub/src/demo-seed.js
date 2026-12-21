@@ -76,6 +76,12 @@ window.__demoBots = function () {
     window._cache = {};
     var g2 = liveGet_(classId);
     if (!g2) { clearInterval(window.__botTimer); return; }
+    if (g2.phase === 'pick') bots.forEach(function (e) {
+      var pl = g2.players[e];
+      if (!pl || pl.team || Math.random() < 0.5) return;
+      var open = g2.teams.filter(function (t) { return t.members.length < g2.settings.teamSize; });
+      if (open.length) { as(e, function () { livePick(classId, open[Math.floor(Math.random() * open.length)].id); }); window._cache = {}; g2 = liveGet_(classId); }
+    });
     if (g2.phase === 'play') g2.teams.forEach(function (t) {
       if (!t.q || Math.random() < 0.45) return;
       var holder = Object.keys(t.q.holders).filter(function (e) { return t.q.holders[e].indexOf(t.q.right) >= 0; })[0];

@@ -244,6 +244,10 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 .team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .team-card { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 14px; text-align: center; font-size: 1.15rem; }
 .team-card h2 { margin: 4px 0 8px; }
+.team-card.pick { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; min-height: 200px; font: inherit; color: inherit; }
+.team-card.pick:hover:not(:disabled) { border-color: var(--teal); background: var(--teal-soft); }
+.team-card.pick.mine { border: 3px solid var(--teal); background: var(--teal-soft); }
+.pick-name { font-size: 1.3rem; } .pick-count { font-weight: 700; color: var(--teal-dark); margin: 0; } .pick-members { color: var(--muted); min-height: 1.4em; }
 .live-win { font-size: clamp(2rem, 6vw, 4rem); margin: 0; }
 @media (max-width: 640px) { .race { grid-template-columns: minmax(0, 1fr) auto; } .race-name { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -265,7 +269,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 4;              // must match VERSION in Code.gs
+var VERSION = 5;              // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -425,6 +429,10 @@ var T = {
   liveMinus1: ["−1 point.", "−1 punto.", "−1 điểm."],
   liveWin: ["{t} win!", "¡Gana {t}!", "{t} thắng!"],
   liveWeWon: ["Your team won! 🎉", "¡Tu equipo ganó! 🎉", "Đội của bạn đã thắng! 🎉"],
+  livePickTitle: ["Pick your team", "Elige tu equipo", "Chọn đội của bạn"],
+  livePickHelp: ["Tap a team to join it. You can switch until the game starts.", "Toca un equipo para unirte. Puedes cambiar hasta que empiece el juego.", "Chạm vào một đội để tham gia. Bạn có thể đổi đội cho đến khi trò chơi bắt đầu."],
+  liveFull: ["Full", "Lleno", "Đã đủ"],
+  liveJoinTeam: ["Join", "Unirme", "Tham gia"],
   liveOver: ["Game over. Look at the big screen!", "Se acabó el juego. ¡Mira la pantalla grande!", "Trò chơi kết thúc. Hãy nhìn lên màn hình lớn!"],
 
   // v3: periods
@@ -1562,7 +1570,7 @@ function goLive() {
   S.view = 'live'; S.lv = null; S.lvKey = ''; S.lvLastQ = null; S.lvFlash = null; render();
   startPoll(function () {
     return call('livePoll', []).then(function (v) { S.lvOnline = true; showLive(v); });
-  }, function () { var p = S.lv && S.lv.phase; return p === 'play' ? 2500 : p === 'lobby' || p === 'teams' ? 3000 : p === 'done' ? 6000 : 5000; });
+  }, function () { var p = S.lv && S.lv.phase; return p === 'play' ? 2500 : p === 'pick' ? 2000 : p === 'lobby' || p === 'teams' ? 3000 : p === 'done' ? 6000 : 5000; });
 }
 function showLive(v) {
   if (S.view !== 'live') return;
@@ -1583,6 +1591,18 @@ function viewLive() {
   if (v.none) return h + '<div class="panel live-wait"><p class="live-big">⏳</p><p>' + (v.otherPeriod ? t('liveOtherPeriod', { p: v.periods.join(', ') }) : t('liveNone')) + '</p>' + sayBtn(v.otherPeriod ? t('liveOtherPeriod', { p: v.periods.join(', ') }) : t('liveNone'), S.lang) + '</div></main>';
   var mine = v.myTeam ? v.teams.filter(function (x) { return x.id === v.myTeam; })[0] : null;
   var goal = v.settings.goal;
+  if (v.phase === 'pick') {
+    var cap = v.settings.teamSize;
+    return h + '<div class="panel"><h2 style="margin-top:0">🙋 ' + t('livePickTitle') + ' ' + sayBtn(t('livePickTitle') + '. ' + t('livePickHelp'), S.lang) + '</h2><p>' + t('livePickHelp') + '</p>' +
+      '<div class="team-grid">' + v.teams.map(function (tm) {
+        var me = mine && mine.id === tm.id, full = tm.members.length >= cap && !me;
+        return '<button class="team-card pick' + (me ? ' mine' : '') + '" data-act="livePick" data-id="' + esc(tm.id) + '"' + (full ? ' disabled' : '') + (me ? ' aria-pressed="true"' : '') + '>' +
+          '<span class="live-emoji">' + tm.emoji + '</span><strong class="pick-name">' + esc(tm.name) + '</strong>' +
+          '<span class="pick-count">' + tm.members.length + ' / ' + cap + (full ? ' · ' + t('liveFull') : '') + '</span>' +
+          '<span class="pick-members">' + (tm.members.map(function (m) { return esc(m.name); }).join(', ') || '&nbsp;') + '</span>' +
+          '<span class="btn small ' + (me ? '' : 'ghost') + '">' + (me ? '✓ ' + t('liveYourTeam') : full ? t('liveFull') : t('liveJoinTeam')) + '</span></button>';
+      }).join('') + '</div><p class="muted">' + t('liveWaitStart') + '</p></div></main>';
+  }
   if (v.phase === 'lobby' || !mine && v.phase !== 'done') {
     return h + '<div class="panel live-wait"><p class="live-big">✅</p><h2>' + t('liveIn') + '</h2><p>' + esc(v.setTitle) + ' · ' + t('liveGoal', { n: goal }) + '</p><p class="muted">' + t('liveJoined', { n: v.players.length }) + '</p></div></main>';
   }
@@ -1659,7 +1679,16 @@ function viewLiveT() {
     h += '<div class="panel live-join"><p class="live-step">Students: open <strong>Study Hub</strong> and tap <strong>🎮 Join live game</strong></p>' +
       '<p class="live-count">' + here.length + '</p><p>students joined</p><div class="chips">' + v.players.map(function (p) {
         return '<span class="chip big' + (p.here ? '' : ' away') + '">' + esc(p.name) + (p.period ? ' <small>P' + esc(p.period) + '</small>' : '') + '</span>'; }).join('') + '</div>' +
-      '<p><button class="btn big" data-act="liveTeams"' + (here.length ? '' : ' disabled') + '>👥 Make teams</button></p></div>';
+      '<div class="row" style="justify-content:center"><button class="btn big" data-act="liveTeams"' + (here.length ? '' : ' disabled') + '>👥 Make random teams</button>' +
+      '<button class="btn big ghost" data-act="liveOpenPick"' + (here.length ? '' : ' disabled') + '>🙋 Students pick teams</button></div></div>';
+  } else if (v.phase === 'pick') {
+    var unp = here.filter(function (p) { return !p.team; });
+    h += '<p class="live-step">Students: tap a team on your screen (up to ' + v.settings.teamSize + ' per team)</p><div class="team-grid">' + v.teams.map(function (tm) {
+      return '<div class="team-card"><div class="live-emoji">' + tm.emoji + '</div><h2>' + esc(tm.name) + '</h2><p class="pick-count">' + tm.members.length + ' / ' + v.settings.teamSize + '</p><p>' +
+        tm.members.map(function (m) { return '<span class="' + (m.here ? '' : 'away') + '">' + esc(m.name) + '</span>'; }).join('<br>') + '</p></div>';
+    }).join('') + '</div>' +
+      (unp.length ? '<p style="text-align:center"><strong>Not picked yet (' + unp.length + '):</strong> ' + unp.map(function (p) { return esc(p.name); }).join(', ') + '<br><span class="muted">They go to the smallest teams when you start.</span></p>' : '<p class="muted" style="text-align:center">Everyone has a team.</p>') +
+      '<div class="row" style="justify-content:center;margin:16px 0"><button class="btn ghost" data-act="liveAddTeam">+ Add a team</button><button class="btn ghost" data-act="liveTeams">👥 Random teams instead</button><button class="btn big" data-act="liveGo">▶ Start game</button></div>';
   } else if (v.phase === 'teams') {
     h += '<p class="live-step">Move next to your teammates!</p><div class="team-grid">' + v.teams.map(function (tm) {
       return '<div class="team-card"><div class="live-emoji">' + tm.emoji + '</div><h2>' + esc(tm.name) + '</h2><p>' + tm.members.map(function (m) { return '<span class="' + (m.here ? '' : 'away') + '">' + esc(m.name) + '</span>'; }).join('<br>') + '</p></div>';
@@ -1811,6 +1840,13 @@ var ACT = {
   liveSetup: function () { if (S.liveOn || S.view === 'liveT') { if (S.view !== 'liveT') goLiveTeacher(); else liveSetupModal(); } else liveSetupModal(); },
   liveBackToClass: function () { openClass(S.classId); },
   liveTeams: function (el) { el.disabled = true; callRetry('liveMakeTeams', [S.classId]).then(showLiveT).catch(function (e) { el.disabled = false; toast(errText(e)); }); },
+  liveOpenPick: function (el) { el.disabled = true; callRetry('liveOpenPick', [S.classId]).then(showLiveT).catch(function (e) { el.disabled = false; toast(errText(e)); }); },
+  liveAddTeam: function (el) { el.disabled = true; callRetry('liveAddTeam', [S.classId]).then(showLiveT).catch(function (e) { el.disabled = false; toast(errText(e)); }); },
+  livePick: function (el) {
+    document.querySelectorAll('.team-card.pick').forEach(function (b) { b.disabled = true; });
+    call('livePick', [S.lv.classId, el.getAttribute('data-id')]).then(function (v) { S.lvKey = ''; showLive(v); })
+      .catch(function () { S.lvKey = ''; if (S.lv) showLive(S.lv); toast(t('saveFail')); });
+  },
   liveGo: function (el) { el.disabled = true; callRetry('liveGo', [S.classId]).then(showLiveT).catch(function (e) { el.disabled = false; toast(errText(e)); }); },
   liveEnd: function () { askConfirm('End the game now? The team with the most points is shown.', 'End game', 'Keep playing', function () { closeModal(); callRetry('liveEnd', [S.classId, false]).then(showLiveT).catch(function (e) { toast(errText(e)); }); }, 'bad'); },
   liveClose: function () { askConfirm('Close the live game? Students go back to their study sets.', 'Close game', 'Cancel', function () { closeModal(); callRetry('liveEnd', [S.classId, true]).then(function () { S.lt = null; S.liveOn = false; openClass(S.classId); }).catch(function (e) { toast(errText(e)); }); }, 'bad'); },
