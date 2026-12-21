@@ -182,16 +182,35 @@ body.moving, body.moving * { user-select: none !important; }
 .tm-clock .colon { width: .32em; text-align: center; position: relative; top: -.06em; }
 .tm-clock .tenth { font-size: .45em; align-self: flex-end; margin: 0 0 .12em .08em; }
 .pm { display: flex; gap: .25em; margin-top: .3em; font-size: .16em; }   /* sized from the digit above it */
+/* Timer: [ring] [+ / digit / −] [▶ ↺]. The + sits above each digit and the − below it. */
+.tm-main { display: flex; align-items: center; justify-content: center; gap: .25em; font-size: min(30cqh, 14cqw); max-width: 100%; }
+.tm-main .tm-clock { font-size: 1em; align-items: center; }
+.tm-main .dc { gap: .06em; }
+.tm-main .colon { top: -.04em; }
+.pm1 { display: flex; justify-content: center; font-size: .22em; }
+.pm1 button { width: 2.7em; height: 1.35em; border: none; background: transparent; border-radius: .45em;
+              font: 800 1.3em/1 var(--name-font); color: var(--digit); opacity: .8; padding: 0; touch-action: manipulation; user-select: none; }
+.pm1 button:hover { opacity: 1; background: rgba(255,255,255,.1); }
+.ring { width: 1.3em; height: 1.3em; flex: none; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 9; }
+.ring .track { stroke: rgba(255,255,255,.12); }
+.ring .left { stroke: var(--digit-run); stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.tm.last-min .ring .left { stroke: var(--digit-last); }
+.tm.done .ring .track { stroke: rgba(0,0,0,.15); }
+.tm-side { display: flex; flex-direction: column; gap: .35em; font-size: .19em; }
+.tm-side .tbtn { width: 2.7em; height: 2.7em; min-width: 0; padding: 0; border-radius: 50%; font-size: 1.1em; display: grid; place-items: center; }
 .pm button { width: 1.68em; height: 1.55em; border: 1.5px solid var(--line); background: rgba(255,255,255,.04); border-radius: .45em;
              font: 800 1em/1 var(--name-font); color: var(--ink); padding: 0; touch-action: manipulation; user-select: none; }
+.tm.done .pm1 button { color: var(--done-ink); }
 .tm.done .pm button, .tm.done .tbtn { color: var(--done-ink); border-color: rgba(0,0,0,.3); background: rgba(255,255,255,.25); }
 .tm-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4em; font-size: max(12px, min(6.5cqh, 3.4cqw)); }
 .tbtn { border: 1.5px solid var(--line); background: transparent; border-radius: .5em; min-width: 2.2em; height: 2.2em; font-weight: 700; padding: 0 .5em; color: var(--ink); }
 .tbtn.go { background: var(--accent); color: var(--accent-ink); border: none; font-weight: 800; padding: 0 1em; }
 .tm-msg { font: 800 max(14px, min(9cqh, 6cqw))/1 var(--name-font); min-height: 0; }
 .tm-msg:empty { display: none; }
-@container (max-height: 190px) { .tm .pm, .tm .tm-pre { display: none; } .tm-clock { font-size: min(52cqh, 21cqw); } }
-@container (max-width: 250px) { .tm .pm { display: none; } }
+@container (max-height: 190px) { .tm .pm, .tm .tm-pre { display: none; } .tm-clock { font-size: min(52cqh, 21cqw); } .tm-main { font-size: min(36cqh, 14cqw); } }
+@container (max-height: 150px) { .tm .pm1 { display: none; } .tm-main { font-size: min(50cqh, 14cqw); } }
+@container (max-width: 250px) { .tm .pm, .tm .pm1 { display: none; } .tm-main { font-size: min(44cqh, 15cqw); } }
 @container (max-height: 120px) { .tm .tm-row { display: none; } .tm-clock { font-size: min(70cqh, 22cqw); } }
 
 /* Clock + date */
@@ -327,7 +346,16 @@ body.pen-on #penbar { display: flex; }
 #toast.error { background: var(--danger); color: #2a0b06; }
 #toast button { border: 2px solid currentColor; background: transparent; border-radius: .5rem; padding: .15rem .6rem; font-weight: 800; color: inherit; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-@media (max-width: 700px) { :root { --side-w: 11rem; } #dock button { min-width: 3rem; } }
+/* Phones and narrow windows: the sidebar slides over the board, the page arrows sit above the tools bar. */
+@media (max-width: 700px) {
+  :root { --side-w: 13rem; --pager-w: 0rem; }
+  .app, .app.folded { grid-template-columns: 0 minmax(0, 1fr); }
+  .app:not(.folded) #side { position: fixed; top: 0; left: 0; bottom: 0; width: var(--side-w); z-index: 9600; box-shadow: 8px 0 30px rgba(0,0,0,.5); }
+  #dock { left: .3rem; right: .3rem; transform: none; max-width: none !important; }
+  #dock button { min-width: 3rem; }
+  #pager { bottom: calc(var(--dock-h) + .4rem); }
+  body.no-dock #pager { bottom: .55rem; }
+}
 </style>
 </head>
 <body>
@@ -1128,14 +1156,23 @@ const TYPES = {
     make: () => ({ sec: 300 }),
     mount(w, body) {
       const STEPS = [600, 60, 10, 1];
-      const col = (i) => '<div class="dc"><span class="d">0</span><div class="pm">' +
-        '<button data-step="' + -STEPS[i] + '" aria-label="' + ['10 minutes', '1 minute', '10 seconds', '1 second'][i] + ' less" tabindex="-1">−</button>' +
-        '<button data-step="' + STEPS[i] + '" aria-label="' + ['10 minutes', '1 minute', '10 seconds', '1 second'][i] + ' more" tabindex="-1">+</button></div></div>';
-      body.innerHTML = '<div class="tm"><div class="tm-clock" role="timer">' + col(0) + col(1) + '<span class="colon">:</span>' + col(2) + col(3) + '</div>' +
+      const UNIT = ['10 minutes', '1 minute', '10 seconds', '1 second'];
+      // Each digit: + above it, − below it.
+      const col = (i) => '<div class="dc">' +
+        '<div class="pm1"><button data-step="' + STEPS[i] + '" aria-label="' + UNIT[i] + ' more" title="+' + UNIT[i] + ' (hold to keep going)" tabindex="-1">+</button></div>' +
+        '<span class="d">0</span>' +
+        '<div class="pm1"><button data-step="' + -STEPS[i] + '" aria-label="' + UNIT[i] + ' less" title="−' + UNIT[i] + ' (hold to keep going)" tabindex="-1">−</button></div></div>';
+      // The ring on the left shows how much time is left (full = all of it, empty = time's up).
+      const RING = 2 * Math.PI * 44;
+      body.innerHTML = '<div class="tm"><div class="tm-main">' +
+        '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/>' +
+        '<circle class="left" cx="50" cy="50" r="44" stroke-dasharray="' + RING.toFixed(2) + '"/></svg>' +
+        '<div class="tm-clock" role="timer">' + col(0) + col(1) + '<span class="colon">:</span>' + col(2) + col(3) + '</div>' +
+        '<div class="tm-side"><button class="tbtn go" aria-label="Start" title="Start / pause">▶</button>' +
+        '<button class="tbtn reset" aria-label="Reset timer" title="Reset">↺</button></div></div>' +
         '<div class="tm-msg" aria-live="polite"></div>' +
-        '<div class="tm-row"><button class="tbtn go">▶ Start</button><button class="tbtn reset" aria-label="Reset timer" title="Reset">↺</button>' +
-        '<span class="tm-pre" style="display:inline-flex;gap:.25em">' + [1, 5, 10, 15, 20, 30].map((m) => '<button class="tbtn" data-min="' + m + '" title="' + m + ' minutes">' + m + '</button>').join('') + '</span></div></div>';
-      const tm = body.querySelector('.tm'), digits = body.querySelectorAll('.d'), go = body.querySelector('.go');
+        '<div class="tm-row tm-pre">' + [1, 5, 10, 15, 20, 30].map((m) => '<button class="tbtn" data-min="' + m + '" title="' + m + ' minutes">' + m + '</button>').join('') + '</div></div>';
+      const tm = body.querySelector('.tm'), digits = body.querySelectorAll('.d'), go = body.querySelector('.go'), ring = body.querySelector('.ring .left');
       // The countdown lives in RT (not in the drawing), so it keeps going on another page or class.
       const rt = RT[w.id] || (RT[w.id] = { total: w.d.sec * 1000, left: w.d.sec * 1000, endAt: 0, tick: null, done: false, view: null });
       const leftMs = () => (rt.tick ? rt.endAt - Date.now() : rt.left);
@@ -1146,7 +1183,10 @@ const TYPES = {
         tm.classList.toggle('running', !!rt.tick);
         tm.classList.toggle('last-min', !!rt.tick && s <= 60);
         tm.classList.toggle('done', rt.done);
-        go.textContent = rt.tick ? '⏸ Pause' : (rt.left < rt.total && !rt.done ? '▶ Resume' : '▶ Start');
+        go.innerHTML = rt.tick ? '<svg viewBox="0 0 20 20" style="width:1.15em;height:1.15em" aria-hidden="true"><rect x="4" y="3" width="4.2" height="14" rx="1" fill="currentColor"/><rect x="11.8" y="3" width="4.2" height="14" rx="1" fill="currentColor"/></svg>'
+          : '<svg viewBox="0 0 20 20" style="width:1.15em;height:1.15em" aria-hidden="true"><path d="M6 3.5v13l11-6.5z" fill="currentColor"/></svg>';
+        go.setAttribute('aria-label', rt.tick ? 'Pause' : (rt.left < rt.total && !rt.done ? 'Resume' : 'Start'));
+        ring.style.strokeDashoffset = (RING * (1 - clamp(leftMs() / rt.total, 0, 1))).toFixed(2);
         body.querySelector('.tm-msg').textContent = rt.done ? 'Time\'s up!' : '';
       }
       function setSec(sec) {
@@ -1801,7 +1841,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- Start ----------
-setFold(!!store.get('folded', false));
+setFold(!!store.get('folded', window.innerWidth <= 700));
 setDock(store.get('dock', true));
 setSaveState();
 load();
