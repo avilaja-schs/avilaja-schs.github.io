@@ -87,7 +87,7 @@ window.__demoBots = function () {
       var holder = Object.keys(t.q.holders).filter(function (e) { return t.q.holders[e].indexOf(t.q.right) >= 0; })[0];
       if (!holder || bots.indexOf(holder) < 0) return; // a real person has the answer: wait for them
       var mineOpts = t.q.holders[holder], wrong = mineOpts.filter(function (i) { return i !== t.q.right; });
-      var pick = Math.random() < 0.85 || !wrong.length ? t.q.right : wrong[0];
+      var pick = Math.random() < (g2.settings.mode === 'altruism' ? 0.95 : 0.85) || !wrong.length ? t.q.right : wrong[0];
       as(holder, function () { liveAnswer(classId, t.q.qid, pick); });
     });
     window.__demoPersist();

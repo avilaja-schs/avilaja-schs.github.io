@@ -21,7 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   };
   const T = await open('teacher');
   await T.evaluate(() => window.__demoReset()); await T.reload(); await T.waitForSelector('h1:has-text("Teacher dashboard")');
-  ok(/version 5 · server v5 match/.test(await T.locator('#foot').innerText()), 'footer version 5 match ✓');
+  ok(/version 6 · server v6 match/.test(await T.locator('#foot').innerText()), 'footer version 6 match ✓');
   const state = (classId) => T.evaluate((id) => { window.__demoSync(); window._cache = {}; return liveGet_(id); }, classId);
   const classId = await T.evaluate(() => window.__demoDB().sheets.Classes.slice(1).find(r => r[1] === 'Marine Biology')[0]);
   const code = await T.evaluate(() => window.__demoDB().sheets.Classes.slice(1).find(r => r[1] === 'Marine Biology')[2]);

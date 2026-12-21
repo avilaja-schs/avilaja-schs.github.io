@@ -39,10 +39,16 @@
  *  - Live game "Students pick teams": students tap a team on their Chromebook;
  *    each team holds up to the team size; a new team is added when all are full.
  *
+ * v6 ADDED
+ *  - Live game mode "Wheel of Altruism" (the class wins or loses together):
+ *    win when <need> teams reach the goal AND every team has at least <minAll>;
+ *    every miss sends that team back to 0 and counts for the whole class;
+ *    <misses> misses end the game for everyone. Teams that reach the goal stop.
+ *
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 5;
+var VERSION = 6;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -758,9 +764,9 @@ function livePlayerOk_(g, member) { return !g.periods.length || g.periods.indexO
 function liveView_(g, email, isTeacher) {
   var here = liveHere_(g, Object.keys(g.players));
   var v = { gameId: g.gameId, classId: g.classId, phase: g.phase, setTitle: g.setTitle, periods: g.periods, settings: g.settings,
-    winner: g.winner || '', startedAt: g.startedAt || '',
+    winner: g.winner || '', startedAt: g.startedAt || '', misses: g.misses || 0, result: g.result || '',
     teams: g.teams.map(function (t) {
-      return { id: t.id, name: t.name, emoji: t.emoji, score: t.score, best: t.best || 0,
+      return { id: t.id, name: t.name, emoji: t.emoji, score: t.score, best: t.best || 0, done: !!t.done,
         members: t.members.map(function (e) { return { name: (g.players[e] || {}).name || e, here: !!here[e], me: e === email }; }) };
     }),
     players: Object.keys(g.players).map(function (e) { return { email: isTeacher ? e : '', name: g.players[e].name, period: g.players[e].period, here: !!here[e], team: g.players[e].team || '' }; })
@@ -787,7 +793,8 @@ function liveFor_(email) {
 }
 
 /* ---------- teacher ---------- */
-// o = { setId, periods: ['2'], pool: 'quiz'|'all', answerWith: 'term'|'def', goal: 12, teamSize: 3, penalty: 'reset'|'minus1'|'none' }
+// o = { setId, periods: ['2'], pool: 'quiz'|'all', answerWith: 'term'|'def', goal: 12, teamSize: 3, penalty: 'reset'|'minus1'|'none',
+//       mode: 'race'|'altruism', need: 3, minAll: 5, misses: 4 }
 function liveStart(classId, o) {
   needTeacher_();
   o = o || {};
@@ -807,10 +814,15 @@ function liveStart(classId, o) {
       answerWith: o.answerWith === 'def' ? 'def' : 'term',
       goal: Math.max(3, Math.min(30, Number(o.goal) || 12)),
       teamSize: Math.max(2, Math.min(6, Number(o.teamSize) || 3)),
-      penalty: /^(reset|minus1|none)$/.test(o.penalty) ? o.penalty : 'reset'
+      penalty: /^(reset|minus1|none)$/.test(o.penalty) ? o.penalty : 'reset',
+      mode: o.mode === 'altruism' ? 'altruism' : 'race',
+      need: Math.max(1, Math.min(12, Number(o.need) || 3)),
+      minAll: Math.max(0, Math.min(30, o.minAll === 0 || o.minAll === '0' ? 0 : (Number(o.minAll) || 5))),
+      misses: Math.max(1, Math.min(20, Number(o.misses) || 4))
     },
     pool: pool, players: {}, teams: []
   };
+  g.settings.minAll = Math.min(g.settings.minAll, g.settings.goal);
   locked_(function () { livePut_(g); });
   return liveView_(g, '', true);
 }
@@ -914,8 +926,8 @@ function liveGo(classId) {
       g.teams = g.teams.filter(function (t) { return t.members.length; });
       if (!g.teams.length) throw new Error('No students have joined yet.');
     }
-    g.teams.forEach(function (t) { t.score = 0; t.best = 0; t.last = null; liveNewQ_(g, t); });
-    g.phase = 'play'; g.startedAt = now_(); g.winner = '';
+    g.teams.forEach(function (t) { t.score = 0; t.best = 0; t.last = null; t.done = false; liveNewQ_(g, t); });
+    g.phase = 'play'; g.startedAt = now_(); g.winner = ''; g.misses = 0; g.result = '';
     livePut_(g);
     return liveView_(g, '', true);
   });
@@ -928,7 +940,7 @@ function liveEnd(classId, close) {
     var g = liveGet_(classId);
     if (!g) return null;
     if (close) { liveDel_(classId); return null; }
-    if (g.phase === 'play') { g.phase = 'done'; liveSaveResults_(g); }
+    if (g.phase === 'play') { g.phase = 'done'; if (g.settings.mode === 'altruism' && !g.result) g.result = 'stopped'; liveSaveResults_(g); }
     livePut_(g);
     return liveView_(g, '', true);
   });
@@ -942,7 +954,7 @@ function liveKick(classId, email) {
     if (!g || !g.players[email]) return g ? liveView_(g, '', true) : null;
     g.teams.forEach(function (t) {
       var k = t.members.indexOf(email);
-      if (k >= 0) { t.members.splice(k, 1); if (g.phase === 'play' && t.members.length) liveNewQ_(g, t); }
+      if (k >= 0) { t.members.splice(k, 1); if (g.phase === 'play' && t.members.length && !t.done) liveNewQ_(g, t); }
     });
     g.teams = g.teams.filter(function (t) { return t.members.length || g.phase !== 'play'; });
     delete g.players[email];
@@ -957,11 +969,30 @@ function liveSaveResults_(g) {
     if (!sh) { sh = ss.insertSheet('Live'); sh.getRange(1, 1, 1, 8).setValues([['Date', 'Class', 'Periods', 'Set', 'Team', 'Score', 'Winner', 'Students']]).setFontWeight('bold'); sh.setFrozenRows(1); }
     var cls = rows_('Classes').filter(function (c) { return c.classId === g.classId; })[0] || {};
     var rows = g.teams.map(function (t) {
-      return [nowLocal_().replace('T', ' '), cls.name || '', g.periods.join(', '), g.setTitle, t.emoji + ' ' + t.name, String(t.score), t.id === g.winner ? 'yes' : '',
+      var won = g.settings.mode === 'altruism' ? ({ win: 'Class won (Wheel of Altruism)', lose: 'Class lost: ' + g.misses + ' misses', stopped: 'Stopped by teacher' }[g.result] || '') : (t.id === g.winner ? 'yes' : '');
+      return [nowLocal_().replace('T', ' '), cls.name || '', g.periods.join(', '), g.setTitle, t.emoji + ' ' + t.name, String(t.score), won,
         t.members.map(function (e) { return (g.players[e] || {}).name || e; }).join(', ')];
     });
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setNumberFormat('@').setValues(rows);
   } catch (e) {}
+}
+
+// Wheel of Altruism: the class wins or loses together.
+function liveAltruism_(g, t, ok) {
+  var st = g.settings;
+  if (!ok) {
+    g.misses = (g.misses || 0) + 1;
+    if (g.misses >= st.misses) { g.phase = 'done'; g.result = 'lose'; g.teams.forEach(function (x) { x.q = null; }); liveSaveResults_(g); return; }
+    liveNewQ_(g, t); return;
+  }
+  if (t.score >= st.goal) { t.score = st.goal; t.done = true; t.q = null; } // reached the goal: stop and watch
+  if (liveAltruismWon_(g)) { g.phase = 'done'; g.result = 'win'; g.teams.forEach(function (x) { x.q = null; }); liveSaveResults_(g); return; }
+  if (!t.done) liveNewQ_(g, t);
+}
+function liveAltruismWon_(g) {
+  var st = g.settings, need = Math.min(st.need, g.teams.length);
+  var atGoal = g.teams.filter(function (x) { return x.score >= st.goal; }).length;
+  return atGoal >= need && g.teams.every(function (x) { return x.score >= st.minAll; });
 }
 
 /* ---------- students ---------- */
@@ -1025,7 +1056,8 @@ function liveAnswer(classId, qid, optIndex) {
     else if (g.settings.penalty === 'minus1') t.score = Math.max(0, t.score - 1);
     t.best = Math.max(t.best || 0, t.score);
     t.last = { qid: q.qid, ok: ok, by: p.name, picked: q.opts[Number(optIndex)], right: q.opts[q.right], prompt: q.prompt, score: t.score };
-    if (t.score >= g.settings.goal) { g.phase = 'done'; g.winner = t.id; t.q = null; liveSaveResults_(g); }
+    if (g.settings.mode === 'altruism') liveAltruism_(g, t, ok);
+    else if (t.score >= g.settings.goal) { g.phase = 'done'; g.winner = t.id; t.q = null; liveSaveResults_(g); }
     else liveNewQ_(g, t);
     livePut_(g);
     return liveView_(g, m.email, false);
