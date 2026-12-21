@@ -19,7 +19,7 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   const call = (fn, ...args) => page.evaluate(([fn, args]) => new Promise(r => google.script.run.withSuccessHandler(x => r({ ok: x })).withFailureHandler(e => r({ err: e.message }))[fn](...args)), [fn, args]);
 
   await page.goto(URL); await page.evaluate(() => window.__demoReset()); await go('teacher');
-  ok(/version 3 · server v3 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 3 match ✓');
+  ok(/version 4 · server v4 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 4 match ✓');
 
   // ---- folders ----
   await page.click('[data-act=tTab][data-v=sets]');

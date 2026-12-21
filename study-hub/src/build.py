@@ -31,7 +31,7 @@ if len(sys.argv) > 1:
     (out / 'src').mkdir(parents=True, exist_ok=True)
     page = demo.replace('<body>', '<body>\n' + kit, 1)
     (out / 'index.html').write_text(page, encoding='utf-8')
-    for f in ['Code.gs', 'Index.html', 'mock-gas.js', 'demo-seed.js', 'build.py', 'test.js', 'test2.js']:
+    for f in ['Code.gs', 'Index.html', 'mock-gas.js', 'demo-seed.js', 'build.py', 'test.js', 'test2.js', 'test3.js']:
         shutil.copy(here / f, out / 'src' / f)
     readme = here / 'README.md' if (here / 'README.md').exists() else here.parent / 'README.md'
     if readme.exists() and readme.resolve() != (out / 'README.md').resolve():

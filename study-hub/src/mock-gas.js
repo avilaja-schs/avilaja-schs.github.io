@@ -11,6 +11,8 @@
   };
   var m = /as=(\w+)/.exec(location.hash || '');
   var who = m && USERS[m[1]] ? m[1] : 'teacher';
+  var custom = /as=e-(\w+)/.exec(location.hash || ''); // tests: #as=e-sam -> sam@student.example.org
+  if (custom) { USERS['e-' + custom[1]] = { email: custom[1] + '@student.example.org', label: custom[1] }; who = 'e-' + custom[1]; }
   window.__demoWho = who; window.__demoUsers = USERS;
   var DB = null;
   try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -20,6 +22,8 @@
   window.__demoPersist = persist;
   window.__demoReset = function () { try { localStorage.removeItem(KEY); } catch (e) {} };
   window.__demoDB = function () { return DB; };
+  // Other tabs (other "students") may have saved changes: read the newest copy before each call
+  window.__demoSync = function () { try { var f = JSON.parse(localStorage.getItem(KEY)); if (f) DB = f; } catch (e) {} DB.cache = DB.cache || {}; DB.props = DB.props || {}; DB.triggers = DB.triggers || []; };
 
   function Range(rows, r, c, nr, nc) {
     this.setValues = function (vals) {
@@ -47,7 +51,7 @@
     insertSheet: function (n) { DB.sheets[n] = []; return new Sheet(n); }
   }; } };
   window.Session = {
-    getActiveUser: function () { return { getEmail: function () { return USERS[window.__demoWho].email; } }; },
+    getActiveUser: function () { return { getEmail: function () { return window.__demoEmail != null ? window.__demoEmail : USERS[window.__demoWho].email; } }; },
     getEffectiveUser: function () { return { getEmail: function () { return USERS.teacher.email; } }; },
     getScriptTimeZone: function () { return 'America/Los_Angeles'; }
   };
@@ -56,7 +60,18 @@
   window.Utilities = {
     formatDate: function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); },
     getUuid: function () { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) { var r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }); } };
-  DB.triggers = DB.triggers || [];
+  DB.triggers = DB.triggers || []; DB.cache = DB.cache || {}; DB.props = DB.props || {};
+  window.CacheService = { getScriptCache: function () { return {
+    get: function (k) { var c = DB.cache[k]; return c && c.exp > Date.now() ? c.v : null; },
+    put: function (k, v, ttl) { if (String(v).length > 100000) throw new Error('Cache value too big'); DB.cache[k] = { v: String(v), exp: Date.now() + (ttl || 600) * 1000 }; },
+    remove: function (k) { delete DB.cache[k]; },
+    getAll: function (keys) { var o = {}; keys.forEach(function (k) { var c = DB.cache[k]; if (c && c.exp > Date.now()) o[k] = c.v; }); return o; }
+  }; } };
+  window.PropertiesService = { getScriptProperties: function () { return {
+    getProperty: function (k) { return DB.props[k] == null ? null : DB.props[k]; },
+    setProperty: function (k, v) { if (String(v).length > 9000) throw new Error('Property too big'); DB.props[k] = String(v); },
+    deleteProperty: function (k) { delete DB.props[k]; }
+  }; } };
   window.ScriptApp = {
     getService: function () { return { getUrl: function () { return 'https://script.google.com/macros/s/YOUR-DEPLOYMENT-ID/exec'; } }; },
     getProjectTriggers: function () { return DB.triggers.map(function (h) { return { getHandlerFunction: function () { return h; }, _h: h }; }); },
@@ -75,7 +90,7 @@
         window.__demoCalls.push(name);
         setTimeout(function () {
           try {
-            window._cache = {};
+            window._cache = {}; window.__demoSync();
             var fn = window[name];
             if (typeof fn !== 'function' || /_$/.test(name)) throw new Error('Script function not found: ' + name);
             var r = fn.apply(null, args); persist();
@@ -93,12 +108,17 @@
     bar.setAttribute('style', 'background:#2b2200;color:#fff;padding:8px 14px;font:14px Lexend,system-ui,sans-serif;display:flex;gap:8px;flex-wrap:wrap;align-items:center');
     bar.innerHTML = '<strong>DEMO</strong> (saved only in this browser, not in Google) · View as:';
     Object.keys(USERS).forEach(function (k) {
+      if (/^e-/.test(k)) return;
       var b = document.createElement('button');
       b.textContent = USERS[k].label;
       b.setAttribute('style', 'border-radius:8px;border:1px solid #fff;padding:6px 10px;cursor:pointer;' + (k === who ? 'background:#f5c400;color:#2b2200;font-weight:700' : 'background:transparent;color:#fff'));
       b.onclick = function () { location.hash = 'as=' + k; location.reload(); };
       bar.appendChild(b);
     });
+    var bt = document.createElement('button'); bt.textContent = '🤖 Add practice students to the live game';
+    bt.setAttribute('style', 'border-radius:8px;border:1px solid #f5c400;padding:6px 10px;background:transparent;color:#f5c400;cursor:pointer');
+    bt.onclick = function () { var msg = window.__demoBots(); var t = document.getElementById('toast'); if (t) { t.textContent = msg; t.hidden = false; setTimeout(function () { t.hidden = true; }, 4000); } };
+    if (who === 'teacher') bar.appendChild(bt);
     var r = document.createElement('button'); r.textContent = 'Reset demo';
     r.setAttribute('style', 'margin-left:auto;border-radius:8px;border:1px solid #fff;padding:6px 10px;background:transparent;color:#fff;cursor:pointer');
     r.onclick = function () { window.__demoReset(); location.reload(); };

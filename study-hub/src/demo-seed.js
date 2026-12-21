@@ -53,3 +53,38 @@
   });
   window.__demoPersist();
 })();
+
+/* DEMO ONLY: "practice students" (robots) so the teacher can watch a live game in the demo.
+   They join the open live game, sit in teams, and answer (mostly right) every couple of seconds. */
+window.__demoBots = function () {
+  var NAMES = ['Ana', 'Ben', 'Chloe', 'Diego', 'Emi', 'Farah', 'Gabe', 'Hoa', 'Isaac'];
+  window.__demoSync();
+  var key = Object.keys(window.__demoDB().cache).filter(function (k) { return /^live:/.test(k); })[0];
+  if (!key) return 'Start a live game first (Classes → Open → Start live game), then click this.';
+  var classId = key.slice(5);
+  function as(email, fn) { var old = window.__demoEmail; window.__demoEmail = email; window._cache = {}; try { return fn(); } catch (e) { return null; } finally { window.__demoEmail = old; window._cache = {}; } }
+  var g = (function () { window._cache = {}; return liveGet_(classId); })();
+  var code = window.__demoDB().sheets.Classes.filter(function (r) { return r[0] === classId; })[0][2];
+  var per = g.periods[0] || '';
+  var bots = NAMES.map(function (n, i) { return 'bot' + i + '@student.example.org'; });
+  bots.forEach(function (e, i) { as(e, function () { joinClass(code, NAMES[i] + ' (robot)', per || (periodsOf_(rows_('Classes').filter(function (c) { return c.classId === classId; })[0])[0] || '')); }); });
+  window.__demoPersist();
+  clearInterval(window.__botTimer);
+  window.__botTimer = setInterval(function () {
+    window.__demoSync();
+    bots.forEach(function (e) { as(e, function () { livePoll(); }); });
+    window._cache = {};
+    var g2 = liveGet_(classId);
+    if (!g2) { clearInterval(window.__botTimer); return; }
+    if (g2.phase === 'play') g2.teams.forEach(function (t) {
+      if (!t.q || Math.random() < 0.45) return;
+      var holder = Object.keys(t.q.holders).filter(function (e) { return t.q.holders[e].indexOf(t.q.right) >= 0; })[0];
+      if (!holder || bots.indexOf(holder) < 0) return; // a real person has the answer: wait for them
+      var mineOpts = t.q.holders[holder], wrong = mineOpts.filter(function (i) { return i !== t.q.right; });
+      var pick = Math.random() < 0.85 || !wrong.length ? t.q.right : wrong[0];
+      as(holder, function () { liveAnswer(classId, t.q.qid, pick); });
+    });
+    window.__demoPersist();
+  }, 1500);
+  return '9 practice students joined. They will play when you start the game.';
+};

@@ -32,10 +32,13 @@
  *    Classes.periods = "1, 2"; students pick their period when they join
  *    (Members.period) and can change it later; the teacher can fix it too.
  *
+ * v4 ADDED
+ *  - Live game (team race like Quizlet Live). See the LIVE GAME section at the end.
+ *
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 3;
+var VERSION = 4;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -680,5 +683,281 @@ function savePauses_(change) {
     var row = rows_('_Settings').filter(function (x) { return x.key === 'pause'; })[0];
     if (row) { row.value = JSON.stringify(p); update_('_Settings', row); }
     else add_('_Settings', { key: 'pause', value: JSON.stringify(p) });
+  });
+}
+
+/* ================================================================
+ * LIVE GAME (v4) - team race like Quizlet Live
+ * ----------------------------------------------------------------
+ * The game lives in Google's fast cache (not the Sheet) because many
+ * phones check it every few seconds. One game per class at a time.
+ *  lobby  -> students join (only the periods the teacher picked)
+ *  teams  -> teacher makes random teams; students move to sit together
+ *  play   -> every team gets its own questions; the answer choices are
+ *            split across teammates' phones, so they must talk
+ *  done   -> first team to reach the goal wins; results go to the "Live" tab
+ * ================================================================ */
+var LIVE_TTL = 21600; // cache keeps a game up to 6 hours
+var LIVE_SEEN_MS = 15000; // a phone that has not checked in for 15 s counts as away
+var TEAM_NAMES = [['Sea Otters', '🦦'], ['Orcas', '🐳'], ['Octopuses', '🐙'], ['Sea Stars', '⭐'], ['Crabs', '🦀'], ['Sharks', '🦈'],
+  ['Seals', '🦭'], ['Dolphins', '🐬'], ['Pufferfish', '🐡'], ['Shrimp', '🦐'], ['Squid', '🦑'], ['Sea Turtles', '🐢']];
+
+function liveKey_(classId) { return 'live:' + classId; }
+function liveGet_(classId) {
+  var raw = CacheService.getScriptCache().get(liveKey_(classId));
+  if (!raw) { try { raw = PropertiesService.getScriptProperties().getProperty(liveKey_(classId)); } catch (e) {} }
+  return raw ? parse_(raw) : null;
+}
+function livePut_(g) {
+  var raw = JSON.stringify(g);
+  CacheService.getScriptCache().put(liveKey_(g.classId), raw, LIVE_TTL);
+  try { PropertiesService.getScriptProperties().setProperty(liveKey_(g.classId), raw); } catch (e) {} // backup if it fits (9 KB)
+}
+function liveDel_(classId) {
+  CacheService.getScriptCache().remove(liveKey_(classId));
+  try { PropertiesService.getScriptProperties().deleteProperty(liveKey_(classId)); } catch (e) {}
+}
+// Each phone marks itself "here" (no lock needed: one small cache entry per student)
+function liveSeen_(g, email) { CacheService.getScriptCache().put('seen:' + g.gameId + ':' + email, String(Date.now()), 600); }
+function liveHere_(g, emails) {
+  var keys = emails.map(function (e) { return 'seen:' + g.gameId + ':' + e; });
+  var got = CacheService.getScriptCache().getAll(keys) || {}, now = Date.now(), out = {};
+  emails.forEach(function (e, i) { out[e] = now - Number(got[keys[i]] || 0) < LIVE_SEEN_MS; });
+  return out;
+}
+function shuffle_(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+function lnorm_(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+// New question for one team. Choices = 3 per teammate (4 to 12), split across the
+// teammates who are here; exactly one teammate has the right answer.
+function liveNewQ_(g, team) {
+  var pool = g.pool, ans = g.settings.answerWith === 'def' ? 'd' : 't', pr = ans === 'd' ? 't' : 'd';
+  var choices = pool.filter(function (c) { return c.id !== team.lastCard; });
+  var card = choices[Math.floor(Math.random() * choices.length)] || pool[0];
+  var here = liveHere_(g, team.members), members = team.members.filter(function (e) { return here[e]; });
+  if (!members.length) members = team.members.slice();
+  var want = Math.max(4, Math.min(12, members.length * 3)), seen = {}, opts = [card[ans]];
+  seen[lnorm_(card[ans])] = 1;
+  shuffle_(pool).forEach(function (c) { var x = c[ans]; if (opts.length < want && !seen[lnorm_(x)]) { seen[lnorm_(x)] = 1; opts.push(x); } });
+  opts = shuffle_(opts);
+  var holders = {}, order = shuffle_(members);
+  order.forEach(function (e) { holders[e] = []; });
+  opts.forEach(function (o, i) { holders[order[i % order.length]].push(i); });
+  team.qid = (team.qid || 0) + 1;
+  team.lastCard = card.id;
+  team.q = { qid: team.qid, prompt: card[pr], opts: opts, right: opts.indexOf(card[ans]), holders: holders };
+}
+
+// Players for the lobby: students of this class in the chosen periods
+function livePlayerOk_(g, member) { return !g.periods.length || g.periods.indexOf(member.period || '') >= 0; }
+function liveView_(g, email, isTeacher) {
+  var here = liveHere_(g, Object.keys(g.players));
+  var v = { gameId: g.gameId, classId: g.classId, phase: g.phase, setTitle: g.setTitle, periods: g.periods, settings: g.settings,
+    winner: g.winner || '', startedAt: g.startedAt || '',
+    teams: g.teams.map(function (t) {
+      return { id: t.id, name: t.name, emoji: t.emoji, score: t.score, best: t.best || 0,
+        members: t.members.map(function (e) { return { name: (g.players[e] || {}).name || e, here: !!here[e], me: e === email }; }) };
+    }),
+    players: Object.keys(g.players).map(function (e) { return { email: isTeacher ? e : '', name: g.players[e].name, period: g.players[e].period, here: !!here[e], team: g.players[e].team || '' }; })
+  };
+  if (!isTeacher && email && g.players[email]) {
+    var team = g.teams.filter(function (t) { return t.id === g.players[email].team; })[0];
+    v.myTeam = team ? team.id : '';
+    if (team && team.q && g.phase === 'play') {
+      v.q = { qid: team.q.qid, prompt: team.q.prompt, mine: (team.q.holders[email] || []).map(function (i) { return { i: i, text: team.q.opts[i] }; }) };
+    }
+    if (team && team.last) v.last = team.last;
+  }
+  return v;
+}
+
+// Which of my classes has a live game (for students)?
+function liveFor_(email) {
+  var mine = rows_('Members').filter(function (r) { return r.email === email; });
+  for (var i = 0; i < mine.length; i++) {
+    var g = liveGet_(mine[i].classId);
+    if (g && g.phase !== 'closed') return { g: g, member: mine[i] };
+  }
+  return null;
+}
+
+/* ---------- teacher ---------- */
+// o = { setId, periods: ['2'], pool: 'quiz'|'all', answerWith: 'term'|'def', goal: 12, teamSize: 3, penalty: 'reset'|'minus1'|'none' }
+function liveStart(classId, o) {
+  needTeacher_();
+  o = o || {};
+  var cls = rows_('Classes').filter(function (c) { return c.classId === classId; })[0];
+  var set = rows_('Sets').filter(function (s) { return s.setId === o.setId; })[0];
+  if (!cls || !set) throw new Error('Please pick a class and a study set.');
+  var cards = rows_('Cards').filter(function (c) { return c.setId === o.setId; });
+  var quiz = cards.filter(function (c) { return c.quiz; });
+  if (o.pool === 'quiz' && quiz.length >= 4) cards = quiz;
+  var pool = cards.map(function (c) { return { id: c.cardId, t: c.term, d: c.definition }; });
+  var distinct = {}; pool.forEach(function (c) { distinct[lnorm_(o.answerWith === 'def' ? c.d : c.t)] = 1; });
+  if (Object.keys(distinct).length < 4) throw new Error('The live game needs at least 4 different cards.');
+  var g = {
+    gameId: newId_(), classId: classId, setId: set.setId, setTitle: set.title, phase: 'lobby', createdAt: now_(),
+    periods: (o.periods || []).map(String).filter(function (p) { return periodsOf_(cls).indexOf(p) >= 0; }),
+    settings: {
+      answerWith: o.answerWith === 'def' ? 'def' : 'term',
+      goal: Math.max(3, Math.min(30, Number(o.goal) || 12)),
+      teamSize: Math.max(2, Math.min(6, Number(o.teamSize) || 3)),
+      penalty: /^(reset|minus1|none)$/.test(o.penalty) ? o.penalty : 'reset'
+    },
+    pool: pool, players: {}, teams: []
+  };
+  locked_(function () { livePut_(g); });
+  return liveView_(g, '', true);
+}
+
+function liveTeacher(classId) {
+  needTeacher_();
+  var g = liveGet_(classId);
+  return g ? liveView_(g, '', true) : null;
+}
+
+// Random teams of about teamSize (at least 2 teams once there are 4+ players)
+function liveMakeTeams(classId) {
+  needTeacher_();
+  return locked_(function () {
+    var g = liveGet_(classId);
+    if (!g) throw new Error('No live game. Start a new one.');
+    var here = liveHere_(g, Object.keys(g.players));
+    var emails = shuffle_(Object.keys(g.players).filter(function (e) { return here[e]; }));
+    if (!emails.length) throw new Error('No students have joined yet.');
+    var n = Math.max(1, Math.round(emails.length / g.settings.teamSize));
+    if (emails.length >= 4) n = Math.max(2, n);
+    n = Math.min(n, TEAM_NAMES.length);
+    var names = shuffle_(TEAM_NAMES);
+    g.teams = [];
+    for (var i = 0; i < n; i++) g.teams.push({ id: 't' + i, name: names[i][0], emoji: names[i][1], members: [], score: 0, best: 0 });
+    Object.keys(g.players).forEach(function (e) { g.players[e].team = ''; });
+    emails.forEach(function (e, i) { g.teams[i % n].members.push(e); g.players[e].team = g.teams[i % n].id; });
+    g.phase = 'teams'; g.winner = '';
+    livePut_(g);
+    return liveView_(g, '', true);
+  });
+}
+
+function liveGo(classId) {
+  needTeacher_();
+  return locked_(function () {
+    var g = liveGet_(classId);
+    if (!g || !g.teams.length) throw new Error('Make teams first.');
+    g.teams.forEach(function (t) { t.score = 0; t.best = 0; t.last = null; liveNewQ_(g, t); });
+    g.phase = 'play'; g.startedAt = now_(); g.winner = '';
+    livePut_(g);
+    return liveView_(g, '', true);
+  });
+}
+
+// End the game ("done" keeps the results on screen; close removes it)
+function liveEnd(classId, close) {
+  needTeacher_();
+  return locked_(function () {
+    var g = liveGet_(classId);
+    if (!g) return null;
+    if (close) { liveDel_(classId); return null; }
+    if (g.phase === 'play') { g.phase = 'done'; liveSaveResults_(g); }
+    livePut_(g);
+    return liveView_(g, '', true);
+  });
+}
+
+// Take one student out (e.g. left the room); their team gets a fresh question
+function liveKick(classId, email) {
+  needTeacher_();
+  return locked_(function () {
+    var g = liveGet_(classId);
+    if (!g || !g.players[email]) return g ? liveView_(g, '', true) : null;
+    g.teams.forEach(function (t) {
+      var k = t.members.indexOf(email);
+      if (k >= 0) { t.members.splice(k, 1); if (g.phase === 'play' && t.members.length) liveNewQ_(g, t); }
+    });
+    g.teams = g.teams.filter(function (t) { return t.members.length || g.phase !== 'play'; });
+    delete g.players[email];
+    livePut_(g);
+    return liveView_(g, '', true);
+  });
+}
+
+function liveSaveResults_(g) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName('Live');
+    if (!sh) { sh = ss.insertSheet('Live'); sh.getRange(1, 1, 1, 8).setValues([['Date', 'Class', 'Periods', 'Set', 'Team', 'Score', 'Winner', 'Students']]).setFontWeight('bold'); sh.setFrozenRows(1); }
+    var cls = rows_('Classes').filter(function (c) { return c.classId === g.classId; })[0] || {};
+    var rows = g.teams.map(function (t) {
+      return [nowLocal_().replace('T', ' '), cls.name || '', g.periods.join(', '), g.setTitle, t.emoji + ' ' + t.name, String(t.score), t.id === g.winner ? 'yes' : '',
+        t.members.map(function (e) { return (g.players[e] || {}).name || e; }).join(', ')];
+    });
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setNumberFormat('@').setValues(rows);
+  } catch (e) {}
+}
+
+/* ---------- students ---------- */
+// Called every few seconds by the student's live screen. Joins the lobby automatically.
+function livePoll() {
+  var m = needUser_();
+  var f = liveFor_(m.email);
+  if (!f) return { none: true };
+  var g = f.g;
+  if (!livePlayerOk_(g, f.member)) return { none: true, otherPeriod: true, periods: g.periods };
+  liveSeen_(g, m.email);
+  var p = g.players[m.email];
+  var needWrite = false;
+  if (!p && g.phase !== 'done') needWrite = true; // first visit: join
+  else if (p && !p.team && (g.phase === 'teams' || g.phase === 'play') && g.teams.length) needWrite = true; // late: put on a team
+  else if (p && p.team && g.phase === 'play') {
+    // stuck? the teammate holding the right answer left -> new question for the team
+    var t = g.teams.filter(function (x) { return x.id === p.team; })[0];
+    if (t && t.q) {
+      var holder = Object.keys(t.q.holders).filter(function (e) { return t.q.holders[e].indexOf(t.q.right) >= 0; })[0];
+      if (holder && holder !== m.email && !liveHere_(g, [holder])[holder]) needWrite = true;
+    }
+  }
+  if (needWrite) {
+    g = locked_(function () {
+      var g2 = liveGet_(f.g.classId); if (!g2) return null;
+      var p2 = g2.players[m.email];
+      if (!p2 && g2.phase !== 'done') p2 = g2.players[m.email] = { name: f.member.name || m.email, period: f.member.period || '', team: '' };
+      if (p2 && !p2.team && (g2.phase === 'teams' || g2.phase === 'play') && g2.teams.length) {
+        var small = g2.teams.slice().sort(function (a, b) { return a.members.length - b.members.length; })[0];
+        small.members.push(m.email); p2.team = small.id;
+      }
+      if (p2 && p2.team && g2.phase === 'play') {
+        var t2 = g2.teams.filter(function (x) { return x.id === p2.team; })[0];
+        if (t2 && t2.q) {
+          var h2 = Object.keys(t2.q.holders).filter(function (e) { return t2.q.holders[e].indexOf(t2.q.right) >= 0; })[0];
+          if (!h2 || (h2 !== m.email && !liveHere_(g2, [h2])[h2])) liveNewQ_(g2, t2);
+        }
+      }
+      livePut_(g2);
+      return g2;
+    });
+    if (!g) return { none: true };
+  }
+  return liveView_(g, m.email, false);
+}
+
+// A student taps one of their answer choices.
+function liveAnswer(classId, qid, optIndex) {
+  var m = needUser_();
+  return locked_(function () {
+    var g = liveGet_(classId);
+    if (!g || g.phase !== 'play') return g ? liveView_(g, m.email, false) : { none: true };
+    var p = g.players[m.email]; if (!p) return liveView_(g, m.email, false);
+    var t = g.teams.filter(function (x) { return x.id === p.team; })[0];
+    if (!t || !t.q || t.q.qid !== Number(qid)) return liveView_(g, m.email, false); // a teammate answered first
+    var q = t.q, ok = Number(optIndex) === q.right;
+    if ((q.holders[m.email] || []).indexOf(Number(optIndex)) < 0) return liveView_(g, m.email, false);
+    if (ok) t.score++;
+    else if (g.settings.penalty === 'reset') t.score = 0;
+    else if (g.settings.penalty === 'minus1') t.score = Math.max(0, t.score - 1);
+    t.best = Math.max(t.best || 0, t.score);
+    t.last = { qid: q.qid, ok: ok, by: p.name, picked: q.opts[Number(optIndex)], right: q.opts[q.right], prompt: q.prompt, score: t.score };
+    if (t.score >= g.settings.goal) { g.phase = 'done'; g.winner = t.id; t.q = null; liveSaveResults_(g); }
+    else liveNewQ_(g, t);
+    livePut_(g);
+    return liveView_(g, m.email, false);
   });
 }

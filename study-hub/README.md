@@ -15,15 +15,20 @@ Version 3: one class per course (e.g. Marine Biology, Biology). Students pick th
 
 The demo cannot sign students in or save their progress for the teacher. For class use, set up the real version below.
 
+Version 4: **Live game** (team race like Quizlet Live). Class page → 🎮 Start live game → pick the set and the period that's playing → students tap 🎮 Join live game → Make teams → Start. Each phone shows different answer choices, so teammates must talk. First team to the goal wins; results go to the "Live" tab of the Sheet. In the demo, click "🤖 Add practice students" to watch a game.
+
 ## Set up the real version (about 10 minutes)
 1. Go to sheets.new and name the Sheet "Study Hub".
 2. Click **Extensions → Apps Script**.
 3. Delete everything in `Code.gs`. Paste in all of `src/Code.gs`.
 4. Click **+** next to Files → **HTML**, name it `Index`. Delete what's there and paste in all of `src/Index.html`. Click Save.
 5. Click **Deploy → New deployment** → gear → **Web app**. **Execute as: Me**. **Who has access: Anyone within** your district. Click **Deploy**, then **Authorize**.
-6. Open the web app link. The bottom of the page should say "version 3 … match ✓".
+6. Open the web app link. The bottom of the page should say "version 4 … match ✓".
 7. In Apps Script, click ⚙️ **Project Settings** and check the **Time zone** is "(GMT-08:00) Pacific Time - Los Angeles". Open and close dates use this time zone.
 8. Optional: on the dashboard's Classes tab, click **Turn on** under "Automatic report snapshots" (Google asks you to allow it once).
+
+## Live game: try it small first
+The live game runs on Google Apps Script, which allows about 30 requests at the same time. Phones check in every 2.5 seconds, which should be fine for one class (about 35 students), but try it first with a few students. If phones say "Not saved yet" a lot, use bigger teams (fewer phones answer at once).
 
 ## Updating later
 Paste BOTH files again → Save → **Deploy → Manage deployments** → pencil (Edit) → **Version: New version** → Deploy. The footer should show the new version and "match ✓".
