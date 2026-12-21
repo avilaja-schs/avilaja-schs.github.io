@@ -142,18 +142,23 @@
  *  - Pause button: close Study Hub for one class or all classes for N hours
  *    (_Settings "pause"). It turns back on by itself.
  *
+ * v3 ADDED
+ *  - One class per course (e.g. "Marine Biology") with periods inside it.
+ *    Classes.periods = "1, 2"; students pick their period when they join
+ *    (Members.period) and can change it later; the teacher can fix it too.
+ *
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 2;
+var VERSION = 3;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
 // (missing header names are filled in automatically).
 var TABS = {
   '_Settings': ['key', 'value'],
-  'Classes':   ['classId', 'name', 'code', 'created', 'archived'],
-  'Members':   ['classId', 'email', 'name', 'joined'],
+  'Classes':   ['classId', 'name', 'code', 'created', 'archived', 'periods'],
+  'Members':   ['classId', 'email', 'name', 'joined', 'period'],
   'Sets':      ['setId', 'title', 'description', 'termLang', 'defLang', 'updated', 'archived', 'folder'],
   'Cards':     ['setId', 'cardId', 'order', 'term', 'definition', 'imageId', 'quiz'],
   'Assign':    ['classId', 'setId', 'assigned', 'opens', 'closes', 'report', 'reported'],
@@ -328,6 +333,10 @@ function pausedUntil_(classId, pauses) {
   var a = pauses.ALL || '', b = pauses[classId] || '';
   return a > b ? a : b;
 }
+// "1, 2, 4" -> ['1', '2', '4'] (the periods students can pick for this class)
+function periodsOf_(c) {
+  return String((c && c.periods) || '').split(/[,;]+/).map(function (x) { return x.trim().slice(0, 10); }).filter(String).slice(0, 12);
+}
 // 'soon' (before opens), 'open', or 'closed' (after closes)
 function assignState_(a, now) {
   if (a.opens && now < a.opens) return 'soon';
@@ -350,8 +359,9 @@ function studentData_(email) {
     name: mine.length ? mine[mine.length - 1].name : '',
     classes: classes.map(function (c) {
       var until = pausedUntil_(c.classId, pauses);
+      var me = mine.filter(function (r) { return r.classId === c.classId; })[0] || {};
       return {
-        classId: c.classId, name: c.name, pausedUntil: until,
+        classId: c.classId, name: c.name, pausedUntil: until, period: me.period || '', periods: periodsOf_(c),
         sets: until ? [] : assign.filter(function (a) { return a.classId === c.classId && sets[a.setId] && assignState_(a, now) !== 'closed'; })
           .map(function (a) {
             var s = sets[a.setId], sum = summary_(prog[a.setId]);
@@ -373,7 +383,7 @@ function teacherData_() {
   return {
     now: nowLocal_(), autoReports: auto, pauses: pauses_(),
     classes: rows_('Classes').map(function (c) {
-      return { classId: c.classId, name: c.name, code: c.code, archived: !!c.archived,
+      return { classId: c.classId, name: c.name, code: c.code, archived: !!c.archived, periods: c.periods || '',
         students: members.filter(function (m) { return m.classId === c.classId; }).length };
     }),
     sets: rows_('Sets').map(function (s) {
@@ -421,7 +431,8 @@ function getSet(setId) {
   return {
     set: { setId: set.setId, title: set.title, description: set.description, termLang: set.termLang || 'en', defLang: set.defLang || 'en', folder: set.folder || '' },
     cards: cards, images: images, progress: p ? parse_(p.data) : {},
-    name: mine.length ? mine[mine.length - 1].name : '', className: cls ? cls.name : ''
+    name: mine.length ? mine[mine.length - 1].name : '', className: cls ? cls.name : '',
+    period: cls ? (mine.filter(function (r) { return r.classId === cls.classId; })[0] || {}).period || '' : ''
   };
 }
 
@@ -461,19 +472,42 @@ function saveProgress(setId, data) {
 /* ================================================================
  * JOINING A CLASS (students)
  * ================================================================ */
-function joinClass(code, name) {
+// Step 1: code + name. If the class has periods, the page then asks "What period?"
+// and calls again with the period (error NEED_PERIOD carries the choices).
+function joinClass(code, name, period) {
   var m = needUser_();
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   name = clip_(name, 60);
   if (!name) return { ok: false, error: 'NO_NAME' };
   var cls = rows_('Classes').filter(function (c) { return c.code === code && !c.archived; })[0];
   if (!code || !cls) return { ok: false, error: 'BAD_CODE' };
+  var periods = periodsOf_(cls);
+  period = clip_(period, 10);
+  if (periods.length && periods.indexOf(period) < 0) return { ok: false, error: 'NEED_PERIOD', periods: periods, className: cls.name };
   locked_(function () {
     var row = rows_('Members').filter(function (r) { return r.classId === cls.classId && r.email === m.email; })[0];
-    if (row) { row.name = name; update_('Members', row); }
-    else add_('Members', { classId: cls.classId, email: m.email, name: name, joined: now_() });
+    if (row) { row.name = name; row.period = period; update_('Members', row); }
+    else add_('Members', { classId: cls.classId, email: m.email, name: name, joined: now_(), period: period });
   });
   return { ok: true, className: cls.name, student: studentData_(m.email) };
+}
+
+// A student changes their own period; the teacher can change anyone's (pass email).
+function setPeriod(classId, period, email) {
+  var m = needUser_();
+  var who = m.email;
+  if (email && email !== m.email) { needTeacher_(); who = String(email); }
+  var cls = rows_('Classes').filter(function (c) { return c.classId === classId; })[0];
+  if (!cls) throw new Error('Class not found.');
+  period = clip_(period, 10);
+  var periods = periodsOf_(cls);
+  if (periods.length && periods.indexOf(period) < 0) throw new Error('Please pick one of the periods.');
+  locked_(function () {
+    var row = rows_('Members').filter(function (r) { return r.classId === classId && r.email === who; })[0];
+    if (!row) throw new Error('Not in this class.');
+    row.period = period; update_('Members', row);
+  });
+  return who === m.email && !m.isTeacher ? studentData_(m.email) : classReport(classId);
 }
 
 /* ================================================================
@@ -495,8 +529,9 @@ function saveClass(c) {
   if (!name) throw new Error('Please type a class name.');
   locked_(function () {
     var row = c.classId && rows_('Classes').filter(function (x) { return x.classId === c.classId; })[0];
-    if (row) { row.name = name; update_('Classes', row); }
-    else add_('Classes', { classId: newId_(), name: name, code: newCode_(), created: now_(), archived: '' });
+    var periods = c.periods == null ? null : periodsOf_({ periods: c.periods }).join(', ');
+    if (row) { row.name = name; if (periods !== null) row.periods = periods; update_('Classes', row); }
+    else add_('Classes', { classId: newId_(), name: name, code: newCode_(), created: now_(), archived: '', periods: periods !== null ? periods : '1, 2, 3, 4, 5, 6, 7' });
   });
   return teacherData_();
 }
@@ -540,6 +575,12 @@ function setAssigned(classId, setId, on) {
   return teacherData_();
 }
 
+// Sort students by period (1, 2, 10 in number order), then by name.
+function byPeriodName_(a, b) {
+  var pa = a.period || '~', pb = b.period || '~';
+  if (pa !== pb) return (isNaN(pa) || isNaN(pb)) ? (pa < pb ? -1 : 1) : Number(pa) - Number(pb);
+  return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+}
 // Progress table for one class: every student x every assigned set.
 function classReport(classId) {
   needTeacher_();
@@ -548,17 +589,16 @@ function classReport(classId) {
   var setIds = rows_('Assign').filter(function (a) { return a.classId === classId; }).map(function (a) { return a.setId; });
   var sets = rows_('Sets').filter(function (s) { return setIds.indexOf(s.setId) >= 0 && !s.archived; });
   var counts = cardCounts_();
-  var students = rows_('Members').filter(function (r) { return r.classId === classId; })
-    .sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+  var students = rows_('Members').filter(function (r) { return r.classId === classId; }).sort(byPeriodName_);
   var prog = {};
   rows_('Progress').forEach(function (p) { prog[p.email + '|' + p.setId] = p; });
   return {
-    classId: classId, name: cls.name, code: cls.code,
+    classId: classId, name: cls.name, code: cls.code, periods: periodsOf_(cls),
     sets: sets.map(function (s) { return { setId: s.setId, title: s.title, count: counts[s.setId] || 0 }; }),
     students: students.map(function (st) {
       var cells = {};
       sets.forEach(function (s) { var p = prog[st.email + '|' + s.setId]; if (p) cells[s.setId] = summary_(p); });
-      return { email: st.email, name: st.name, joined: st.joined, cells: cells };
+      return { email: st.email, name: st.name, period: st.period || '', joined: st.joined, cells: cells };
     })
   };
 }
@@ -683,12 +723,12 @@ function snapshot_(a) {
   if (!cls || !set) return '';
   var total = cardCounts_()[a.setId] || 0, prog = {};
   rows_('Progress').forEach(function (p) { if (p.setId === a.setId) prog[p.email] = p; });
-  var rows = [['Student', 'Email', 'Learn mastered', 'Cards', 'Mastered %', 'Best test %', 'Best match (s)', 'TEST PREP passed', 'Last studied']];
+  var rows = [['Student', 'Period', 'Email', 'Learn mastered', 'Cards', 'Mastered %', 'Best test %', 'Best match (s)', 'TEST PREP passed', 'Last studied']];
   rows_('Members').filter(function (m) { return m.classId === a.classId; })
-    .sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; })
+    .sort(byPeriodName_)
     .forEach(function (m) {
       var p = prog[m.email] || {}, mas = Number(p.mastered) || 0;
-      rows.push([m.name, m.email, String(mas), String(total), String(total ? Math.round(100 * mas / total) : 0),
+      rows.push([m.name, m.period || '', m.email, String(mas), String(total), String(total ? Math.round(100 * mas / total) : 0),
         p.testBest || '', p.matchBest || '', p.prepPassed === '1' ? 'yes' : '', p.updated || '']);
     });
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -766,7 +806,7 @@ function savePauses_(change) {
   if (!window.__demoFresh) return;
   var keep = window.__demoWho;
   function as(k, fn) { window.__demoWho = k; window._cache = {}; try { return fn(); } finally { window.__demoWho = keep; window._cache = {}; } }
-  var td = as('teacher', function () { saveClass({ name: 'Period 2 Marine Biology' }); return saveClass({ name: 'Period 4 Biology' }); });
+  var td = as('teacher', function () { saveClass({ name: 'Marine Biology', periods: '1, 2' }); return saveClass({ name: 'Biology', periods: '4, 5' }); });
   var p2 = td.classes[0], p4 = td.classes[1];
   var kelp = as('teacher', function () {
     return saveSet({ title: 'Kelp forest vocabulary', description: 'Sample set for the demo.', folder: 'Marine Biology', termLang: 'en', defLang: 'en', cards: [
@@ -802,13 +842,13 @@ function savePauses_(change) {
     setAssignDates(p2.classId, kelp.setId, { opens: '', closes: day(12, '15:30'), report: day(11) });
   });
   as('maria', function () {
-    joinClass(p2.code, 'Maria Lopez');
+    joinClass(p2.code, 'Maria Lopez', '2');
     var s = getSet(kelp.setId), learn = {};
     s.cards.slice(0, 7).forEach(function (c, i) { learn[c.cardId] = i < 5 ? 2 : 1; });
     saveProgress(kelp.setId, { learn: learn, starred: [], matchBest: 24.6, testBest: 90, prepPassed: true });
   });
   as('bao', function () {
-    joinClass(p2.code, 'Bao Tran');
+    joinClass(p2.code, 'Bao Tran', '1');
     var s = getSet(kelp.setId), learn = {};
     s.cards.slice(0, 3).forEach(function (c) { learn[c.cardId] = 2; });
     saveProgress(kelp.setId, { learn: learn, matchBest: 31.2 });
@@ -1148,7 +1188,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 2;              // must match VERSION in Code.gs
+var VERSION = 3;              // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -1287,7 +1327,14 @@ var T = {
   quizOnly: ["Quiz cards only ({n})", "Solo tarjetas del examen ({n})", "Chỉ thẻ kiểm tra ({n})"],
   allCardsBtn: ["All cards ({n})", "Todas las tarjetas ({n})", "Tất cả thẻ ({n})"],
   quizNote: ["Test, Quick check and TEST PREP use the {n} quiz cards.", "El examen, la revisión rápida y la PRÁCTICA usan las {n} tarjetas del examen.", "Kiểm tra, Kiểm tra nhanh và ÔN THI dùng {n} thẻ kiểm tra."],
-  quizTag: ["On the quiz", "En el examen", "Có trong bài kiểm tra"]
+  quizTag: ["On the quiz", "En el examen", "Có trong bài kiểm tra"],
+  // v3: periods
+  whatPeriod: ["What period are you in?", "¿En qué periodo estás?", "Bạn học tiết mấy?"],
+  periodN: ["Period {p}", "Periodo {p}", "Tiết {p}"],
+  changePeriod: ["Change period", "Cambiar periodo", "Đổi tiết"],
+  pickPeriod: ["Pick your period", "Elige tu periodo", "Chọn tiết học"],
+  periodSaved: ["Saved: Period {p}", "Guardado: Periodo {p}", "Đã lưu: Tiết {p}"],
+  periodHelp: ["You can change this later.", "Puedes cambiarlo después.", "Bạn có thể đổi sau."]
 };
 
 /* =================================================================
@@ -1489,7 +1536,9 @@ function viewHome() {
     '<button class="btn ghost small" data-act="refresh">↻ ' + t('refresh') + '</button>' +
     '<button class="btn ghost small" data-act="showJoin">+ ' + t('joinAnother') + '</button></div>';
   st.classes.forEach(function (c) {
-    h += '<section class="panel"><h2 style="margin-top:0">' + esc(c.name) + '</h2>';
+    h += '<section class="panel"><div class="row" style="margin-bottom:8px"><h2 style="margin:0;flex:1">' + esc(c.name) + '</h2>' +
+      (c.periods && c.periods.length ? '<button class="btn ' + (c.period ? 'ghost' : 'prep-btn') + ' small" data-act="changePeriod" data-id="' + esc(c.classId) + '" aria-label="' + esc(t('changePeriod')) + '">' +
+        (c.period ? esc(t('periodN', { p: c.period })) + ' ✎' : '⚠ ' + t('pickPeriod')) + '</button>' : '') + '</div>';
     if (c.pausedUntil) { h += '<p class="paused-msg">⏸ ' + t('pausedUntil', { d: fmtDate(c.pausedUntil) }) + '</p></section>'; return; }
     if (!c.sets.length) h += '<p class="muted">' + t('noSets') + '</p>';
     var groups = groupByFolder(c.sets), showHeads = groups.length > 1 || (groups[0] && groups[0].folder);
@@ -1512,8 +1561,20 @@ function viewHome() {
   return h + '</main>';
 }
 
+function periodButtons(list, act, current) {
+  return '<div class="opts" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr))">' + list.map(function (p) {
+    return '<button class="opt" style="justify-content:center;font-size:1.2rem' + (p === current ? ';border-color:var(--teal);background:var(--teal-soft)' : '') + '" data-act="' + act + '" data-p="' + esc(p) + '"' +
+      (p === current ? ' aria-pressed="true"' : '') + '>' + esc(t('periodN', { p: p })) + '</button>';
+  }).join('') + '</div>';
+}
 function viewJoin() {
   var st = (S.boot && S.boot.student) || { name: '', classes: [] };
+  var js = S.joinStep;
+  if (js) {
+    return '<main class="wrap"><div class="panel" style="max-width:560px;margin:20px auto"><button class="btn ghost small" data-act="joinBack">← ' + t('back') + '</button>' +
+      '<h1>' + esc(js.className) + '</h1><h2>' + t('whatPeriod') + ' ' + sayBtn(t('whatPeriod'), S.lang) + '</h2>' + periodButtons(js.periods, 'joinPeriod') +
+      '<p class="muted">' + t('periodHelp') + '</p><p class="err" id="joinErr" role="alert"></p></div></main>';
+  }
   return '<main class="wrap"><div class="panel" style="max-width:560px;margin:20px auto">' +
     (st.classes.length ? '<button class="btn ghost small" data-act="home">← ' + t('back') + '</button>' : '') +
     '<h1>' + t('joinClass') + ' ' + sayBtn(t('joinHelp'), S.lang) + '</h1><p>' + t('joinHelp') + '</p>' +
@@ -2027,7 +2088,7 @@ function prepPassed() {
   S.prog.prepPassed = true; queueSave(true); syncTile();
   p.active = false; S.prep = null; render();
   confetti();
-  S.cert = { name: S.setData.name || '', period: S.setData.className || '', score: score };
+  S.cert = { name: S.setData.name || '', period: S.setData.period ? 'Period ' + S.setData.period + (S.setData.className ? ' · ' + S.setData.className : '') : (S.setData.className || ''), score: score };
   modal('<h2>🎉 ' + t('prepPass') + '</h2>' +
     '<div class="row"><label class="field" style="flex:1"><span>' + t('certName') + '</span><input id="certName" value="' + esc(S.cert.name) + '" maxlength="60"></label>' +
     '<label class="field" style="flex:1"><span>' + t('certPeriod') + '</span><input id="certPeriod" value="' + esc(S.cert.period) + '" maxlength="60"></label></div>' +
@@ -2099,14 +2160,14 @@ function viewTeacher() {
     '<button role="tab" data-act="tTab" data-v="sets" aria-selected="' + (tab === 'sets') + '">Study sets</button></div>';
   if (tab === 'classes') {
     var live = td.classes.filter(function (c) { return !c.archived; }), old = td.classes.filter(function (c) { return c.archived; });
-    h += '<form class="panel row" data-form="newClass"><label class="field" style="flex:1;margin:0"><span>New class</span><input name="name" placeholder="e.g. Period 2 Marine Biology" maxlength="80" required></label>' +
+    h += '<form class="panel row" data-form="newClass"><label class="field" style="flex:1;margin:0"><span>New class (one per course; periods go inside it)</span><input name="name" placeholder="e.g. Marine Biology" maxlength="80" required></label>' +
       '<button class="btn" type="submit" style="align-self:flex-end">+ Create class</button></form>';
     if (!live.length) h += '<p class="muted">No classes yet. Create one above; you will get a code for students.</p>';
     live.forEach(function (c) {
       var n = td.assign.filter(function (a) { return a.classId === c.classId && setById(a.setId) && !setById(a.setId).archived; }).length;
       var paused = td.pauses && (td.pauses[c.classId] || td.pauses.ALL);
       h += '<div class="list-row"><div class="grow"><strong>' + esc(c.name) + '</strong>' + (paused ? ' <span class="st closed">⏸ closed</span>' : '') +
-        '<br><span class="muted">Code <strong style="letter-spacing:.1em">' + esc(c.code) + '</strong> · ' + c.students + ' students · ' + n + ' sets</span></div>' +
+        '<br><span class="muted">Code <strong style="letter-spacing:.1em">' + esc(c.code) + '</strong> · ' + (c.periods ? 'Periods ' + esc(c.periods) + ' · ' : '') + c.students + ' students · ' + n + ' sets</span></div>' +
         '<button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
     });
     if (old.length) h += '<details class="panel"><summary>Archived classes (' + old.length + ')</summary>' + old.map(function (c) {
@@ -2161,7 +2222,9 @@ function viewClass() {
     '<div class="panel"><div class="row"><div style="flex:1"><div class="muted">Class code</div><div class="code-show">' + esc(c.code) + '</div></div>' +
     '<button class="btn" data-act="projectCode">⛶ Show code on projector</button><button class="btn ghost small" data-act="newCode">New code</button></div>' +
     '<p>Students: open the link below, sign in with their school Google account, tap <strong>Join a class</strong> and type the code.</p>' +
-    '<div class="row"><input readonly value="' + esc(url) + '" id="appUrl" style="flex:1" aria-label="Study Hub link"><button class="btn ghost small" data-act="copyUrl">Copy link</button></div></div>';
+    '<div class="row"><input readonly value="' + esc(url) + '" id="appUrl" style="flex:1" aria-label="Study Hub link"><button class="btn ghost small" data-act="copyUrl">Copy link</button></div>' +
+    '<form class="row" data-form="periods" style="margin-top:12px"><label class="field" style="flex:1;margin:0"><span>Periods in this class (students pick one when they join; they can change it later)</span>' +
+    '<input name="periods" value="' + esc(c.periods) + '" placeholder="e.g. 1, 2" maxlength="80"></label><button class="btn ghost small" type="submit" style="align-self:flex-end">Save periods</button></form></div>';
   h += pauseBarHTML(c.classId);
   h += '<h2>Study sets for this class</h2><p class="muted">Tick a set to give it to this class. Dates are optional: leave Opens empty to open now, Closes empty to keep it open. After it closes, students no longer see it.</p>';
   var sets = tData().sets.filter(function (s) { return !s.archived; });
@@ -2190,10 +2253,24 @@ function viewClass() {
   if (!r) h += '<p class="muted">Loading progress…</p>';
   else if (!r.students.length) h += '<p class="muted">No students yet. Share the link and code above.</p>';
   else {
-    h += '<p class="muted">Each set shows: Learn mastered · 🏆 TEST PREP passed · best Test score · best Match time. <button class="btn ghost small" data-act="openClass" data-id="' + esc(c.classId) + '">↻ Refresh</button></p>' +
-      '<div class="table-wrap"><table class="report"><thead><tr><th>Student</th>' + r.sets.map(function (s) { return '<th>' + esc(s.title) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>';
-    r.students.forEach(function (st) {
-      h += '<tr><td><strong>' + esc(st.name) + '</strong><br><small class="muted">' + esc(st.email) + '</small></td>' + r.sets.map(function (s) {
+    // Filter by period: All · Period 1 · Period 2 ...
+    var pf = S.repPeriod || '', plist = r.periods.slice();
+    r.students.forEach(function (st) { if (st.period && plist.indexOf(st.period) < 0) plist.push(st.period); });
+    if (pf && plist.indexOf(pf) < 0 && pf !== '?') pf = '';
+    var noPer = r.students.filter(function (st) { return !st.period; }).length;
+    h += '<div class="tools"><span class="lbl">Show:</span><div class="seg light" role="group">' +
+      '<button data-act="repPeriod" data-v="" aria-pressed="' + !pf + '">All (' + r.students.length + ')</button>' +
+      plist.map(function (x) { var n = r.students.filter(function (st) { return st.period === x; }).length;
+        return '<button data-act="repPeriod" data-v="' + esc(x) + '" aria-pressed="' + (pf === x) + '">Period ' + esc(x) + ' (' + n + ')</button>'; }).join('') +
+      (noPer ? '<button data-act="repPeriod" data-v="?" aria-pressed="' + (pf === '?') + '">No period (' + noPer + ')</button>' : '') + '</div>' +
+      '<button class="btn ghost small" data-act="openClass" data-id="' + esc(c.classId) + '">↻ Refresh</button></div>' +
+      '<p class="muted">Each set shows: Learn mastered · 🏆 TEST PREP passed · best Test score · best Match time.</p>' +
+      '<div class="table-wrap"><table class="report"><thead><tr><th>Student</th><th>Period</th>' + r.sets.map(function (s) { return '<th>' + esc(s.title) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>';
+    r.students.filter(function (st) { return !pf || (pf === '?' ? !st.period : st.period === pf); }).forEach(function (st) {
+      var opts = plist.indexOf(st.period) < 0 && st.period ? plist.concat([st.period]) : plist;
+      h += '<tr><td><strong>' + esc(st.name) + '</strong><br><small class="muted">' + esc(st.email) + '</small></td>' +
+        '<td><select data-act-change="setStudentPeriod" data-email="' + esc(st.email) + '" aria-label="Period for ' + esc(st.name) + '" style="min-width:80px">' +
+        '<option value="">—</option>' + opts.map(function (x) { return '<option' + (x === st.period ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></td>' + r.sets.map(function (s) {
         var p = st.cells[s.setId];
         if (!p) return '<td class="muted">—</td>';
         var m = pct(p.mastered, s.count);
@@ -2363,7 +2440,7 @@ var ACT = {
     S.view = S.boot && S.boot.isTeacher ? 'teacher' : (S.boot && S.boot.student.classes.length ? 'home' : 'join'); render();
   },
   refresh: function () { start(); },
-  showJoin: function () { S.view = 'join'; render(); S.afterRender = null; var i = document.querySelector('[name=code]'); if (i) i.focus(); },
+  showJoin: function () { S.joinStep = null; S.view = 'join'; render(); S.afterRender = null; var i = document.querySelector('[name=code]'); if (i) i.focus(); },
   openSet: function (el) { openSet(el.getAttribute('data-id')); },
   leaveSet: function () {
     if (S.savePending) { clearTimeout(S.saveTm); doSave(); }
@@ -2466,6 +2543,28 @@ var ACT = {
       closeModal(); tCall('deleteSet', [id]);
     }, 'bad');
   },
+  // v3: periods
+  joinBack: function () { S.joinStep = null; render(); },
+  joinPeriod: function (el) {
+    var js = S.joinStep, per = el.getAttribute('data-p');
+    document.querySelectorAll('[data-act=joinPeriod]').forEach(function (b) { b.disabled = true; });
+    callRetry('joinClass', [js.code, js.name, per]).then(function (r) {
+      if (!r.ok) { S.joinStep = null; render(); var e = $('#joinErr'); if (e) e.textContent = t('badCode'); return; }
+      S.joinStep = null; S.boot.student = r.student; S.view = 'home'; render(); toast(t('joined', { c: r.className }) + ' · ' + t('periodN', { p: per }));
+    }).catch(function (x) { render(); toast(errText(x)); });
+  },
+  changePeriod: function (el) {
+    var c = S.boot.student.classes.filter(function (x) { return x.classId === el.getAttribute('data-id'); })[0];
+    S.periodClass = c.classId;
+    modal('<h2>' + esc(c.name) + ': ' + t('whatPeriod') + '</h2>' + periodButtons(c.periods, 'pickPeriod', c.period) +
+      '<div class="row" style="margin-top:14px"><button class="btn ghost" data-act="closeModal">' + t('close') + '</button></div>');
+  },
+  pickPeriod: function (el) {
+    var per = el.getAttribute('data-p');
+    callRetry('setPeriod', [S.periodClass, per]).then(function (st) { S.boot.student = st; closeModal(); render(); toast(t('periodSaved', { p: per })); })
+      .catch(function (x) { toast(errText(x)); });
+  },
+  repPeriod: function (el) { S.repPeriod = el.getAttribute('data-v'); render(); },
   // v2: pause, folders, reports, quiz ticks
   pauseAsk: function () {
     var opts = tData().classes.filter(function (c) { return !c.archived; }).map(function (c) {
@@ -2535,6 +2634,7 @@ document.addEventListener('submit', function (e) {
     var btn = form.querySelector('button[type=submit]'); btn.disabled = true; err.textContent = '';
     callRetry('joinClass', [code, name]).then(function (r) {
       btn.disabled = false;
+      if (r.error === 'NEED_PERIOD') { S.joinStep = { code: code, name: name, periods: r.periods, className: r.className }; render(); return; }
       if (!r.ok) { err.textContent = t(r.error === 'NO_NAME' ? 'noName' : 'badCode'); return; }
       S.boot.student = r.student; S.view = 'home'; render(); toast(t('joined', { c: r.className }));
     }).catch(function (x) { btn.disabled = false; err.textContent = errText(x); });
@@ -2565,6 +2665,9 @@ document.addEventListener('submit', function (e) {
   } else if (kind === 'renameFolder') {
     var oldF = form.getAttribute('data-old'), newF = get('name').trim();
     closeModal(); tCall('renameFolder', [oldF, newF]);
+  } else if (kind === 'periods') {
+    var c3 = tData().classes.filter(function (x) { return x.classId === S.classId; })[0];
+    tCall('saveClass', [{ classId: S.classId, name: c3.name, periods: get('periods') }], function () { openClass(S.classId); toast('Periods saved ✓'); });
   } else if (kind === 'newClass') {
     var nm = get('name').trim(); if (!nm) return;
     tCall('saveClass', [{ name: nm }]);
@@ -2599,7 +2702,13 @@ function onField(e) {
   }
 }
 document.addEventListener('input', onField);
-document.addEventListener('change', function (e) { if (e.target.tagName === 'SELECT' || e.target.type === 'radio' || e.target.type === 'checkbox' || /date/.test(e.target.type)) onField(e); });
+document.addEventListener('change', function (e) {
+  if (e.target.getAttribute && e.target.getAttribute('data-act-change') === 'setStudentPeriod') {
+    var sel = e.target;
+    callRetry('setPeriod', [S.classId, sel.value, sel.getAttribute('data-email')]).then(function (r) { S.report = r; render(); toast('Period saved ✓'); })
+      .catch(function (x) { toast(errText(x)); });
+    return;
+  } if (e.target.tagName === 'SELECT' || e.target.type === 'radio' || e.target.type === 'checkbox' || /date/.test(e.target.type)) onField(e); });
 
 $('#edFile').addEventListener('change', function () { if (this.files[0] && S.edImgRow != null) uploadImage(S.edImgRow, this.files[0]); });
 // Paste a picture straight into a card (Ctrl+V while a card's box is selected)

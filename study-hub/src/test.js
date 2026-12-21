@@ -40,7 +40,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   await page.click('[data-form=newClass] button');
   await page.waitForSelector('.list-row:has-text("Period 5 Biology")');
   ok(true, 'created a class');
-  await page.click('.list-row:has-text("Period 2 Marine Biology") >> text=Open');
+  await page.click('.list-row:has-text("Marine Biology") >> text=Open');
   await page.waitForSelector('table.report');
   ok(await page.locator('table.report >> text=Maria Lopez').isVisible(), 'class report shows Maria');
   ok((await page.locator('table.report td:has-text("🏆")').count()) === 1, 'Maria shows TEST PREP trophy');
@@ -206,7 +206,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   for (let i = 0; i < 10; i++) { await answerOpt(map); if (i < 9) await page.click('#prepNext'); else await page.click('#prepNext'); }
   await page.waitForSelector('#certImg[src^="data:image/png"]');
   ok(await page.locator('.modal:has-text("You passed TEST PREP!")').isVisible(), 'TEST PREP 10/10 → certificate pop-up');
-  ok((await page.inputValue('#certName')) === 'Maria Lopez' && (await page.inputValue('#certPeriod')) === 'Period 2 Marine Biology', 'certificate prefilled with name + class');
+  ok((await page.inputValue('#certName')) === 'Maria Lopez' && (await page.inputValue('#certPeriod')) === 'Period 2 · Marine Biology', 'certificate prefilled with name + class');
   await page.click('[data-act=copyCert]'); await page.waitForTimeout(400);
   ok((await page.locator('#certMsg').innerText()).length > 5, 'copy certificate gives a message: ' + await page.locator('#certMsg').innerText());
   await page.locator('#certImg').screenshot({ path: path.join(__dirname, 'shot-cert.png') });
@@ -232,7 +232,14 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   ok(true, 'bad code shows friendly error');
   const code = await page.evaluate(() => window.__demoDB().sheets.Classes[1][2]);
   await page.fill('[name=code]', code.toLowerCase()); await page.click('button[type=submit]');
+  await page.waitForSelector('h2:has-text("What period are you in?")');
+  ok((await page.locator('[data-act=joinPeriod]').allInnerTexts()).join(',') === 'Period 1,Period 2', 'join asks for period (1 or 2)');
+  await page.click('[data-act=joinPeriod][data-p="1"]');
   await page.waitForSelector('h1:has-text("My classes")');
+  ok(/Period 1/.test(await page.locator('[data-act=changePeriod]').innerText()), 'home shows "Period 1 ✎"');
+  await page.click('[data-act=changePeriod]'); await page.click('[data-act=pickPeriod][data-p="2"]');
+  await page.waitForSelector('[data-act=changePeriod]:has-text("Period 2")');
+  ok((await page.evaluate(() => window.__demoDB().sheets.Members.slice(1).find(r => r[2] === 'Alex Kim')[4])) === '2', 'student changed period to 2 (saved in Sheet)');
   ok(await page.locator('.set-tile:has-text("Kelp")').isVisible(), 'lowercase code works; student sees sets');
   // student cannot call teacher functions
   const denied = await page.evaluate(() => new Promise(r => google.script.run.withSuccessHandler(() => r('allowed')).withFailureHandler(e => r(e.message)).classReport('x')));

@@ -27,18 +27,23 @@
  *  - Pause button: close Study Hub for one class or all classes for N hours
  *    (_Settings "pause"). It turns back on by itself.
  *
+ * v3 ADDED
+ *  - One class per course (e.g. "Marine Biology") with periods inside it.
+ *    Classes.periods = "1, 2"; students pick their period when they join
+ *    (Members.period) and can change it later; the teacher can fix it too.
+ *
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 2;
+var VERSION = 3;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
 // (missing header names are filled in automatically).
 var TABS = {
   '_Settings': ['key', 'value'],
-  'Classes':   ['classId', 'name', 'code', 'created', 'archived'],
-  'Members':   ['classId', 'email', 'name', 'joined'],
+  'Classes':   ['classId', 'name', 'code', 'created', 'archived', 'periods'],
+  'Members':   ['classId', 'email', 'name', 'joined', 'period'],
   'Sets':      ['setId', 'title', 'description', 'termLang', 'defLang', 'updated', 'archived', 'folder'],
   'Cards':     ['setId', 'cardId', 'order', 'term', 'definition', 'imageId', 'quiz'],
   'Assign':    ['classId', 'setId', 'assigned', 'opens', 'closes', 'report', 'reported'],
@@ -213,6 +218,10 @@ function pausedUntil_(classId, pauses) {
   var a = pauses.ALL || '', b = pauses[classId] || '';
   return a > b ? a : b;
 }
+// "1, 2, 4" -> ['1', '2', '4'] (the periods students can pick for this class)
+function periodsOf_(c) {
+  return String((c && c.periods) || '').split(/[,;]+/).map(function (x) { return x.trim().slice(0, 10); }).filter(String).slice(0, 12);
+}
 // 'soon' (before opens), 'open', or 'closed' (after closes)
 function assignState_(a, now) {
   if (a.opens && now < a.opens) return 'soon';
@@ -235,8 +244,9 @@ function studentData_(email) {
     name: mine.length ? mine[mine.length - 1].name : '',
     classes: classes.map(function (c) {
       var until = pausedUntil_(c.classId, pauses);
+      var me = mine.filter(function (r) { return r.classId === c.classId; })[0] || {};
       return {
-        classId: c.classId, name: c.name, pausedUntil: until,
+        classId: c.classId, name: c.name, pausedUntil: until, period: me.period || '', periods: periodsOf_(c),
         sets: until ? [] : assign.filter(function (a) { return a.classId === c.classId && sets[a.setId] && assignState_(a, now) !== 'closed'; })
           .map(function (a) {
             var s = sets[a.setId], sum = summary_(prog[a.setId]);
@@ -258,7 +268,7 @@ function teacherData_() {
   return {
     now: nowLocal_(), autoReports: auto, pauses: pauses_(),
     classes: rows_('Classes').map(function (c) {
-      return { classId: c.classId, name: c.name, code: c.code, archived: !!c.archived,
+      return { classId: c.classId, name: c.name, code: c.code, archived: !!c.archived, periods: c.periods || '',
         students: members.filter(function (m) { return m.classId === c.classId; }).length };
     }),
     sets: rows_('Sets').map(function (s) {
@@ -306,7 +316,8 @@ function getSet(setId) {
   return {
     set: { setId: set.setId, title: set.title, description: set.description, termLang: set.termLang || 'en', defLang: set.defLang || 'en', folder: set.folder || '' },
     cards: cards, images: images, progress: p ? parse_(p.data) : {},
-    name: mine.length ? mine[mine.length - 1].name : '', className: cls ? cls.name : ''
+    name: mine.length ? mine[mine.length - 1].name : '', className: cls ? cls.name : '',
+    period: cls ? (mine.filter(function (r) { return r.classId === cls.classId; })[0] || {}).period || '' : ''
   };
 }
 
@@ -346,19 +357,42 @@ function saveProgress(setId, data) {
 /* ================================================================
  * JOINING A CLASS (students)
  * ================================================================ */
-function joinClass(code, name) {
+// Step 1: code + name. If the class has periods, the page then asks "What period?"
+// and calls again with the period (error NEED_PERIOD carries the choices).
+function joinClass(code, name, period) {
   var m = needUser_();
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   name = clip_(name, 60);
   if (!name) return { ok: false, error: 'NO_NAME' };
   var cls = rows_('Classes').filter(function (c) { return c.code === code && !c.archived; })[0];
   if (!code || !cls) return { ok: false, error: 'BAD_CODE' };
+  var periods = periodsOf_(cls);
+  period = clip_(period, 10);
+  if (periods.length && periods.indexOf(period) < 0) return { ok: false, error: 'NEED_PERIOD', periods: periods, className: cls.name };
   locked_(function () {
     var row = rows_('Members').filter(function (r) { return r.classId === cls.classId && r.email === m.email; })[0];
-    if (row) { row.name = name; update_('Members', row); }
-    else add_('Members', { classId: cls.classId, email: m.email, name: name, joined: now_() });
+    if (row) { row.name = name; row.period = period; update_('Members', row); }
+    else add_('Members', { classId: cls.classId, email: m.email, name: name, joined: now_(), period: period });
   });
   return { ok: true, className: cls.name, student: studentData_(m.email) };
+}
+
+// A student changes their own period; the teacher can change anyone's (pass email).
+function setPeriod(classId, period, email) {
+  var m = needUser_();
+  var who = m.email;
+  if (email && email !== m.email) { needTeacher_(); who = String(email); }
+  var cls = rows_('Classes').filter(function (c) { return c.classId === classId; })[0];
+  if (!cls) throw new Error('Class not found.');
+  period = clip_(period, 10);
+  var periods = periodsOf_(cls);
+  if (periods.length && periods.indexOf(period) < 0) throw new Error('Please pick one of the periods.');
+  locked_(function () {
+    var row = rows_('Members').filter(function (r) { return r.classId === classId && r.email === who; })[0];
+    if (!row) throw new Error('Not in this class.');
+    row.period = period; update_('Members', row);
+  });
+  return who === m.email && !m.isTeacher ? studentData_(m.email) : classReport(classId);
 }
 
 /* ================================================================
@@ -380,8 +414,9 @@ function saveClass(c) {
   if (!name) throw new Error('Please type a class name.');
   locked_(function () {
     var row = c.classId && rows_('Classes').filter(function (x) { return x.classId === c.classId; })[0];
-    if (row) { row.name = name; update_('Classes', row); }
-    else add_('Classes', { classId: newId_(), name: name, code: newCode_(), created: now_(), archived: '' });
+    var periods = c.periods == null ? null : periodsOf_({ periods: c.periods }).join(', ');
+    if (row) { row.name = name; if (periods !== null) row.periods = periods; update_('Classes', row); }
+    else add_('Classes', { classId: newId_(), name: name, code: newCode_(), created: now_(), archived: '', periods: periods !== null ? periods : '1, 2, 3, 4, 5, 6, 7' });
   });
   return teacherData_();
 }
@@ -425,6 +460,12 @@ function setAssigned(classId, setId, on) {
   return teacherData_();
 }
 
+// Sort students by period (1, 2, 10 in number order), then by name.
+function byPeriodName_(a, b) {
+  var pa = a.period || '~', pb = b.period || '~';
+  if (pa !== pb) return (isNaN(pa) || isNaN(pb)) ? (pa < pb ? -1 : 1) : Number(pa) - Number(pb);
+  return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+}
 // Progress table for one class: every student x every assigned set.
 function classReport(classId) {
   needTeacher_();
@@ -433,17 +474,16 @@ function classReport(classId) {
   var setIds = rows_('Assign').filter(function (a) { return a.classId === classId; }).map(function (a) { return a.setId; });
   var sets = rows_('Sets').filter(function (s) { return setIds.indexOf(s.setId) >= 0 && !s.archived; });
   var counts = cardCounts_();
-  var students = rows_('Members').filter(function (r) { return r.classId === classId; })
-    .sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+  var students = rows_('Members').filter(function (r) { return r.classId === classId; }).sort(byPeriodName_);
   var prog = {};
   rows_('Progress').forEach(function (p) { prog[p.email + '|' + p.setId] = p; });
   return {
-    classId: classId, name: cls.name, code: cls.code,
+    classId: classId, name: cls.name, code: cls.code, periods: periodsOf_(cls),
     sets: sets.map(function (s) { return { setId: s.setId, title: s.title, count: counts[s.setId] || 0 }; }),
     students: students.map(function (st) {
       var cells = {};
       sets.forEach(function (s) { var p = prog[st.email + '|' + s.setId]; if (p) cells[s.setId] = summary_(p); });
-      return { email: st.email, name: st.name, joined: st.joined, cells: cells };
+      return { email: st.email, name: st.name, period: st.period || '', joined: st.joined, cells: cells };
     })
   };
 }
@@ -568,12 +608,12 @@ function snapshot_(a) {
   if (!cls || !set) return '';
   var total = cardCounts_()[a.setId] || 0, prog = {};
   rows_('Progress').forEach(function (p) { if (p.setId === a.setId) prog[p.email] = p; });
-  var rows = [['Student', 'Email', 'Learn mastered', 'Cards', 'Mastered %', 'Best test %', 'Best match (s)', 'TEST PREP passed', 'Last studied']];
+  var rows = [['Student', 'Period', 'Email', 'Learn mastered', 'Cards', 'Mastered %', 'Best test %', 'Best match (s)', 'TEST PREP passed', 'Last studied']];
   rows_('Members').filter(function (m) { return m.classId === a.classId; })
-    .sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; })
+    .sort(byPeriodName_)
     .forEach(function (m) {
       var p = prog[m.email] || {}, mas = Number(p.mastered) || 0;
-      rows.push([m.name, m.email, String(mas), String(total), String(total ? Math.round(100 * mas / total) : 0),
+      rows.push([m.name, m.period || '', m.email, String(mas), String(total), String(total ? Math.round(100 * mas / total) : 0),
         p.testBest || '', p.matchBest || '', p.prepPassed === '1' ? 'yes' : '', p.updated || '']);
     });
   var ss = SpreadsheetApp.getActiveSpreadsheet();

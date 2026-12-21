@@ -19,7 +19,7 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   const call = (fn, ...args) => page.evaluate(([fn, args]) => new Promise(r => google.script.run.withSuccessHandler(x => r({ ok: x })).withFailureHandler(e => r({ err: e.message }))[fn](...args)), [fn, args]);
 
   await page.goto(URL); await page.evaluate(() => window.__demoReset()); await go('teacher');
-  ok(/version 2 · server v2 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 2 match ✓');
+  ok(/version 3 · server v3 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 3 match ✓');
 
   // ---- folders ----
   await page.click('[data-act=tTab][data-v=sets]');
@@ -46,9 +46,26 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   ok((await page.inputValue('[data-ed=folder]')) === 'Marine Biology' && await page.isChecked('[data-ed=quiz][data-i="0"]') && !(await page.isChecked('[data-ed=quiz][data-i="1"]')), 'editor reopens with folder and quiz ticks');
   await page.click('text=Cancel');
 
+  // ---- periods (v3) ----
+  await page.click('[data-act=tTab][data-v=classes]');
+  ok(/Periods 1, 2/.test(await page.locator('.list-row:has-text("Marine Biology")').innerText()), 'dashboard shows class periods');
+  await page.click('.list-row:has-text("Marine Biology") >> text=Open'); await page.waitForSelector('table.report');
+  ok((await page.locator('table.report th').nth(1).innerText()) === 'Period', 'report has a Period column');
+  await page.click('[data-act=repPeriod][data-v="2"]');
+  ok((await page.locator('table.report tbody tr').count()) === 1 && /Maria/.test(await page.locator('table.report tbody').innerText()), 'filter Period 2 shows only Maria');
+  await page.click('[data-act=repPeriod][data-v=""]');
+  ok(/Bao[\s\S]*Maria/.test(await page.locator('table.report tbody').innerText()), 'sorted by period: Bao (1) before Maria (2)');
+  await page.fill('[data-form=periods] input', '1, 2, 3'); await page.click('[data-form=periods] button');
+  await page.waitForSelector('[data-act=repPeriod][data-v="3"]');
+  ok(true, 'teacher adds Period 3');
+  await page.selectOption('select[data-email^="bao"]', '3'); await page.waitForSelector('#toast:has-text("Period saved")');
+  ok((await page.evaluate(() => window.__demoDB().sheets.Members.slice(1).find(r => r[2] === 'Bao Tran')[4])) === '3', 'teacher moved Bao to Period 3');
+  await page.selectOption('select[data-email^="bao"]', '1'); await page.waitForTimeout(800);
+  await page.click('text=← Dashboard');
+
   // ---- dates ----
   await page.click('[data-act=tTab][data-v=classes]');
-  await page.click('.list-row:has-text("Period 2") >> text=Open');
+  await page.click('.list-row:has-text("Marine Biology") >> text=Open');
   await page.waitForSelector('table.report');
   const kelpBox = page.locator('.assign-box:has-text("Kelp forest")');
   ok((await kelpBox.locator('[name=closes]').inputValue()) === day(12, '15:30'), 'kelp shows its saved close date');
@@ -79,13 +96,13 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   await go('teacher'); // opening the dashboard runs report days that are due
   let d = await db();
   let reportTabs = Object.keys(d.sheets).filter(n => n.startsWith('Report '));
-  ok(reportTabs.length === 1 && /Period 2 Marine Biology - Kelp forest vocabulary/.test(reportTabs[0]), 'report day passed → snapshot tab made: ' + reportTabs[0]);
+  ok(reportTabs.length === 1 && / Marine Biology - Kelp forest vocabulary/.test(reportTabs[0]), 'report day passed → snapshot tab made: ' + reportTabs[0]);
   const rep = d.sheets[reportTabs[0]];
-  ok(rep.length === 3 && rep[1][0] === 'Bao Tran' && rep[2][0] === 'Maria Lopez' && rep[2][4] === '50' && rep[2][7] === 'yes', 'snapshot rows: Bao, Maria 50% mastered, TEST PREP yes');
+  ok(rep.length === 3 && rep[1][0] === 'Bao Tran' && rep[2][0] === 'Maria Lopez' && rep[1][1] === '1' && rep[2][1] === '2' && rep[2][5] === '50' && rep[2][8] === 'yes', 'snapshot rows: Bao (P1), Maria (P2) 50% mastered, TEST PREP yes');
   await go('teacher');
   d = await db();
   ok(Object.keys(d.sheets).filter(n => n.startsWith('Report ')).length === 1, 'snapshot is not made twice');
-  await page.click('.list-row:has-text("Period 2") >> text=Open'); await page.waitForSelector('table.report');
+  await page.click('.list-row:has-text("Marine Biology") >> text=Open'); await page.waitForSelector('table.report');
   ok(/Report snapshot saved/.test(await page.locator('.assign-box:has-text("Kelp forest")').innerText()), 'class page says snapshot saved');
   await page.locator('.assign-box:has-text("Kelp forest") [data-act=snapNow]').click();
   await page.waitForSelector('#toast:has-text("Saved as a new tab")');
@@ -132,10 +149,10 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   // ---- pause ----
   await go('teacher');
   await page.click('[data-act=pauseAsk]');
-  await page.selectOption('[data-form=pause] select', { label: 'Period 2 Marine Biology' });
+  await page.selectOption('[data-form=pause] select', { label: 'Marine Biology' });
   ok(/Opens again/.test(await page.locator('#pauseEnd').innerText()), 'pause pop-up shows when it opens again');
   await page.click('[data-form=pause] button[type=submit]');
-  await page.waitForSelector('.pause-bar:has-text("Period 2 Marine Biology closed until")');
+  await page.waitForSelector('.pause-bar:has-text("Marine Biology closed until")');
   ok(true, 'teacher sees red "closed until" bar');
   const pause = JSON.parse((await db()).sheets._Settings.find(r => r[0] === 'pause')[1]);
   const hrs = (Date.parse(Object.values(pause)[0]) - Date.now()) / 3600000;
@@ -156,7 +173,7 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   // ---- phone width ----
   await go('teacher');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.click('.list-row:has-text("Period 2") >> text=Open'); await page.waitForSelector('table.report');
+  await page.click('.list-row:has-text("Marine Biology") >> text=Open'); await page.waitForSelector('table.report');
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'class page with date boxes: no sideways scroll on phone');
   await page.screenshot({ path: path.join(__dirname, 'shot-dates-phone.png'), fullPage: false });
   await page.setViewportSize({ width: 1366, height: 768 });

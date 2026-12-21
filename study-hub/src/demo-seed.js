@@ -4,7 +4,7 @@
   if (!window.__demoFresh) return;
   var keep = window.__demoWho;
   function as(k, fn) { window.__demoWho = k; window._cache = {}; try { return fn(); } finally { window.__demoWho = keep; window._cache = {}; } }
-  var td = as('teacher', function () { saveClass({ name: 'Period 2 Marine Biology' }); return saveClass({ name: 'Period 4 Biology' }); });
+  var td = as('teacher', function () { saveClass({ name: 'Marine Biology', periods: '1, 2' }); return saveClass({ name: 'Biology', periods: '4, 5' }); });
   var p2 = td.classes[0], p4 = td.classes[1];
   var kelp = as('teacher', function () {
     return saveSet({ title: 'Kelp forest vocabulary', description: 'Sample set for the demo.', folder: 'Marine Biology', termLang: 'en', defLang: 'en', cards: [
@@ -40,13 +40,13 @@
     setAssignDates(p2.classId, kelp.setId, { opens: '', closes: day(12, '15:30'), report: day(11) });
   });
   as('maria', function () {
-    joinClass(p2.code, 'Maria Lopez');
+    joinClass(p2.code, 'Maria Lopez', '2');
     var s = getSet(kelp.setId), learn = {};
     s.cards.slice(0, 7).forEach(function (c, i) { learn[c.cardId] = i < 5 ? 2 : 1; });
     saveProgress(kelp.setId, { learn: learn, starred: [], matchBest: 24.6, testBest: 90, prepPassed: true });
   });
   as('bao', function () {
-    joinClass(p2.code, 'Bao Tran');
+    joinClass(p2.code, 'Bao Tran', '1');
     var s = getSet(kelp.setId), learn = {};
     s.cards.slice(0, 3).forEach(function (c) { learn[c.cardId] = 2; });
     saveProgress(kelp.setId, { learn: learn, matchBest: 31.2 });

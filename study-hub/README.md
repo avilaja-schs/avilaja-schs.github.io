@@ -4,6 +4,8 @@ A free, Quizlet-style study site for Mr. Avila's classes: classes with join code
 
 Version 2 adds: folders for sets, quiz cards (tick the cards that are on the quiz), open/close dates per class, a report day (saves a progress snapshot tab), and a button to close Study Hub for 36 hours.
 
+Version 3: one class per course (e.g. Marine Biology, Biology). Students pick their period when they join and can change it; the progress table has a Period column and filter.
+
 ## Two versions
 
 | | Where | Who it's for | Saves to |
@@ -19,7 +21,7 @@ The demo cannot sign students in or save their progress for the teacher. For cla
 3. Delete everything in `Code.gs`. Paste in all of `src/Code.gs`.
 4. Click **+** next to Files → **HTML**, name it `Index`. Delete what's there and paste in all of `src/Index.html`. Click Save.
 5. Click **Deploy → New deployment** → gear → **Web app**. **Execute as: Me**. **Who has access: Anyone within** your district. Click **Deploy**, then **Authorize**.
-6. Open the web app link. The bottom of the page should say "version 2 … match ✓".
+6. Open the web app link. The bottom of the page should say "version 3 … match ✓".
 7. In Apps Script, click ⚙️ **Project Settings** and check the **Time zone** is "(GMT-08:00) Pacific Time - Los Angeles". Open and close dates use this time zone.
 8. Optional: on the dashboard's Classes tab, click **Turn on** under "Automatic report snapshots" (Google asks you to allow it once).
 
