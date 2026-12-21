@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+// Fake google.script.run for testing outside Apps Script. Keeps "the Sheet" in memory.
+(function () {
+  const db = window.__db = {
+    classes: ['Period 1', 'Period 2', 'Period 4', 'Period 5'], items: {}, pics: {}, poll: null, votes: [],
+    groups: {
+      'Period 1': { cls: 'Period 1', day: new Date().toLocaleDateString('en-CA'), savedAt: new Date().toISOString(), roles: ['Protocol', 'Lead', 'Video/Material'],
+        groups: [{"label": "Group 1", "names": ["Ana G.", "Ben T.", "Carlos M."]}, {"label": "Group 2", "names": ["Dana L.", "Emi N.", "Farah K."]}, {"label": "Group 3", "names": ["Gabe R.", "Hoa P.", "Isaac W."]}, {"label": "Group 4", "names": ["Jada S.", "Khoa V.", "Luis A."]}, {"label": "Group 5", "names": ["Maya C.", "Nico F.", "Omar B."]}, {"label": "Group 6", "names": ["Priya D.", "Quinn H.", "Rosa J."]}, {"label": "Group 7", "names": ["Sam K.", "Tran L.", "Uma M."]}, {"label": "Group 8", "names": ["Victor O.", "Wen Q.", "Ximena R."]}, {"label": "Group 9", "names": ["Yusuf E.", "Zoe I.", "Bao N."]}] }
+    },
+    calls: [], fail: false
+  };
+  try { Object.assign(db.items, JSON.parse(sessionStorage.getItem('mockItems') || '{}')); Object.assign(db.pics, JSON.parse(sessionStorage.getItem('mockPics') || '{}')); } catch (e) {}
+  const persist = () => { try { sessionStorage.setItem('mockItems', JSON.stringify(db.items)); sessionStorage.setItem('mockPics', JSON.stringify(db.pics)); } catch (e) {} };
+  const today = new Date().toLocaleDateString('en-CA');
+  const api = {
+    getScreenData: () => ({ today, classes: db.classes, boards: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('class:')).map(([k, v]) => [k.slice(6), v])),
+      templates: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('tpl:')).map(([k, v]) => [k.slice(4), v])), settings: db.items.settings || null,
+      groups: db.groups, version: 1, appUrl: '' }),
+    saveScreenItem: (k, j) => { if (j.length > 400000) throw new Error('too big'); db.items[k] = j; persist(); return true; },
+    deleteScreenItem: (k) => { delete db.items[k]; return true; },
+    saveScreenPic: (d) => { const id = 'p' + Object.keys(db.pics).length + Date.now(); db.pics[id] = d; persist(); return id; },
+    getScreenPic: (id) => db.pics[id] || '',
+    getGroupsSnapshots: () => ({ today, groups: db.groups }),
+    openPoll: (p) => { db.poll = Object.assign({}, p, { open: true }); db.votes = []; return true; },
+    closePoll: () => { if (db.poll) db.poll.open = false; return true; },
+    getPollResults: (id, n) => { const c = Array(n || 6).fill(0); db.votes.filter((v) => v.id === id).forEach((v) => c[v.c]++); return c; },
+    getVotePoll: () => (db.poll && db.poll.open ? { id: db.poll.id, q: db.poll.q, opts: db.poll.opts } : null),
+    castVote: (id, dev, c) => { if (!db.poll || !db.poll.open || db.poll.id !== id) throw new Error('closed'); db.votes = db.votes.filter((v) => !(v.id === id && v.dev === dev)); db.votes.push({ id, dev, c }); return true; },
+    getAppUrl: () => 'https://script.google.com/macros/s/TEST/exec',
+    saveGroupsSnapshot: (s) => { db.groups[s.cls] = Object.assign({ savedAt: new Date().toISOString() }, s); return true; }
+  };
+  function runner(ok, fail) {
+    return new Proxy({}, { get(_, name) {
+      if (name === 'withSuccessHandler') return (f) => runner(f, fail);
+      if (name === 'withFailureHandler') return (f) => runner(ok, f);
+      return (...args) => setTimeout(() => {
+        db.calls.push(name);
+        try { if (db.fail) throw new Error('offline'); const r = api[name](...JSON.parse(JSON.stringify(args))); ok && ok(JSON.parse(JSON.stringify(r === undefined ? null : r))); }
+        catch (e) { fail && fail(e); }
+      }, 25);
+    } });
+  }
+  window.google = { script: { get run() { return runner(null, null); } } };
+})();
+
+// Preview note in the sidebar
+document.addEventListener('DOMContentLoaded', () => {
+  const n = document.createElement('p');
+  n.className = 'hint';
+  n.innerHTML = '<b>Preview with made-up names.</b> Changes last until you close this tab; nothing is saved to your Sheet.';
+  document.querySelector('.side-foot').prepend(n);
+});
+
+</script>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classroom Screen preview</title>
+<meta name="claude:search" content="A preview of a classroom projector screen like ClassroomScreen: a dark indigo board with a class sidebar, a tools bar of draggable widgets (text, pictures, countdown timer, stopwatch, clock, date, work symbols, QR codes, polls, lab groups) and several pages per class. Uses made-up sample names.">
+<!-- Same fonts as Class Picker: Fredoka for the clocks, Lexend for big words, Atkinson Hyperlegible for the rest. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@500;700;800&family=Fredoka:wght@500;600&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<!-- QR codes (if this can't load, the QR widget shows the link as big text instead) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* =========================================================================
+   COLORS & SIZES ("Twilight", same as Class Picker). Change these to restyle.
+   ========================================================================= */
+:root {
+  --bg: #1e1b3a;  --bg-deep: #151230;  --panel: #241f45;  --ink: #f1edff;  --muted: #b3aad6;
+  --line: rgba(241,237,255,.2);  --accent: #5eead4;  --accent-ink: #062b26;  --accent-soft: rgba(94,234,212,.14);
+  --card: #f6f3ff;  --card-ink: #1e1b3a;  --clock-bg: #120f28;
+  --digit-run: #5eead4;  --digit-last: #ffb03b;  --done: #f97316;  --done-ink: #1f0a00;
+  --focus: #fde68a;  --danger: #ffb4a8;
+  --name-font: "Lexend", "Atkinson Hyperlegible", Arial, sans-serif;
+  --clock-font: "Fredoka", "Lexend", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --side-w: 13.5rem;
+  --dock-h: 4.6rem;
+  --pager-w: 14.5rem;   /* room kept for the page arrows at the bottom right */
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg-deep); color: var(--ink); font: 16px/1.35 "Atkinson Hyperlegible", system-ui, sans-serif; overflow: hidden; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hidden { display: none !important; }
+
+/* ---------- Layout: sidebar | stage ---------- */
+.app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); height: 100vh; }
+.app.folded { grid-template-columns: 0 minmax(0, 1fr); }
+.app.folded #side { visibility: hidden; }
+
+/* ---------- Sidebar ---------- */
+#side { background: var(--bg-deep); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: .9rem;
+        padding: .8rem .7rem; overflow-y: auto; min-width: 0; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.side-head h1 { font: 800 1.05rem/1.2 var(--name-font); margin: 0; }
+.mono-label { display: block; font: 700 .72rem/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 .35rem; }
+.cls-list, .tpl-list, .tool-list { display: flex; flex-direction: column; gap: .3rem; }
+.cls-btn { text-align: left; border: 1.5px solid transparent; background: transparent; border-radius: .6rem; padding: .5rem .7rem; font-weight: 700; }
+.cls-btn:hover { background: rgba(255,255,255,.06); }
+.cls-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.tpl-item { display: flex; align-items: center; gap: .2rem; }
+.tpl-item .tpl-use { flex: 1; text-align: left; border: 1px solid var(--line); background: transparent; border-radius: .5rem; padding: .4rem .6rem; font-weight: 700; font-size: .92rem; }
+.tpl-item .tpl-use:hover { border-color: var(--ink); }
+.tpl-item .tpl-del { border: none; background: transparent; color: var(--muted); width: 2rem; height: 2rem; border-radius: 50%; }
+.tpl-item .tpl-del:hover, .tpl-item .tpl-del.armed { color: var(--danger); background: rgba(255,180,168,.12); }
+.tool { display: flex; align-items: center; gap: .5rem; border: none; background: transparent; border-radius: .5rem; padding: .45rem .6rem; text-align: left; font-weight: 700; text-decoration: none; color: var(--ink); }
+.tool:hover { background: rgba(255,255,255,.06); }
+.tool.armed { color: var(--danger); }
+.link-btn { border: none; background: none; padding: .2rem 0; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.side-foot { margin-top: auto; font-size: .78rem; color: var(--muted); }
+#saveState { font-weight: 700; }
+#saveState.bad { color: var(--danger); }
+.inline-form { display: flex; flex-direction: column; gap: .35rem; }
+.inline-form input { width: 100%; padding: .45rem .55rem; border-radius: .5rem; border: 1.5px solid var(--line); background: var(--panel); }
+.small-btn { border: 1.5px solid var(--line); background: transparent; border-radius: .5rem; padding: .35rem .7rem; font-weight: 700; }
+.small-btn.go { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.icon-btn { border: 1.5px solid var(--line); background: transparent; border-radius: .55rem; min-width: 2.3rem; height: 2.3rem; font-weight: 700; padding: 0 .5rem; }
+.icon-btn:hover { background: rgba(255,255,255,.08); }
+
+/* ---------- Stage + board ---------- */
+#stage { position: relative; overflow: hidden; min-width: 0; }
+/* The board stops above the tools bar (so the bar never covers a widget); with the bar hidden it fills the screen. */
+#board { position: absolute; inset: 0 0 var(--dock-h) 0; background: var(--bg) center / cover no-repeat; --u: 10px; }
+#board.drop-hover { outline: 6px dashed var(--accent); outline-offset: -10px; }
+#unfold { position: absolute; top: .6rem; left: .6rem; z-index: 9000; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 1.2rem; padding: 2rem; }
+
+/* ---------- Widgets ---------- */
+.w { position: absolute; min-width: 40px; min-height: 30px; }
+.w-body { position: absolute; inset: 0; border-radius: 1rem; overflow: hidden; container-type: size; }
+.w.sel .w-body { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* The bar with ⠿ (drag), ⚙ and ✕: shows on hover or when selected. Sits above the widget
+   (or below it, if the widget is at the very top of the screen). */
+.w-bar { position: absolute; left: 0; bottom: 100%; display: flex; gap: .25rem; align-items: center; padding-bottom: .25rem;
+         opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 2; }
+.w.bar-below .w-bar { bottom: auto; top: 100%; padding: .25rem 0 0; }
+.w:hover .w-bar, .w.sel .w-bar, .w:focus-within .w-bar { opacity: 1; pointer-events: auto; }
+.w-bar button { border: none; border-radius: .5rem; height: 2rem; min-width: 2rem; padding: 0 .55rem; font-weight: 700; font-size: .9rem;
+                background: rgba(15,12,36,.92); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.w-bar .grip { cursor: grab; touch-action: none; }
+.w-bar .grip:active { cursor: grabbing; }
+.w-bar .del:hover { background: #7f1d1d; }
+.w-resize { position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; opacity: 0; z-index: 2;
+            border-radius: 6px; background: var(--accent); border: 3px solid var(--bg-deep); }
+.w:hover .w-resize, .w.sel .w-resize { opacity: 1; }
+body.moving, body.moving * { user-select: none !important; }
+
+/* Panel look shared by most widgets */
+.wpanel { position: absolute; inset: 0; background: var(--panel); border: 1.5px solid var(--line); border-radius: 1rem; }
+
+/* Text */
+.txt { position: absolute; inset: 0; padding: .4em .6em; overflow: auto; outline: none; border-radius: 1rem;
+       font-family: var(--name-font); font-weight: 500; line-height: 1.25; white-space: pre-wrap; word-break: break-word; }
+.txt:empty::before { content: attr(data-ph); opacity: .45; }
+.txt b, .txt strong { font-weight: 800; }
+
+/* Picture */
+.pic { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.15); border-radius: 1rem; }
+.pic img { width: 100%; height: 100%; display: block; }
+.pic-drop { position: absolute; inset: 0; border: 3px dashed var(--line); border-radius: 1rem; background: var(--panel); color: var(--muted);
+            font-weight: 700; font-size: max(13px, min(6cqh, 5cqw)); padding: .5rem; }
+.pic-drop:hover { border-color: var(--accent); color: var(--ink); }
+.pic-wait { color: var(--muted); font-weight: 700; }
+
+/* Timer + stopwatch (same look as the Class Picker clock) */
+.tm { position: absolute; inset: 0; background: var(--clock-bg); border: 1.5px solid var(--line); border-radius: 1rem;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; padding: 2cqh 2cqw; --digit: var(--ink); }
+.tm.running { --digit: var(--digit-run); }
+.tm.last-min { --digit: var(--digit-last); }
+.tm.done { background: var(--done); border-color: var(--done); --digit: var(--done-ink); color: var(--done-ink); }
+.tm-clock { display: flex; align-items: flex-start; font: 600 min(42cqh, 21cqw)/1 var(--clock-font); color: var(--digit); white-space: nowrap; }
+.tm-clock .dc { display: flex; flex-direction: column; align-items: center; width: .62em; }
+.tm-clock .colon { width: .32em; text-align: center; position: relative; top: -.06em; }
+.tm-clock .tenth { font-size: .45em; align-self: flex-end; margin: 0 0 .12em .08em; }
+.pm { display: flex; gap: .25em; margin-top: .3em; font-size: .16em; }   /* sized from the digit above it */
+.pm button { width: 1.68em; height: 1.55em; border: 1.5px solid var(--line); background: rgba(255,255,255,.04); border-radius: .45em;
+             font: 800 1em/1 var(--name-font); color: var(--ink); padding: 0; touch-action: manipulation; user-select: none; }
+.tm.done .pm button, .tm.done .tbtn { color: var(--done-ink); border-color: rgba(0,0,0,.3); background: rgba(255,255,255,.25); }
+.tm-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4em; font-size: max(12px, min(6.5cqh, 3.4cqw)); }
+.tbtn { border: 1.5px solid var(--line); background: transparent; border-radius: .5em; min-width: 2.2em; height: 2.2em; font-weight: 700; padding: 0 .5em; color: var(--ink); }
+.tbtn.go { background: var(--accent); color: var(--accent-ink); border: none; font-weight: 800; padding: 0 1em; }
+.tm-msg { font: 800 max(14px, min(9cqh, 6cqw))/1 var(--name-font); min-height: 0; }
+.tm-msg:empty { display: none; }
+@container (max-height: 190px) { .tm .pm, .tm .tm-pre { display: none; } .tm-clock { font-size: min(52cqh, 21cqw); } }
+@container (max-width: 250px) { .tm .pm { display: none; } }
+@container (max-height: 120px) { .tm .tm-row { display: none; } .tm-clock { font-size: min(70cqh, 22cqw); } }
+
+/* Clock + date */
+.clk { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--clock-bg);
+       border: 1.5px solid var(--line); border-radius: 1rem; color: var(--ink); text-align: center; }
+.clk .t { font: 600 min(62cqh, 26cqw)/1 var(--clock-font); white-space: nowrap; }
+.clk .t .ap { font-size: .32em; margin-left: .15em; color: var(--muted); }
+.clk.with-sec .t { font-size: min(55cqh, 19cqw); }
+.clk .wd { font: 700 min(22cqh, 11cqw)/1.1 var(--name-font); color: var(--muted); }
+.clk .md { font: 600 min(46cqh, 15cqw)/1.05 var(--clock-font); white-space: nowrap; }
+.clk .yr { font: 600 min(18cqh, 8cqw)/1.1 var(--clock-font); color: var(--muted); }
+
+/* Work symbol */
+.sym { position: absolute; inset: 0; border: none; border-radius: 1rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
+       gap: 3cqh; padding: 4cqh 4cqw; color: #fff; text-align: center; }
+.sym .icon { width: min(62cqh, 80cqw); height: min(62cqh, 80cqw); display: grid; place-items: center; font-size: min(48cqh, 62cqw); line-height: 1; }
+.sym .icon svg { width: 100%; height: 100%; }
+.sym .lbl { font: 800 min(15cqh, 12cqw)/1.1 var(--name-font); text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+
+/* QR */
+.qr { position: absolute; inset: 0; background: #fff; color: #111; border-radius: 1rem; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 2cqh; padding: 4cqh 4cqw; text-align: center; }
+.qr .code { width: min(80cqh, 92cqw); height: min(80cqh, 92cqw); }
+.qr .code svg { width: 100%; height: 100%; display: block; }
+.qr .cap { font: 700 min(9cqh, 7cqw)/1.15 var(--name-font); word-break: break-all; max-width: 100%; }
+.qr.text-only .cap { font-size: min(14cqh, 9cqw); }
+.empty-w { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: .6rem; background: var(--panel);
+           border: 2px dashed var(--line); border-radius: 1rem; color: var(--muted); font-weight: 700; font-size: max(13px, min(7cqh, 5cqw)); }
+
+/* Poll */
+.poll { position: absolute; inset: 0; background: var(--panel); border: 1.5px solid var(--line); border-radius: 1rem; display: flex; gap: 2cqw; padding: 3cqh 3cqw;
+        font-size: max(12px, min(6.5cqh, 3.6cqw)); }
+.poll-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .45em; }
+.poll-q { font: 800 1.35em/1.15 var(--name-font); }
+.poll-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: .3em; }
+.poll-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .2em .5em; }
+.poll-row .lab { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poll-row .ctl { display: flex; align-items: center; gap: .3em; }
+.poll-row .ctl button { width: 1.8em; height: 1.8em; border-radius: .4em; border: 1.5px solid var(--line); background: transparent; font-weight: 800; color: var(--ink); padding: 0; }
+.poll-row .n { font: 600 1.2em/1 var(--clock-font); min-width: 1.6em; text-align: right; }
+.poll-row .bar { grid-column: 1 / -1; height: .7em; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.poll-row .bar i { display: block; height: 100%; border-radius: 99px; background: var(--c); transition: width .3s; }
+.poll-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; color: var(--muted); font-size: .85em; }
+.poll-side { width: min(38%, 70cqh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; text-align: center; font-size: .8em; }
+.poll-side .code { width: 100%; aspect-ratio: 1; background: #fff; border-radius: .5em; padding: .2em; }
+.poll-side .code svg { width: 100%; height: 100%; display: block; }
+
+/* Groups (from Class Picker) */
+.grp { position: absolute; inset: 0; background: var(--panel); border: 1.5px solid var(--line); border-radius: 1rem; display: flex; flex-direction: column; padding: .5rem; gap: .4rem; }
+.grp-top { display: flex; align-items: center; gap: .4rem; font-size: max(12px, min(4cqh, 1.8cqw)); color: var(--muted); font-weight: 700; }
+.grp-top .info { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grp-top .seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: .5em; overflow: hidden; }
+.grp-top .seg button { border: none; background: transparent; padding: .25em .6em; font-weight: 700; color: var(--ink); }
+.grp-top .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg-deep); }
+.grp-top .icon-btn { height: 1.9em; min-width: 1.9em; font-size: 1em; }
+.grp-area { flex: 1; min-height: 0; position: relative; }
+.gboxes { position: absolute; inset: 0; display: grid; gap: .5rem; }
+.gbox { --gc: #7c3aed; min-width: 0; min-height: 0; background: var(--gc); border: .18rem solid color-mix(in srgb, var(--gc) 65%, #000); border-radius: .9rem;
+        color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: .2em .3em; text-align: center; }
+.gbox .gl { background: color-mix(in srgb, var(--gc) 50%, #fff); color: color-mix(in srgb, var(--gc) 55%, #000); border-radius: 99px; padding: 0 .6em;
+            font: 800 1em/1.25 var(--name-font); white-space: nowrap; margin-bottom: .15em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.gbox .nm { display: block; max-width: 100%; font: 800 1em/1.12 var(--name-font); white-space: nowrap; text-shadow: 0 0 2px rgba(0,0,0,.85), 0 2px 4px rgba(0,0,0,.35); }
+.gbox .rl { display: block; font: 700 .42em/1.1 var(--mono); letter-spacing: .1em; text-transform: uppercase; margin-bottom: .2em; }
+.gbox.empty { background: transparent; border: 2px dashed var(--line); color: var(--muted); }
+.lab-map { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .4rem; }
+.lab-map .teacher { display: flex; gap: .4rem; flex: 0 0 22%; }
+.lab-map .teacher .gbox { flex: 1; }
+.lab-map .carpet { background: #2f6fd6; color: #fff; border-radius: .7rem; text-align: center; font: 800 max(11px, min(3.6cqh, 2cqw))/1.6 var(--name-font); letter-spacing: .04em; }
+.lab-map .benches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem 7%; }
+.lab-map .bench { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .35rem; background: color-mix(in srgb, #c49660 16%, var(--panel));
+                  border: 2px solid rgba(196,150,96,.55); border-radius: .8rem; padding: .3rem; min-height: 0; }
+.lab-map .wall { background: #4b4566; color: #f1edff; border-radius: .7rem; text-align: center; font: 800 max(11px, min(3.4cqh, 1.8cqw))/1.6 var(--name-font); position: relative; }
+.lab-map .wall .door { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); font-size: .75em; padding: 0 .5em; border: 2px dashed rgba(255,255,255,.45); border-radius: .4em; line-height: 1.4; }
+.grp-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); font-weight: 700; padding: 1rem; font-size: max(13px, min(5cqh, 2.6cqw)); }
+
+/* ---------- Dock (bottom) ---------- */
+#dock { position: absolute; left: calc((100% - var(--pager-w)) / 2); bottom: .3rem; transform: translateX(-50%); max-width: calc(100% - var(--pager-w) - 1rem) !important; z-index: 8000; display: flex; align-items: flex-end; gap: .15rem;
+        background: rgba(21,18,48,.94); border: 1px solid var(--line); border-radius: 1rem; padding: .35rem .45rem; box-shadow: 0 6px 20px rgba(0,0,0,.4); max-width: calc(100% - 1rem); overflow-x: auto; }
+#dock button { display: flex; flex-direction: column; align-items: center; gap: .1rem; border: none; background: transparent; border-radius: .6rem;
+               padding: .3rem .35rem; min-width: 3.3rem; font-size: .7rem; white-space: nowrap; font-weight: 700; color: var(--ink); }
+#dock button .i { font-size: 1.45rem; line-height: 1.1; }
+#dock button:hover { background: rgba(255,255,255,.08); }
+#dock button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+#dock .sep { width: 1px; align-self: stretch; background: var(--line); margin: .2rem .15rem; }
+#dockShow { position: absolute; bottom: .6rem; left: 50%; transform: translateX(-50%); z-index: 8000; }
+body.no-dock #dock { display: none; }
+body.no-dock #board { bottom: 0; }
+body:not(.no-dock) #dockShow { display: none; }
+
+/* ---------- Page arrows (bottom right) ---------- */
+#pager { position: absolute; right: .6rem; bottom: .55rem; z-index: 8000; display: flex; align-items: center; gap: .25rem;
+         background: rgba(21,18,48,.94); border: 1px solid var(--line); border-radius: .8rem; padding: .25rem; }
+#pager .icon-btn { border: none; }
+#pageNum { font-weight: 800; min-width: 3.4rem; text-align: center; }
+#pageDel.armed { color: var(--danger); }
+
+/* ---------- Pop-up panel (settings for a widget, background, etc.) ---------- */
+#pop { position: fixed; z-index: 9500; width: min(22rem, calc(100vw - 1rem)); max-height: calc(100vh - 1rem); overflow: auto; background: var(--panel); color: var(--ink);
+       border: 1px solid var(--line); border-radius: .9rem; padding: .8rem .9rem; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+#pop h3 { margin: 0 0 .5rem; font: 800 1.05rem/1.2 var(--name-font); }
+#pop .row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .55rem; }
+#pop label.f { display: block; font: 700 .72rem/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: .5rem 0 .25rem; }
+#pop input[type="text"], #pop input[type="url"], #pop textarea { width: 100%; padding: .45rem .55rem; border-radius: .5rem; border: 1.5px solid var(--line); background: var(--bg-deep); }
+#pop textarea { resize: vertical; min-height: 6rem; }
+.sw { width: 2rem; height: 2rem; border-radius: .5rem; border: 2px solid rgba(255,255,255,.35); padding: 0; }
+.sw[aria-pressed="true"] { outline: 3px solid var(--focus); outline-offset: 1px; }
+.sw.none { background: repeating-linear-gradient(45deg, #fff 0 4px, #ccc 4px 8px); }
+.chooser { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); gap: .4rem; }
+.chooser .opt { position: relative; border: none; border-radius: .7rem; color: #fff; padding: .4rem; display: flex; flex-direction: column; align-items: center; gap: .2rem; font-weight: 700; font-size: .8rem; }
+.chooser .opt .icon { width: 2.6rem; height: 2.6rem; display: grid; place-items: center; font-size: 2rem; }
+.chooser .opt .icon svg { width: 100%; height: 100%; }
+.chooser .opt[aria-pressed="true"] { outline: 3px solid var(--focus); outline-offset: 1px; }
+.chooser .x { position: absolute; top: -.4rem; right: -.4rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: none; background: #111; color: #fff; font-size: .75rem; }
+.hint { color: var(--muted); font-size: .85rem; margin: .3rem 0; }
+
+/* ---------- Pen (draws over everything) ---------- */
+#ink { position: absolute; inset: 0; z-index: 7000; pointer-events: none; touch-action: none; }
+body.pen-on #ink { pointer-events: auto; cursor: crosshair; }
+#penbar { position: absolute; top: .6rem; left: 50%; transform: translateX(-50%); z-index: 9000; display: none; gap: .3rem; align-items: center;
+          background: rgba(21,18,48,.96); border: 1px solid var(--line); border-radius: .9rem; padding: .35rem .5rem; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+body.pen-on #penbar { display: flex; }
+#penColors .row { display: flex; gap: .3rem; margin: 0; }
+#penbar .sw { width: 2.1rem; height: 2.1rem; border-radius: 50%; }
+#penbar .size { width: 2.3rem; height: 2.3rem; border-radius: .5rem; border: 1.5px solid var(--line); background: transparent; display: grid; place-items: center; padding: 0; }
+#penbar .size i { display: block; border-radius: 50%; background: var(--ink); }
+#penbar .size[aria-pressed="true"], #penbar .tool-on { background: rgba(255,255,255,.16); border-color: var(--ink); }
+
+/* ---------- Messages ---------- */
+#toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 9800; max-width: calc(100% - 2rem); display: flex; align-items: center; gap: .7rem;
+         background: var(--ink); color: var(--bg-deep); padding: .6rem 1rem; border-radius: .7rem; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.4);
+         opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast.show { opacity: 1; pointer-events: auto; }
+#toast.error { background: var(--danger); color: #2a0b06; }
+#toast button { border: 2px solid currentColor; background: transparent; border-radius: .5rem; padding: .15rem .6rem; font-weight: 800; color: inherit; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (max-width: 700px) { :root { --side-w: 11rem; } #dock button { min-width: 3rem; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside id="side" aria-label="Classes and tools">
+    <div class="side-head">
+      <h1>📺 Classroom Screen</h1>
+      <button class="icon-btn" id="fold" title="Hide the sidebar (shortcut: S)" aria-label="Hide the sidebar">«</button>
+    </div>
+    <div>
+      <span class="mono-label">Classes</span>
+      <div class="cls-list" id="clsList" role="group" aria-label="Choose a class"></div>
+    </div>
+    <div>
+      <span class="mono-label">Templates</span>
+      <div class="tpl-list" id="tplList"></div>
+      <div id="tplSaveWrap" style="margin-top:.35rem">
+        <button class="link-btn" id="tplSaveOpen">＋ Save this page as a template</button>
+        <form class="inline-form hidden" id="tplForm">
+          <input id="tplName" maxlength="30" placeholder="Template name (e.g. Lab day)" aria-label="Template name">
+          <div style="display:flex; gap:.35rem"><button class="small-btn go" type="submit">Save</button><button class="small-btn" type="button" id="tplCancel">Cancel</button></div>
+        </form>
+      </div>
+    </div>
+    <div>
+      <span class="mono-label">Quick tools</span>
+      <div class="tool-list">
+        <button class="tool" id="qtPen">✏️ Pen <span class="hint" style="margin:0">(P)</span></button>
+        <button class="tool" id="qtBg">🎨 Background</button>
+        <button class="tool" id="qtFull">⛶ Full screen</button>
+        <button class="tool" id="qtClear">🧹 Clear this page</button>
+        <button class="tool" id="qtSettings">⚙ Settings</button>
+        <a class="tool" id="qtPicker" href="#" target="_top">🎯 Class Picker</a>
+      </div>
+    </div>
+    <div class="side-foot">
+      <div id="saveState" aria-live="polite"></div>
+      <div id="versionInfo" style="margin-top:.4rem"></div>
+    </div>
+  </aside>
+
+  <!-- ===================== STAGE ===================== -->
+  <main id="stage">
+    <div id="board" aria-label="Classroom screen board"></div>
+    <canvas id="ink" aria-hidden="true"></canvas>
+    <div class="loading" id="loading">Loading your Classroom Screen…</div>
+    <button class="icon-btn hidden" id="unfold" title="Show the sidebar (shortcut: S)" aria-label="Show the sidebar">»</button>
+
+    <!-- Pen toolbar (shows while the pen is on) -->
+    <div id="penbar" role="toolbar" aria-label="Pen">
+      <span id="penColors"></span>
+      <button class="size" data-size="4" aria-label="Thin pen"><i style="width:6px;height:6px"></i></button>
+      <button class="size" data-size="9" aria-label="Medium pen"><i style="width:11px;height:11px"></i></button>
+      <button class="size" data-size="18" aria-label="Thick pen"><i style="width:17px;height:17px"></i></button>
+      <button class="small-btn" id="penErase">🧽 Eraser</button>
+      <button class="small-btn" id="penUndo">↶ Undo</button>
+      <button class="small-btn" id="penClear">Clear</button>
+      <button class="small-btn go" id="penDone">Done (Esc)</button>
+    </div>
+
+    <!-- Dock: add widgets -->
+    <nav id="dock" aria-label="Add to the screen">
+      <button data-tool="pen" title="Draw on the screen (P)"><span class="i">✏️</span>Pen</button>
+      <button data-tool="bg" title="Background"><span class="i">🎨</span>Background</button>
+      <span class="sep"></span>
+      <button data-add="text"><span class="i">🅰️</span>Text</button>
+      <button data-add="pic"><span class="i">🖼️</span>Picture</button>
+      <button data-add="timer"><span class="i">⏳</span>Timer</button>
+      <button data-add="stopwatch"><span class="i">⏱️</span>Stopwatch</button>
+      <button data-add="clock"><span class="i">🕒</span>Clock</button>
+      <button data-add="date"><span class="i">📅</span>Date</button>
+      <button data-add="symbol" title="Work symbol"><span class="i">👥</span>Symbol</button>
+      <button data-add="qr"><span class="i">🔳</span>QR code</button>
+      <button data-add="poll"><span class="i">📊</span>Poll</button>
+      <button data-add="groups"><span class="i">🧪</span>Groups</button>
+      <span class="sep"></span>
+      <button data-tool="hidedock" title="Hide this bar (D)"><span class="i">⌄</span>Hide</button>
+    </nav>
+    <button class="icon-btn" id="dockShow" title="Show the tools bar (D)">⌃ Tools</button>
+
+    <!-- Pages -->
+    <div id="pager" role="group" aria-label="Pages">
+      <button class="icon-btn" id="pagePrev" aria-label="Previous page" title="Previous page (←)">‹</button>
+      <span id="pageNum" aria-live="polite">1 / 1</span>
+      <button class="icon-btn" id="pageNext" aria-label="Next page" title="Next page (→)">›</button>
+      <button class="icon-btn" id="pageAdd" aria-label="Add a page" title="Add a new page">＋</button>
+      <button class="icon-btn" id="pageDel" aria-label="Delete this page" title="Delete this page">🗑</button>
+    </div>
+  </main>
+</div>
+
+<div id="pop" class="hidden" role="dialog" aria-modal="false"></div>
+<input type="file" id="fileIn" accept="image/*" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================================
+   Classroom Screen — page script
+   Data comes from Code.gs (getScreenData) and is saved back with saveScreenItem.
+   Everything you build is saved in your Google Sheet ("_Screen" tab), so it's the
+   same on any computer. Pictures are saved in the "_ScreenPics" tab.
+   ========================================================================= */
+const PAGE_VERSION = 1;   // bump together with CONFIG.SCREEN_VERSION in Code.gs
+
+// ---------- Small helpers ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pad2 = (n) => String(n).padStart(2, '0');
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+/** Calls a Code.gs function and returns a Promise. */
+function call(fnName, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fnName](...args);
+  });
+}
+/** localStorage that never crashes the page. Used only as a quick backup copy. */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('cs:' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('cs:' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let toastTimer;
+/** A message at the bottom. action = { label, run } adds a button (e.g. Undo). */
+function toast(msg, isError, action) {
+  const t = $('toast');
+  t.innerHTML = '';
+  t.appendChild(document.createTextNode(msg));
+  if (action) {
+    const b = document.createElement('button');
+    b.textContent = action.label;
+    b.onclick = () => { t.className = ''; action.run(); };
+    t.appendChild(b);
+  }
+  t.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = ''), action ? 7000 : (isError ? 6000 : 3000));
+}
+
+// ---------- Colors ----------
+const TW = '#1e1b3a';   // Twilight
+const BG_COLORS = [
+  ['#1e1b3a', 'Twilight'], ['#0f0c24', 'Midnight'], ['#0b3954', 'Deep sea'], ['#0f5257', 'Teal'],
+  ['#1f4d2e', 'Kelp forest'], ['#3b1f4a', 'Plum'], ['#2b2b2b', 'Charcoal'], ['#f6f3ff', 'Cream'], ['#ffffff', 'White']
+];
+const BOX_COLORS = ['none', '#0f0c24', '#241f45', '#f6f3ff', '#ffd84a', '#5eead4', '#ff4fa3', '#7c3aed', '#3b82f6'];
+const INK_COLORS = ['#f1edff', '#1e1b3a', '#ffd84a', '#5eead4', '#ff7ab8', '#000000'];
+const HI_COLORS = ['#ffd84a', '#ff4fa3', '#3b1a78', '#5eead4'];
+const GROUP_COLORS = ['#7c3aed', '#db2777', '#f97316', '#eab308', '#16a34a', '#0891b2', '#3b82f6', '#a855f7', '#ef4444', '#0d9488', '#f43f5e', '#65a30d'];
+const POLL_COLORS = ['#5eead4', '#ff7ab8', '#ffd84a', '#a78bfa', '#60a5fa', '#fb923c'];
+/** True if text on this background should be dark. */
+function isLight(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return false;
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150;
+}
+
+// ---------- Work symbols ----------
+/** Simple people drawing: n = 1, 2, 3, or 'class' (a crowd). */
+function peopleSVG(n) {
+  const person = (x, y, s) => '<circle cx="' + x + '" cy="' + (y - 17 * s) + '" r="' + (9 * s) + '"/>' +
+    '<path d="M' + (x - 14 * s) + ' ' + (y + 22 * s) + 'v-14a14 14 0 0 1 ' + (28 * s) + ' 0v14z"/>';
+  let parts = '';
+  if (n === 1) parts = person(50, 40, 1.35);
+  else if (n === 2) parts = person(32, 42, 1.15) + person(68, 42, 1.15);
+  else if (n === 3) parts = person(22, 46, .95) + person(78, 46, .95) + person(50, 38, 1.05);
+  else parts = [[18, 34], [50, 34], [82, 34], [34, 62], [66, 62]].map(([x, y]) => person(x, y, .72)).join('');
+  return '<svg viewBox="0 0 100 80" fill="#fff" aria-hidden="true">' + parts + '</svg>';
+}
+const DEFAULT_SYMBOLS = [
+  { id: 'alone', label: 'Work alone', color: '#0891b2', people: 1 },
+  { id: 'partner', label: 'Partner work', color: '#16a34a', people: 2 },
+  { id: 'group', label: 'Group work', color: '#7c3aed', people: 3 },
+  { id: 'class', label: 'Whole class', color: '#db2777', people: 'class' }
+];
+const allSymbols = () => DEFAULT_SYMBOLS.concat(state.settings.symbols || []);
+const findSymbol = (id) => allSymbols().find((s) => s.id === id) || DEFAULT_SYMBOLS[0];
+const symbolIcon = (s) => (s.people ? peopleSVG(s.people) : '<span>' + esc(s.icon || '⭐') + '</span>');
+
+// ---------- App state ----------
+const state = {
+  today: '', classes: [], cls: null,
+  boards: {},       // class name → { pages: [ { bg, widgets: [] } ], page: 0 }
+  templates: {},    // template name → a page
+  settings: { symbols: [], voteUrl: '', hiddenTpl: [] },
+  groups: {},       // class name → groups snapshot from Class Picker
+  appUrl: '', loaded: false
+};
+const board = () => state.boards[state.cls];
+const page = () => board().pages[board().page];
+let selectedId = null;
+
+// ---------- Starting pages and built-in templates ----------
+function W(type, x, y, w, h, d) { return { id: uid(), type, x, y, w, h, z: 1, d: Object.assign(TYPES[type].make(), d || {}) }; }
+function starterPage() {
+  return { bg: { type: 'color', value: TW }, widgets: [
+    W('clock', .03, .05, .24, .18), W('date', .03, .26, .24, .15),
+    W('text', .31, .05, .64, .3, { html: 'Type here. Click ⚙ above this box for colors and size.', size: 5 })
+  ] };
+}
+const BUILTIN_TEMPLATES = {
+  'Lab day': () => ({ bg: { type: 'color', value: TW }, widgets: [
+    W('timer', .02, .04, .34, .32, { sec: 900 }),
+    W('text', .02, .4, .34, .34, { html: '1. Lead enter data → <span style="background-color: #3b1a78; color: #ffd84a;">link here</span><br>2. Clean up when the timer ends', size: 4 }),
+    W('symbol', .02, .78, .16, .2, { sym: 'group' }),
+    W('groups', .38, .04, .6, .8, { view: 'map' })
+  ] }),
+  'Warm-up': () => ({ bg: { type: 'color', value: TW }, widgets: [
+    W('timer', .03, .05, .32, .34, { sec: 300 }), W('date', .03, .44, .32, .16), W('clock', .03, .64, .32, .18),
+    W('text', .39, .05, .58, .55, { html: 'Warm-up:<br>', size: 6 }), W('symbol', .39, .64, .18, .26, { sym: 'alone' })
+  ] }),
+  'Quiet work': () => ({ bg: { type: 'color', value: '#0f0c24' }, widgets: [
+    W('symbol', .03, .05, .2, .32, { sym: 'alone' }), W('timer', .26, .05, .36, .34, { sec: 1500 }), W('clock', .65, .05, .32, .2),
+    W('text', .03, .45, .94, .3, { html: 'Quiet please. Phones away. Raise your hand if you need help.', size: 6, bg: '#f6f3ff' })
+  ] })
+};
+/** Template names shown in the sidebar: built-ins (unless deleted) + yours. */
+function templateNames() {
+  const hidden = state.settings.hiddenTpl || [];
+  const names = Object.keys(BUILTIN_TEMPLATES).filter((n) => !hidden.includes(n) && !state.templates[n]);
+  return names.concat(Object.keys(state.templates)).sort((a, b) => a.localeCompare(b));
+}
+function templatePage(name) {
+  const p = state.templates[name] ? clone(state.templates[name]) : BUILTIN_TEMPLATES[name]();
+  p.widgets.forEach((w) => (w.id = uid()));   // fresh ids, so a template can be added twice
+  return p;
+}
+
+// ---------- Loading ----------
+function showVersions(serverVersion) {
+  $('versionInfo').textContent = serverVersion === PAGE_VERSION
+    ? 'Classroom Screen version ' + PAGE_VERSION + ' (page and sheet code match ✓)'
+    : 'Page version ' + PAGE_VERSION + ' · sheet code version ' + (serverVersion || 'old') + '. Paste the newest Code.gs, then Deploy → Manage deployments → Edit → New version.';
+}
+function parse(text, fallback) { try { return text ? JSON.parse(text) : fallback; } catch (e) { return fallback; } }
+/** Makes sure a saved board has the right shape (in case it was damaged). */
+function fixBoard(b) {
+  if (!b || !Array.isArray(b.pages) || !b.pages.length) return { pages: [starterPage()], page: 0 };
+  b.pages.forEach((p) => { p.bg = p.bg || { type: 'color', value: TW }; p.widgets = (p.widgets || []).filter((w) => TYPES[w.type]); });
+  b.page = clamp(b.page | 0, 0, b.pages.length - 1);
+  return b;
+}
+
+async function load() {
+  if (typeof google === 'undefined' || !google.script) {
+    $('loading').textContent = 'Open this page from your Apps Script web app link (add ?page=screen to the end).';
+    return;
+  }
+  try {
+    const data = await call('getScreenData');
+    state.today = data.today;
+    state.classes = data.classes || [];
+    state.groups = data.groups || {};
+    state.appUrl = data.appUrl || '';
+    state.settings = Object.assign({ symbols: [], voteUrl: '', hiddenTpl: [] }, parse(data.settings, {}));
+    Object.keys(data.templates || {}).forEach((n) => { const p = parse(data.templates[n], null); if (p && p.widgets) state.templates[n] = p; });
+    state.classes.forEach((c) => (state.boards[c] = fixBoard(parse((data.boards || {})[c], null))));
+    showVersions(data.version);
+    if (state.appUrl) $('qtPicker').href = state.appUrl; else $('qtPicker').classList.add('hidden');
+    const remembered = store.get('cls', null);
+    state.cls = state.classes.includes(remembered) ? remembered : state.classes[0] || null;
+    $('loading').classList.add('hidden');
+    state.loaded = true;
+    if (!state.cls) {
+      $('loading').classList.remove('hidden');
+      $('loading').textContent = 'No class tabs found in your Sheet. Add classes in Class Picker first.';
+      return;
+    }
+    renderSide();
+    renderBoard();
+  } catch (err) {
+    $('loading').textContent = 'Could not load your Sheet: ' + (err && err.message ? err.message : err);
+  }
+}
+
+// ---------- Saving (to your Google Sheet) ----------
+// Each change waits 1.2 seconds (so typing doesn't save every letter), then saves.
+const pending = {};      // key → timer
+let saving = 0, saveFailed = false;
+function setSaveState() {
+  const el = $('saveState');
+  el.classList.toggle('bad', saveFailed);
+  el.textContent = saveFailed ? '⚠ Not saved. Check your internet; it will try again.' : (saving || Object.keys(pending).length ? 'Saving…' : 'All changes saved ✓');
+}
+function queueSave(key, now) {
+  clearTimeout(pending[key]);
+  pending[key] = setTimeout(() => doSave(key), now ? 0 : 1200);
+  setSaveState();
+}
+async function doSave(key) {
+  delete pending[key];
+  let data;
+  if (key.indexOf('class:') === 0) data = state.boards[key.slice(6)];
+  else if (key.indexOf('tpl:') === 0) data = state.templates[key.slice(4)];
+  else data = state.settings;
+  if (!data) { setSaveState(); return; }
+  const text = JSON.stringify(data);
+  store.set('backup:' + key, text);                 // quick backup on this computer
+  saving++; setSaveState();
+  try { await call('saveScreenItem', key, text); saveFailed = false; }
+  catch (e) { saveFailed = true; setTimeout(() => queueSave(key), 15000); }
+  saving--; setSaveState();
+}
+const saveBoard = () => queueSave('class:' + state.cls);
+const saveSettings = () => queueSave('settings');
+function flushSaves() { Object.keys(pending).forEach((k) => { clearTimeout(pending[k]); doSave(k); }); }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushSaves();
+  else if (state.loaded) refreshGroups(true);          // back from Class Picker: get the newest groups
+});
+window.addEventListener('beforeunload', (e) => {
+  if (Object.keys(pending).length || saving) { flushSaves(); e.preventDefault(); e.returnValue = ''; }
+});
+
+// ---------- Sidebar ----------
+function renderSide() {
+  $('clsList').innerHTML = state.classes.map((c) =>
+    '<button class="cls-btn" data-cls="' + esc(c) + '" aria-pressed="' + (c === state.cls) + '">' + esc(c) + '</button>').join('');
+  $('tplList').innerHTML = templateNames().map((n) =>
+    '<div class="tpl-item"><button class="tpl-use" data-tpl="' + esc(n) + '" title="Add this template as a new page">' + esc(n) + '</button>' +
+    '<button class="tpl-del" data-tpl-del="' + esc(n) + '" aria-label="Delete template ' + esc(n) + '" title="Delete this template">✕</button></div>').join('') ||
+    '<p class="hint">No templates yet.</p>';
+}
+$('clsList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cls]');
+  if (b && b.dataset.cls !== state.cls) selectClass(b.dataset.cls);
+});
+function selectClass(name) {
+  flushSaves();
+  closePop(); penOff(); clearInk();
+  state.cls = name; store.set('cls', name); selectedId = null;
+  renderSide(); renderBoard();
+  refreshGroups(true);
+}
+$('tplList').addEventListener('click', (e) => {
+  const use = e.target.closest('[data-tpl]');
+  if (use) {
+    const b = board();
+    b.pages.splice(b.page + 1, 0, templatePage(use.dataset.tpl));
+    b.page++;
+    selectedId = null; renderBoard(); saveBoard();
+    toast('"' + use.dataset.tpl + '" added as page ' + (b.page + 1) + '.');
+    return;
+  }
+  const del = e.target.closest('[data-tpl-del]');
+  if (!del) return;
+  if (!del.classList.contains('armed')) {           // two taps, so a stray click doesn't delete
+    del.classList.add('armed'); del.textContent = 'Sure?';
+    setTimeout(() => { del.classList.remove('armed'); del.textContent = '✕'; }, 3000);
+    return;
+  }
+  const name = del.dataset.tplDel;
+  if (state.templates[name]) { delete state.templates[name]; call('deleteScreenItem', 'tpl:' + name).catch(() => toast('Couldn\'t delete it from your Sheet.', true)); }
+  if (BUILTIN_TEMPLATES[name]) { state.settings.hiddenTpl = (state.settings.hiddenTpl || []).concat(name); saveSettings(); }
+  renderSide();
+  toast('Template deleted.');
+});
+$('tplSaveOpen').onclick = () => { $('tplForm').classList.remove('hidden'); $('tplSaveOpen').classList.add('hidden'); $('tplName').value = ''; $('tplName').focus(); };
+$('tplCancel').onclick = () => { $('tplForm').classList.add('hidden'); $('tplSaveOpen').classList.remove('hidden'); };
+$('tplForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('tplName').value.trim().replace(/\s+/g, ' ');
+  if (!name) { $('tplName').focus(); return; }
+  state.templates[name] = clone(page());
+  queueSave('tpl:' + name, true);
+  $('tplCancel').click();
+  renderSide();
+  toast('Saved template "' + name + '". Click it any time to add it as a new page.');
+});
+function setFold(folded) {
+  $('app').classList.toggle('folded', folded);
+  $('unfold').classList.toggle('hidden', !folded);
+  store.set('folded', folded);
+  setTimeout(sizeBoard, 30);
+}
+$('fold').onclick = () => setFold(true);
+$('unfold').onclick = () => setFold(false);
+
+// ---------- Board ----------
+/** --u = 1% of the board's width. Text sizes use it, so they grow on a bigger screen. */
+function sizeBoard() {
+  const b = $('board');
+  b.style.setProperty('--u', (b.clientWidth / 100) + 'px');
+  resizeInk();
+}
+new ResizeObserver(sizeBoard).observe($('board'));
+
+function renderBoard() {
+  const b = board(), p = page();
+  const el = $('board');
+  // Background
+  el.style.backgroundImage = '';
+  el.style.backgroundColor = p.bg.type === 'color' ? p.bg.value : '#000';
+  if (p.bg.type === 'pic') picSrc(p.bg.id).then((src) => { if (page() === p && src) el.style.backgroundImage = 'url("' + src + '")'; });
+  // Widgets
+  el.querySelectorAll('.w').forEach((node) => unmount(node));
+  el.innerHTML = '';
+  p.widgets.forEach((w) => el.appendChild(buildWidget(w)));
+  $('pageNum').textContent = (b.page + 1) + ' / ' + b.pages.length;
+  $('pagePrev').disabled = b.page === 0;
+  $('pageNext').disabled = b.page === b.pages.length - 1;
+  sizeBoard();
+  drawInk();
+}
+
+// ---------- Widget frame: drag, resize, select, ⚙, ✕ ----------
+const bodyObserver = new ResizeObserver((entries) => entries.forEach((en) => { const n = en.target.closest('.w'); if (n && n._fit) n._fit(); }));
+function placeWidget(node, w) {
+  node.style.left = (w.x * 100) + '%'; node.style.top = (w.y * 100) + '%';
+  node.style.width = (w.w * 100) + '%'; node.style.height = (w.h * 100) + '%';
+  node.style.zIndex = w.z || 1;
+  node.classList.toggle('bar-below', w.y < 0.07);
+}
+function buildWidget(w) {
+  const node = document.createElement('div');
+  node.className = 'w' + (w.id === selectedId ? ' sel' : '');
+  node.dataset.id = w.id;
+  const T = TYPES[w.type];
+  node.innerHTML = '<div class="w-bar"><button class="grip" title="Drag to move" aria-label="Move ' + T.title + '">⠿ ' + T.title + '</button>' +
+    (T.settings ? '<button class="gear" title="Settings" aria-label="' + T.title + ' settings">⚙</button>' : '') +
+    '<button class="del" title="Remove" aria-label="Remove ' + T.title + '">✕</button></div>' +
+    '<div class="w-body"></div><div class="w-resize" title="Drag to resize" aria-hidden="true"></div>';
+  placeWidget(node, w);
+  node._w = w;
+  mountBody(node);
+  bodyObserver.observe(node.querySelector('.w-body'));
+  return node;
+}
+function mountBody(node) {
+  const w = node._w, body = node.querySelector('.w-body');
+  node._fit = null;
+  const cleanup = TYPES[w.type].mount(w, body, node);
+  node._cleanup = typeof cleanup === 'function' ? cleanup : null;
+  if (node._fit) requestAnimationFrame(() => node._fit && node._fit());
+}
+function unmount(node) { if (node._cleanup) { try { node._cleanup(); } catch (e) {} node._cleanup = null; } }
+/** Rebuilds one widget's inside (after its settings change). */
+function remount(w) {
+  const node = document.querySelector('.w[data-id="' + w.id + '"]');
+  if (!node) return;
+  unmount(node);
+  const old = node.querySelector('.w-body'), fresh = document.createElement('div');
+  fresh.className = 'w-body';
+  bodyObserver.unobserve(old);
+  old.replaceWith(fresh);
+  bodyObserver.observe(fresh);
+  mountBody(node);
+}
+const nodeOf = (w) => document.querySelector('.w[data-id="' + w.id + '"]');
+function topZ() { return page().widgets.reduce((m, w) => Math.max(m, w.z || 1), 1); }
+function select(w) {
+  selectedId = w ? w.id : null;
+  document.querySelectorAll('#board .w').forEach((n) => n.classList.toggle('sel', n.dataset.id === selectedId));
+  if (w && (w.z || 1) < topZ()) { w.z = topZ() + 1; const n = nodeOf(w); if (n) n.style.zIndex = w.z; saveBoard(); }
+}
+
+/** Adds a new widget in the middle of the board (a little lower each time, so they don't stack exactly). */
+function addWidget(type, extra) {
+  const T = TYPES[type], p = page();
+  const [ww, hh] = T.size;
+  const n = p.widgets.length % 6;
+  const w = { id: uid(), type, w: ww, h: hh, x: clamp(.5 - ww / 2 + n * .025, 0, 1 - ww), y: clamp(.38 - hh / 2 + n * .035, 0, 1 - hh), z: topZ() + 1, d: T.make() };
+  Object.assign(w, extra || {});
+  p.widgets.push(w);
+  $('board').appendChild(buildWidget(w));
+  select(w);
+  saveBoard();
+  if (T.onAdd) T.onAdd(w);
+  return w;
+}
+function removeWidget(w) {
+  const p = page(), i = p.widgets.indexOf(w);
+  if (i < 0) return;
+  p.widgets.splice(i, 1);
+  stopRT(w);
+  const n = nodeOf(w);
+  if (n) { unmount(n); n.remove(); }
+  if (selectedId === w.id) selectedId = null;
+  closePop();
+  saveBoard();
+  const pg = p;
+  toast(TYPES[w.type].title + ' removed.', false, { label: '↶ Undo', run: () => { pg.widgets.push(w); if (page() === pg) renderBoard(); saveBoard(); } });
+}
+
+// Dragging and resizing (mouse, touch screen or pen). Positions are saved as a
+// fraction of the board (0–1), so the layout fits any projector or laptop.
+let gesture = null;
+$('board').addEventListener('pointerdown', (e) => {
+  const node = e.target.closest('.w');
+  if (!node) { if (!e.target.closest('#pop')) select(null); return; }
+  const w = node._w;
+  if (selectedId !== w.id) select(w);
+  const grip = e.target.closest('.grip'), handle = e.target.closest('.w-resize');
+  if (!grip && !handle) return;
+  e.preventDefault();
+  const r = $('board').getBoundingClientRect();
+  gesture = { w, node, mode: grip ? 'move' : 'size', sx: e.clientX, sy: e.clientY, x: w.x, y: w.y, ww: w.w, hh: w.h, bw: r.width, bh: r.height, moved: false };
+  node.setPointerCapture && (e.target.setPointerCapture(e.pointerId));
+  document.body.classList.add('moving');
+});
+$('board').addEventListener('pointermove', (e) => {
+  if (!gesture) return;
+  const g = gesture, dx = (e.clientX - g.sx) / g.bw, dy = (e.clientY - g.sy) / g.bh;
+  if (Math.abs(e.clientX - g.sx) + Math.abs(e.clientY - g.sy) > 2) g.moved = true;
+  if (g.mode === 'move') {
+    g.w.x = clamp(g.x + dx, 0, 1 - g.w.w);
+    g.w.y = clamp(g.y + dy, 0, 1 - g.w.h);
+  } else {
+    g.w.w = clamp(g.ww + dx, .06, 1 - g.w.x);
+    g.w.h = clamp(g.hh + dy, .06, 1 - g.w.y);
+  }
+  placeWidget(g.node, g.w);
+});
+function endGesture() {
+  if (!gesture) return;
+  if (gesture.moved) saveBoard();
+  gesture = null;
+  document.body.classList.remove('moving');
+}
+$('board').addEventListener('pointerup', endGesture);
+$('board').addEventListener('pointercancel', endGesture);
+$('board').addEventListener('click', (e) => {
+  const node = e.target.closest('.w');
+  if (!node) return;
+  if (e.target.closest('.del')) removeWidget(node._w);
+  else if (e.target.closest('.gear')) openSettings(node._w, e.target.closest('.gear'));
+});
+// Keyboard for a selected widget: arrow keys move it (Shift = bigger steps).
+function nudge(w, dx, dy) {
+  w.x = clamp(w.x + dx, 0, 1 - w.w); w.y = clamp(w.y + dy, 0, 1 - w.h);
+  placeWidget(nodeOf(w), w); saveBoard();
+}
+
+// ---------- Pop-up panel ----------
+let popAnchor = null, popOnClose = null;
+/** Opens the small pop-up next to `anchor`. build(pop) fills it. */
+function openPop(anchor, build, onClose) {
+  closePop();
+  const pop = $('pop');
+  pop.innerHTML = '';
+  build(pop);
+  pop.classList.remove('hidden');
+  popAnchor = anchor; popOnClose = onClose || null;
+  const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = clamp(r.left, 8, innerWidth - pw - 8), top = r.bottom + 6;
+  if (top + ph > innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  const first = pop.querySelector('input, textarea, button');
+  if (first && first.matches('input, textarea')) first.focus();
+}
+function closePop() {
+  if ($('pop').classList.contains('hidden')) return;
+  $('pop').classList.add('hidden');
+  const f = popOnClose; popOnClose = null; popAnchor = null;
+  if (f) f();
+}
+document.addEventListener('pointerdown', (e) => {
+  if ($('pop').classList.contains('hidden')) return;
+  if (e.target.closest('#pop') || (popAnchor && popAnchor.contains(e.target))) return;
+  closePop();
+});
+function openSettings(w, anchor) { const T = TYPES[w.type]; if (T.settings) openPop(anchor, (pop) => T.settings(w, pop)); }
+/** Swatch buttons. pick(color) runs on click. keepFocus = don't take the cursor out of a text box. */
+function swatches(colors, current, pick, keepFocus) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  colors.forEach((c) => {
+    const b = document.createElement('button');
+    b.className = 'sw' + (c === 'none' ? ' none' : '');
+    if (c !== 'none') b.style.background = c;
+    b.setAttribute('aria-label', c === 'none' ? 'No color' : 'Color ' + c);
+    b.setAttribute('aria-pressed', String(c === current));
+    if (keepFocus) b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.onclick = () => { row.querySelectorAll('.sw').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); pick(c); };
+    row.appendChild(b);
+  });
+  return row;
+}
+function el(tag, attrs, html) {
+  const n = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => (k === 'class' ? (n.className = v) : n.setAttribute(k, v)));
+  if (html != null) n.innerHTML = html;
+  return n;
+}
+
+// ---------- Pictures (saved in the "_ScreenPics" tab) ----------
+const picCache = {}, picLoading = {};
+function picSrc(id) {
+  if (!id) return Promise.resolve('');
+  if (picCache[id]) return Promise.resolve(picCache[id]);
+  if (!picLoading[id]) picLoading[id] = call('getScreenPic', id).then((d) => (picCache[id] = d || '')).catch(() => '').finally(() => delete picLoading[id]);
+  return picLoading[id];
+}
+/** Shrinks a picture (longest side `max` px), turns it into JPEG text. */
+function shrinkPicture(file, max) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type)) { reject(new Error('That file isn\'t a picture.')); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);   // see-through parts become white
+        g.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => reject(new Error('Couldn\'t open that picture.'));
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+/** Saves a picture file to the Sheet. Returns its id. Shows it right away while saving. */
+async function storePicture(file, max) {
+  const data = await shrinkPicture(file, max || 1600);
+  const id = await call('saveScreenPic', data);
+  picCache[id] = data;
+  return id;
+}
+let fileTarget = null;      // what the file chooser is for: a widget, or 'bg'
+function chooseFile(target) { fileTarget = target; $('fileIn').value = ''; $('fileIn').click(); }
+$('fileIn').addEventListener('change', () => { const f = $('fileIn').files[0]; if (f) usePicture(f, fileTarget); });
+async function usePicture(file, target) {
+  try {
+    if (target === 'bg') {
+      toast('Saving background…');
+      const p = page(), id = await storePicture(file, 1920);
+      p.bg = { type: 'pic', id };
+      if (page() === p) renderBoard();
+      saveBoard(); toast('Background saved.');
+      return;
+    }
+    const w = target && target.type === 'pic' ? target : addWidget('pic');
+    w.d.busy = true; remount(w);
+    const id = await storePicture(file);
+    w.d.picId = id; delete w.d.busy;
+    remount(w); saveBoard();
+  } catch (e) {
+    if (target && target.d) { delete target.d.busy; remount(target); }
+    toast('Couldn\'t save the picture: ' + (e && e.message ? e.message : e), true);
+  }
+}
+// Drag a picture file onto the board, or paste one (Ctrl+V).
+$('board').addEventListener('dragover', (e) => { if (Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); $('board').classList.add('drop-hover'); } });
+$('board').addEventListener('dragleave', (e) => { if (!$('board').contains(e.relatedTarget)) $('board').classList.remove('drop-hover'); });
+$('board').addEventListener('drop', (e) => {
+  $('board').classList.remove('drop-hover');
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  e.preventDefault();
+  const node = e.target.closest('.w');
+  usePicture(f, node && node._w.type === 'pic' ? node._w : null);
+});
+document.addEventListener('paste', (e) => {
+  if (isTyping()) return;
+  const item = Array.from((e.clipboardData && e.clipboardData.items) || []).find((it) => /^image\//.test(it.type));
+  if (!item) return;
+  e.preventDefault();
+  const sel = page().widgets.find((w) => w.id === selectedId);
+  usePicture(item.getAsFile(), sel && sel.type === 'pic' ? sel : null);
+});
+
+// ---------- Text box cleaning (keeps bold, colors and highlights only) ----------
+const OK_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P', 'SPAN']);
+const OK_STYLE = ['color', 'background-color', 'font-weight', 'font-style', 'text-decoration'];
+function cleanHTML(html) {
+  const t = document.createElement('template');
+  t.innerHTML = String(html || '');
+  (function walk(node) {
+    Array.from(node.childNodes).forEach((n) => {
+      if (n.nodeType === 3) return;
+      if (n.nodeType !== 1) { n.remove(); return; }
+      walk(n);
+      if (!OK_TAGS.has(n.tagName)) { n.replaceWith(...n.childNodes); return; }
+      const keep = OK_STYLE.map((p) => (n.style && n.style.getPropertyValue(p) ? p + ': ' + n.style.getPropertyValue(p) : '')).filter(Boolean).join('; ');
+      Array.from(n.attributes).forEach((a) => n.removeAttribute(a.name));
+      if (keep) n.setAttribute('style', keep);
+    });
+  })(t.content);
+  return t.innerHTML;
+}
+
+// =========================================================================
+//  WIDGET TYPES
+//  Each type: title, size [width, height] (fraction of the board), make() = starting
+//  settings, mount(w, body, node) draws it (returns a clean-up function if it uses
+//  timers), settings(w, pop) fills the ⚙ pop-up.
+// =========================================================================
+const RT = {};                 // running timers / stopwatches, by widget id
+const liveVotes = {};          // live poll counts from Chromebooks, by widget id (not saved)
+/** Stops a widget's timer for good (when the widget or its page is deleted). */
+function stopRT(w) { const r = RT[w.id]; if (r) { if (r.tick) clearInterval(r.tick); if (r.done) stopAlarm(); delete RT[w.id]; } }
+const liveTicks = new Set();   // clocks / dates that update every second
+setInterval(() => liveTicks.forEach((f) => f()), 1000);
+
+const TYPES = {
+  // ---------------- TEXT ----------------
+  text: {
+    title: 'Text', size: [.36, .22],
+    make: () => ({ html: '', size: 5, bg: '#241f45', color: '', align: 'left' }),
+    mount(w, body) {
+      const t = el('div', { class: 'txt', contenteditable: 'true', spellcheck: 'false', 'data-ph': 'Type here…', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Text box' });
+      t.innerHTML = cleanHTML(w.d.html);
+      const bg = w.d.bg || 'none';
+      t.style.background = bg === 'none' ? 'transparent' : bg;
+      t.style.color = w.d.color || (isLight(bg) ? '#1e1b3a' : '#f1edff');
+      t.style.fontSize = 'calc(var(--u) * ' + (w.d.size * 0.5) + ')';
+      t.style.textAlign = w.d.align || 'left';
+      t.addEventListener('input', () => { w.d.html = cleanHTML(t.innerHTML); saveBoard(); });
+      t.addEventListener('paste', (e) => {          // paste words only (no outside formatting)
+        const text = e.clipboardData && e.clipboardData.getData('text/plain');
+        if (text == null || !text) return;
+        e.preventDefault();
+        document.execCommand('insertText', false, text);
+      });
+      body.appendChild(t);
+    },
+    settings(w, pop) {
+      const txt = () => nodeOf(w).querySelector('.txt');
+      const cmd = (name, val) => { const t = txt(); t.focus(); document.execCommand('styleWithCSS', false, true); document.execCommand(name, false, val); w.d.html = cleanHTML(t.innerHTML); saveBoard(); };
+      pop.appendChild(el('h3', {}, 'Text'));
+      pop.appendChild(el('label', { class: 'f' }, 'Selected words'));
+      const r1 = el('div', { class: 'row' });
+      const bold = el('button', { class: 'small-btn' }, '<b>B</b> Bold'); bold.addEventListener('mousedown', (e) => e.preventDefault()); bold.onclick = () => cmd('bold');
+      r1.appendChild(bold);
+      r1.appendChild(el('span', { class: 'hint' }, 'Select words first, then pick:'));
+      pop.appendChild(r1);
+      pop.appendChild(el('div', { class: 'hint' }, 'Highlight'));
+      pop.appendChild(swatches(HI_COLORS.concat(['none']), null, (c) => cmd('hiliteColor', c === 'none' ? 'transparent' : c), true));
+      pop.appendChild(el('div', { class: 'hint' }, 'Word color'));
+      pop.appendChild(swatches(INK_COLORS, null, (c) => cmd('foreColor', c), true));
+      pop.appendChild(el('label', { class: 'f' }, 'Whole box'));
+      const r2 = el('div', { class: 'row' });
+      const smaller = el('button', { class: 'small-btn', 'aria-label': 'Smaller text' }, 'A−'), bigger = el('button', { class: 'small-btn', 'aria-label': 'Bigger text' }, 'A+');
+      const size = (d) => { w.d.size = clamp(w.d.size + d, 1, 20); txt().style.fontSize = 'calc(var(--u) * ' + (w.d.size * 0.5) + ')'; saveBoard(); };
+      smaller.onclick = () => size(-1); bigger.onclick = () => size(1);
+      r2.append(smaller, bigger);
+      ['left', 'center', 'right'].forEach((a) => {
+        const b = el('button', { class: 'small-btn', 'aria-pressed': String(w.d.align === a) }, { left: '⯇ Left', center: 'Center', right: 'Right ⯈' }[a]);
+        b.onclick = () => { w.d.align = a; txt().style.textAlign = a; saveBoard(); r2.querySelectorAll('[aria-pressed]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
+        r2.appendChild(b);
+      });
+      pop.appendChild(r2);
+      pop.appendChild(el('div', { class: 'hint' }, 'Box color'));
+      pop.appendChild(swatches(BOX_COLORS, w.d.bg, (c) => { w.d.bg = c; w.d.color = ''; remount(w); saveBoard(); }));
+      pop.appendChild(el('div', { class: 'hint' }, 'All the words'));
+      pop.appendChild(swatches(INK_COLORS, w.d.color, (c) => { w.d.color = c; remount(w); saveBoard(); }));
+    }
+  },
+
+  // ---------------- PICTURE ----------------
+  pic: {
+    title: 'Picture', size: [.3, .36],
+    make: () => ({ picId: '', fit: 'contain' }),
+    mount(w, body) {
+      if (w.d.busy) { body.innerHTML = '<div class="pic"><span class="pic-wait">Saving picture…</span></div>'; return; }
+      if (!w.d.picId) {
+        body.innerHTML = '<button class="pic-drop">🖼 Click to choose a picture<br>or drag / paste one here</button>';
+        body.firstChild.onclick = () => chooseFile(w);
+        return;
+      }
+      body.innerHTML = '<div class="pic"><span class="pic-wait">Loading…</span></div>';
+      picSrc(w.d.picId).then((src) => {
+        const box = body.querySelector('.pic');
+        if (!box) return;
+        box.innerHTML = src ? '<img alt="Picture" style="object-fit:' + (w.d.fit === 'cover' ? 'cover' : 'contain') + '">' : '<span class="pic-wait">Picture not found</span>';
+        if (src) box.querySelector('img').src = src;
+      });
+    },
+    settings(w, pop) {
+      pop.appendChild(el('h3', {}, 'Picture'));
+      const r = el('div', { class: 'row' });
+      const pick = el('button', { class: 'small-btn go' }, w.d.picId ? 'Choose another picture' : 'Choose a picture');
+      pick.onclick = () => { closePop(); chooseFile(w); };
+      r.appendChild(pick);
+      pop.appendChild(r);
+      pop.appendChild(el('label', { class: 'f' }, 'Fit'));
+      const r2 = el('div', { class: 'row' });
+      [['contain', 'Show the whole picture'], ['cover', 'Fill the box']].forEach(([v, label]) => {
+        const b = el('button', { class: 'small-btn', 'aria-pressed': String(w.d.fit === v) }, label);
+        b.onclick = () => { w.d.fit = v; remount(w); saveBoard(); r2.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
+        r2.appendChild(b);
+      });
+      pop.appendChild(r2);
+      pop.appendChild(el('p', { class: 'hint' }, 'Tip: you can also paste a picture (Ctrl+V) or drag one from your computer onto the screen.'));
+    }
+  },
+
+  // ---------------- TIMER (same look as the Class Picker clock) ----------------
+  timer: {
+    title: 'Timer', size: [.34, .32],
+    make: () => ({ sec: 300 }),
+    mount(w, body) {
+      const STEPS = [600, 60, 10, 1];
+      const col = (i) => '<div class="dc"><span class="d">0</span><div class="pm">' +
+        '<button data-step="' + -STEPS[i] + '" aria-label="' + ['10 minutes', '1 minute', '10 seconds', '1 second'][i] + ' less" tabindex="-1">−</button>' +
+        '<button data-step="' + STEPS[i] + '" aria-label="' + ['10 minutes', '1 minute', '10 seconds', '1 second'][i] + ' more" tabindex="-1">+</button></div></div>';
+      body.innerHTML = '<div class="tm"><div class="tm-clock" role="timer">' + col(0) + col(1) + '<span class="colon">:</span>' + col(2) + col(3) + '</div>' +
+        '<div class="tm-msg" aria-live="polite"></div>' +
+        '<div class="tm-row"><button class="tbtn go">▶ Start</button><button class="tbtn reset" aria-label="Reset timer" title="Reset">↺</button>' +
+        '<span class="tm-pre" style="display:inline-flex;gap:.25em">' + [1, 5, 10, 15, 20, 30].map((m) => '<button class="tbtn" data-min="' + m + '" title="' + m + ' minutes">' + m + '</button>').join('') + '</span></div></div>';
+      const tm = body.querySelector('.tm'), digits = body.querySelectorAll('.d'), go = body.querySelector('.go');
+      // The countdown lives in RT (not in the drawing), so it keeps going on another page or class.
+      const rt = RT[w.id] || (RT[w.id] = { total: w.d.sec * 1000, left: w.d.sec * 1000, endAt: 0, tick: null, done: false, view: null });
+      const leftMs = () => (rt.tick ? rt.endAt - Date.now() : rt.left);
+      function show() {
+        const s = Math.max(0, Math.ceil(leftMs() / 1000)), txt = pad2(Math.min(99, Math.floor(s / 60))) + pad2(s % 60);
+        digits.forEach((d, i) => (d.textContent = txt[i]));
+        body.querySelector('.tm-clock').setAttribute('aria-label', Math.floor(s / 60) + ' minutes ' + (s % 60) + ' seconds');
+        tm.classList.toggle('running', !!rt.tick);
+        tm.classList.toggle('last-min', !!rt.tick && s <= 60);
+        tm.classList.toggle('done', rt.done);
+        go.textContent = rt.tick ? '⏸ Pause' : (rt.left < rt.total && !rt.done ? '▶ Resume' : '▶ Start');
+        body.querySelector('.tm-msg').textContent = rt.done ? 'Time\'s up!' : '';
+      }
+      function setSec(sec) {
+        sec = clamp(Math.round(sec), 1, 99 * 60 + 59);
+        w.d.sec = sec; rt.total = rt.left = sec * 1000; rt.done = false;
+        stopAlarm(); saveBoard(); show();
+      }
+      function adjust(delta) {
+        if (rt.tick) { rt.endAt = Math.max(Date.now() + 1000, rt.endAt + delta * 1000); show(); }
+        else setSec(Math.round((rt.done ? rt.total : rt.left) / 1000) + delta);
+      }
+      function startPause() {
+        getAudio();                                   // sound needs a click first (browser rule)
+        if (rt.done) { rt.done = false; rt.left = rt.total; stopAlarm(); }
+        if (rt.tick) { rt.left = Math.max(0, rt.endAt - Date.now()); clearInterval(rt.tick); rt.tick = null; }
+        else {
+          rt.endAt = Date.now() + rt.left;
+          rt.tick = setInterval(() => {
+            if (rt.endAt - Date.now() <= 0) {
+              clearInterval(rt.tick); rt.tick = null; rt.left = 0; rt.done = true; playAlarm();
+              if (!rt.view) toast('⏰ Time\'s up! (a timer on another page)');
+            }
+            if (rt.view) rt.view();
+          }, 200);
+        }
+        show();
+      }
+      function reset() { stopAlarm(); if (rt.tick) clearInterval(rt.tick); rt.tick = null; rt.left = rt.total; rt.done = false; show(); }
+      go.onclick = startPause;
+      body.querySelector('.reset').onclick = reset;
+      body.querySelectorAll('[data-min]').forEach((b) => (b.onclick = () => { reset(); setSec(+b.dataset.min * 60); }));
+      // − / + : press and hold to keep going (like Class Picker)
+      body.querySelectorAll('[data-step]').forEach((btn) => {
+        const step = +btn.dataset.step;
+        let wait = null, rep = null;
+        const stop = () => { clearTimeout(wait); clearInterval(rep); wait = rep = null; };
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.button > 0) return;
+          e.preventDefault(); stop(); adjust(step);
+          let n = 0;
+          const fast = Math.abs(step) === 1 || Math.abs(step) === 60;
+          wait = setTimeout(() => { rep = setInterval(() => { n++; adjust(fast && n > 15 ? step * 5 : step); }, fast ? 110 : 260); }, 400);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+        btn.addEventListener('click', (e) => { if (e.detail === 0) adjust(step); });
+      });
+      rt.view = show;
+      show();
+      return () => { rt.view = null; };
+    }
+  },
+
+  // ---------------- STOPWATCH ----------------
+  stopwatch: {
+    title: 'Stopwatch', size: [.28, .24],
+    make: () => ({}),
+    mount(w, body) {
+      body.innerHTML = '<div class="tm"><div class="tm-clock" role="timer"><span class="dc"><span class="d">0</span></span><span class="dc"><span class="d">0</span></span>' +
+        '<span class="colon">:</span><span class="dc"><span class="d">0</span></span><span class="dc"><span class="d">0</span></span><span class="tenth">.0</span></div>' +
+        '<div class="tm-row"><button class="tbtn go">▶ Start</button><button class="tbtn reset" aria-label="Reset stopwatch" title="Reset">↺</button></div></div>';
+      const tm = body.querySelector('.tm'), digits = body.querySelectorAll('.d'), go = body.querySelector('.go');
+      const sw = RT[w.id] || (RT[w.id] = { bank: 0, start: 0, tick: null, view: null });
+      const ms = () => sw.bank + (sw.tick ? Date.now() - sw.start : 0);
+      function show() {
+        const t = ms(), s = Math.floor(t / 1000), txt = pad2(Math.floor(s / 60) % 100) + pad2(s % 60);
+        digits.forEach((d, i) => (d.textContent = txt[i]));
+        body.querySelector('.tenth').textContent = '.' + Math.floor((t % 1000) / 100);
+        tm.classList.toggle('running', !!sw.tick);
+        go.textContent = sw.tick ? '⏸ Pause' : (sw.bank ? '▶ Resume' : '▶ Start');
+      }
+      go.onclick = () => {
+        if (sw.tick) { sw.bank = ms(); clearInterval(sw.tick); sw.tick = null; }
+        else { sw.start = Date.now(); sw.tick = setInterval(() => sw.view && sw.view(), 100); }
+        show();
+      };
+      body.querySelector('.reset').onclick = () => { sw.bank = 0; sw.start = Date.now(); show(); };
+      sw.view = show;
+      show();
+      return () => { sw.view = null; };
+    }
+  },
+
+  // ---------------- CLOCK ----------------
+  clock: {
+    title: 'Clock', size: [.24, .18],
+    make: () => ({ sec: false }),
+    mount(w, body) {
+      body.innerHTML = '<div class="clk' + (w.d.sec ? ' with-sec' : '') + '"><div class="t" aria-live="off"></div></div>';
+      const t = body.querySelector('.t');
+      const draw = () => {
+        const d = new Date(), h = d.getHours() % 12 || 12;
+        t.innerHTML = h + ':' + pad2(d.getMinutes()) + (w.d.sec ? ':' + pad2(d.getSeconds()) : '') + '<span class="ap">' + (d.getHours() < 12 ? 'AM' : 'PM') + '</span>';
+      };
+      draw(); liveTicks.add(draw);
+      return () => liveTicks.delete(draw);
+    },
+    settings(w, pop) {
+      pop.appendChild(el('h3', {}, 'Clock'));
+      const b = el('button', { class: 'small-btn', 'aria-pressed': String(!!w.d.sec) }, 'Show seconds');
+      b.onclick = () => { w.d.sec = !w.d.sec; b.setAttribute('aria-pressed', String(w.d.sec)); remount(w); saveBoard(); };
+      pop.appendChild(b);
+    }
+  },
+
+  // ---------------- DATE ----------------
+  date: {
+    title: 'Date', size: [.26, .16],
+    make: () => ({ year: false }),
+    mount(w, body) {
+      body.innerHTML = '<div class="clk"><div class="wd"></div><div class="md"></div>' + (w.d.year ? '<div class="yr"></div>' : '') + '</div>';
+      let last = '';
+      const draw = () => {
+        const d = new Date(), key = d.toDateString();
+        if (key === last) return;
+        last = key;
+        body.querySelector('.wd').textContent = d.toLocaleDateString('en-US', { weekday: 'long' });
+        body.querySelector('.md').textContent = d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+        if (w.d.year) body.querySelector('.yr').textContent = d.getFullYear();
+      };
+      draw(); liveTicks.add(draw);
+      return () => liveTicks.delete(draw);
+    },
+    settings(w, pop) {
+      pop.appendChild(el('h3', {}, 'Date'));
+      const b = el('button', { class: 'small-btn', 'aria-pressed': String(!!w.d.year) }, 'Show the year');
+      b.onclick = () => { w.d.year = !w.d.year; b.setAttribute('aria-pressed', String(w.d.year)); remount(w); saveBoard(); };
+      pop.appendChild(b);
+    }
+  },
+
+  // ---------------- WORK SYMBOL ----------------
+  symbol: {
+    title: 'Work symbol', size: [.17, .28],
+    make: () => ({ sym: 'group' }),
+    mount(w, body) {
+      const s = findSymbol(w.d.sym);
+      body.innerHTML = '<button class="sym" title="Click to change">' + '<span class="icon">' + symbolIcon(s) + '</span><span class="lbl">' + esc(s.label) + '</span></button>';
+      const b = body.firstChild;
+      b.style.background = s.color;
+      b.setAttribute('aria-label', 'Work symbol: ' + s.label + '. Click to change.');
+      b.onclick = () => openPop(b, (pop) => symbolChooser(w, pop));
+    },
+    settings(w, pop) { symbolChooser(w, pop); }
+  },
+
+  // ---------------- QR CODE ----------------
+  qr: {
+    title: 'QR code', size: [.2, .36],
+    make: () => ({ url: '', label: '' }),
+    mount(w, body, node) {
+      if (!w.d.url) {
+        body.innerHTML = '<button class="empty-w">🔳 Click to add a link</button>';
+        body.firstChild.onclick = () => openSettings(w, body.firstChild);
+        return;
+      }
+      const svg = qrSVG(w.d.url);
+      body.innerHTML = '<div class="qr' + (svg ? '' : ' text-only') + '">' + (svg ? '<div class="code">' + svg + '</div>' : '') +
+        '<div class="cap">' + esc(w.d.label || w.d.url.replace(/^https?:\/\//, '')) + '</div></div>';
+    },
+    settings(w, pop) {
+      pop.appendChild(el('h3', {}, 'QR code'));
+      pop.appendChild(el('label', { class: 'f', for: 'qrUrl' }, 'Link'));
+      const u = el('input', { type: 'url', id: 'qrUrl', placeholder: 'https://…' }); u.value = w.d.url;
+      pop.appendChild(u);
+      pop.appendChild(el('label', { class: 'f', for: 'qrLabel' }, 'Words under the code (optional)'));
+      const l = el('input', { type: 'text', id: 'qrLabel', maxlength: '60', placeholder: 'e.g. Lab data form' }); l.value = w.d.label;
+      pop.appendChild(l);
+      const r = el('div', { class: 'row' }); r.style.marginTop = '.6rem';
+      const ok = el('button', { class: 'small-btn go' }, 'Show QR code');
+      const apply = () => {
+        let url = u.value.trim();
+        if (url && !/^[a-z]+:/i.test(url)) url = 'https://' + url;     // "yellkey.com/love" → https://yellkey.com/love
+        w.d.url = url; w.d.label = l.value.trim(); remount(w); saveBoard(); closePop();
+      };
+      ok.onclick = apply;
+      [u, l].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }));
+      r.appendChild(ok);
+      pop.appendChild(r);
+    }
+  },
+
+  // ---------------- POLL ----------------
+  poll: {
+    title: 'Poll', size: [.4, .4],
+    make: () => ({ q: 'Your question?', opts: [{ t: 'Yes', n: 0 }, { t: 'No', n: 0 }, { t: 'Not sure', n: 0 }], pollId: '', live: false }),
+    mount(w, body) {
+      const votes = (i) => (w.d.live ? (liveVotes[w.id] || [])[i] || 0 : w.d.opts[i].n);
+      const sideHTML = () => {
+        if (!w.d.live) return '';
+        const svg = state.settings.voteUrl ? qrSVG(state.settings.voteUrl) : '';
+        return '<div class="poll-side">' + (svg ? '<div class="code">' + svg + '</div><b>Scan to vote</b>'
+          : '<span>Add your <b>student voting link</b> in ⚙ Settings (sidebar) to show a QR code here.</span>') + '</div>';
+      };
+      function draw() {
+        const total = w.d.opts.reduce((t, o, i) => t + votes(i), 0), max = Math.max(1, ...w.d.opts.map((o, i) => votes(i)));
+        body.innerHTML = '<div class="poll"><div class="poll-main"><div class="poll-q">' + esc(w.d.q) + '</div><div class="poll-rows">' +
+          w.d.opts.map((o, i) => '<div class="poll-row" style="--c:' + POLL_COLORS[i % POLL_COLORS.length] + '"><span class="lab">' + esc(o.t) + '</span><span class="ctl">' +
+            (w.d.live ? '' : '<button data-minus="' + i + '" aria-label="One less for ' + esc(o.t) + '">−</button>') + '<span class="n">' + votes(i) + '</span>' +
+            (w.d.live ? '' : '<button data-plus="' + i + '" aria-label="One more for ' + esc(o.t) + '">+</button>') + '</span>' +
+            '<span class="bar"><i style="width:' + Math.round(votes(i) / max * 100) + '%"></i></span></div>').join('') +
+          '</div><div class="poll-foot"><span aria-live="polite">' + total + ' vote' + (total === 1 ? '' : 's') + (w.d.live ? ' from Chromebooks' : '') + '</span>' +
+          '<button class="tbtn' + (w.d.live ? ' go' : '') + '" data-live>' + (w.d.live ? '⏹ Stop student voting' : '📱 Student voting') + '</button></div></div>' + sideHTML() + '</div>';
+      }
+      body.addEventListener('click', async (e) => {
+        const p = e.target.closest('[data-plus]'), m = e.target.closest('[data-minus]');
+        if (p) { w.d.opts[+p.dataset.plus].n++; draw(); saveBoard(); return; }
+        if (m) { const o = w.d.opts[+m.dataset.minus]; o.n = Math.max(0, o.n - 1); draw(); saveBoard(); return; }
+        if (e.target.closest('[data-live]')) {
+          try {
+            if (w.d.live) { await call('closePoll'); w.d.live = false; stopPolling(); }
+            else {
+              w.d.pollId = w.id + Date.now().toString(36);
+              await call('openPoll', { id: w.d.pollId, q: w.d.q, opts: w.d.opts.map((o) => o.t) });
+              w.d.live = true; liveVotes[w.id] = []; startPolling();
+              if (!state.settings.voteUrl) toast('Voting is open. Add your student voting link in ⚙ Settings so students can scan a QR code.');
+            }
+            draw(); saveBoard();
+          } catch (err) { toast('Couldn\'t change voting: ' + (err && err.message ? err.message : err), true); }
+        }
+      });
+      let timer = null;
+      async function fetchVotes() {
+        try { liveVotes[w.id] = await call('getPollResults', w.d.pollId, w.d.opts.length); draw(); } catch (e) {}
+      }
+      function startPolling() { stopPolling(); fetchVotes(); timer = setInterval(fetchVotes, 3000); }
+      function stopPolling() { if (timer) clearInterval(timer); timer = null; }
+      draw();
+      if (w.d.live) startPolling();
+      return stopPolling;
+    },
+    settings(w, pop) {
+      pop.appendChild(el('h3', {}, 'Poll'));
+      pop.appendChild(el('label', { class: 'f', for: 'pollQ' }, 'Question'));
+      const q = el('input', { type: 'text', id: 'pollQ', maxlength: '200' }); q.value = w.d.q;
+      pop.appendChild(q);
+      pop.appendChild(el('label', { class: 'f', for: 'pollO' }, 'Choices (one per line, 2 to 6)'));
+      const o = el('textarea', { id: 'pollO', rows: '5' }); o.value = w.d.opts.map((x) => x.t).join('\n');
+      pop.appendChild(o);
+      const msg = el('div', { class: 'hint', 'aria-live': 'polite' });
+      pop.appendChild(msg);
+      const r = el('div', { class: 'row' });
+      const save = el('button', { class: 'small-btn go' }, 'Save');
+      save.onclick = () => {
+        const lines = o.value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 6);
+        if (lines.length < 2) { msg.textContent = 'Type at least 2 choices.'; o.focus(); return; }
+        w.d.q = q.value.trim() || 'Your question?';
+        w.d.opts = lines.map((t) => { const old = w.d.opts.find((x) => x.t === t); return { t, n: old ? old.n : 0 }; });
+        if (w.d.live) { call('closePoll').catch(() => {}); w.d.live = false; toast('Student voting stopped because the poll changed. Press 📱 Student voting to start again.'); }
+        remount(w); saveBoard(); closePop();
+      };
+      const reset = el('button', { class: 'small-btn' }, 'Reset counts to 0');
+      reset.onclick = () => { w.d.opts.forEach((x) => (x.n = 0)); liveVotes[w.id] = []; remount(w); saveBoard(); msg.textContent = 'Counts reset.'; };
+      r.append(save, reset);
+      pop.appendChild(r);
+    }
+  },
+
+  // ---------------- GROUPS (from Class Picker) ----------------
+  groups: {
+    title: 'Groups', size: [.56, .6],
+    make: () => ({ view: 'boxes' }),
+    mount(w, body, node) {
+      const snap = state.groups[state.cls];
+      const when = snap && snap.savedAt ? new Date(snap.savedAt) : null;
+      const old = snap && snap.day && state.today && snap.day !== state.today;
+      const info = !snap ? 'No groups yet' : (old ? '⚠ Groups from ' + snap.day : 'Groups made ' + (when ? when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'today'));
+      body.innerHTML = '<div class="grp"><div class="grp-top"><span class="info">' + esc(info) + '</span>' +
+        '<span class="seg" role="group" aria-label="How to show the groups"><button data-view="boxes" aria-pressed="' + (w.d.view !== 'map') + '">▦ Boxes</button>' +
+        '<button data-view="map" aria-pressed="' + (w.d.view === 'map') + '">⚗ Lab map</button></span>' +
+        '<button class="icon-btn" data-refresh title="Get the newest groups from Class Picker" aria-label="Get the newest groups">⟳</button></div><div class="grp-area"></div></div>';
+      const area = body.querySelector('.grp-area');
+      body.querySelector('.grp-top').addEventListener('click', (e) => {
+        const v = e.target.closest('[data-view]');
+        if (v) { w.d.view = v.dataset.view; remount(w); saveBoard(); }
+        if (e.target.closest('[data-refresh]')) refreshGroups(false);
+      });
+      if (!snap || !snap.groups || !snap.groups.length) {
+        area.innerHTML = '<div class="grp-msg">No groups for ' + esc(state.cls) + ' yet.<br>Make groups in Class Picker, then press ⟳.</div>';
+        return;
+      }
+      const roles = snap.roles || [];
+      const box = (g, i) => {
+        if (!g) return '<div class="gbox empty"><span class="gl" style="background:transparent;color:inherit">Empty</span></div>';
+        return '<div class="gbox" style="--gc:' + GROUP_COLORS[i % GROUP_COLORS.length] + '"><span class="gl">' + esc(g.label) + '</span>' +
+          g.names.map((n, j) => '<span class="nm">' + esc(n) + (roles[j] ? '<span class="rl">' + esc(roles[j]) + '</span>' : '') + '</span>').join('') + '</div>';
+      };
+      const groups = snap.groups;
+      if (w.d.view === 'map') {
+        // Same room as Class Picker's Lab view: carpet at the front, then Last (9-8-7), Middle (6-5-4), First (3-2-1), back wall.
+        const BENCHES = [[9, 8, 7], [6, 5, 4], [3, 2, 1]];
+        const extra = groups.map((g, i) => i).filter((i) => i >= 9);
+        area.innerHTML = '<div class="lab-map">' + (extra.length ? '<div class="teacher">' + extra.map((i) => box(groups[i], i)).join('') + '</div>' : '') +
+          '<div class="carpet">Carpet area</div><div class="benches">' +
+          BENCHES.map((b) => '<div class="bench">' + b.map((n) => box(groups[n - 1], n - 1)).join('') + '</div>').join('') +
+          '</div><div class="wall">Back wall<span class="door">Door</span></div></div>';
+      } else {
+        area.innerHTML = '<div class="gboxes">' + groups.map(box).join('') + '</div>';
+      }
+      // Make every name as big as its box allows, on one line. (Boxes view: pick the number of
+      // columns that suits the widget's shape: wide widget = more columns.)
+      node._fit = () => {
+        const grid = area.querySelector('.gboxes');
+        if (grid) {
+          const n = groups.length, ratio = area.clientWidth / Math.max(1, area.clientHeight);
+          const cols = clamp(Math.round(Math.sqrt(n * ratio * 0.9)), 1, n);
+          grid.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
+          grid.style.gridTemplateRows = 'repeat(' + Math.ceil(n / cols) + ', minmax(0, 1fr))';
+        }
+        area.querySelectorAll('.gbox:not(.empty)').forEach((b) => {
+          const names = b.querySelectorAll('.nm').length, longest = Math.max(4, ...Array.from(b.querySelectorAll('.nm')).map((x) => x.firstChild.textContent.length));
+          const lines = names * (roles.length ? 1.55 : 1.15) + 1.5;
+          let fs = clamp(Math.min((b.clientHeight - 8) / lines, (b.clientWidth - 10) / (longest * 0.62)), 6, 90);
+          b.style.fontSize = fs + 'px';
+          // then shrink a little at a time until the longest name really fits on one line
+          const tooWide = () => Array.from(b.querySelectorAll('.nm, .gl')).some((x) => x.scrollWidth > b.clientWidth - 6);
+          while (fs > 6 && (tooWide() || b.scrollHeight > b.clientHeight + 1)) { fs -= 1; b.style.fontSize = fs + 'px'; }
+        });
+      };
+    }
+  }
+};
+
+// ---------- Work symbol chooser (also "make my own") ----------
+function symbolChooser(w, pop) {
+  pop.appendChild(el('h3', {}, 'Work symbol'));
+  const grid = el('div', { class: 'chooser' });
+  allSymbols().forEach((s) => {
+    const b = el('button', { class: 'opt', 'aria-pressed': String(w.d.sym === s.id) }, '<span class="icon">' + symbolIcon(s) + '</span>' + esc(s.label));
+    b.style.background = s.color;
+    b.onclick = (e) => {
+      if (e.target.closest('.x')) return;
+      w.d.sym = s.id; remount(w); saveBoard(); closePop();
+    };
+    if (!s.people) {                                 // your own symbols can be deleted
+      const x = el('span', { class: 'x', role: 'button', tabindex: '0', 'aria-label': 'Delete ' + s.label, title: 'Delete this symbol' }, '✕');
+      x.onclick = () => {
+        state.settings.symbols = state.settings.symbols.filter((y) => y.id !== s.id);
+        saveSettings(); closePop();
+        page().widgets.filter((v) => v.type === 'symbol').forEach(remount);
+      };
+      b.appendChild(x);
+    }
+    grid.appendChild(b);
+  });
+  pop.appendChild(grid);
+  pop.appendChild(el('label', { class: 'f' }, 'Make my own'));
+  const form = el('div', { class: 'inline-form' });
+  const icon = el('input', { type: 'text', maxlength: '4', placeholder: 'Icon: an emoji like 🔬 or 🤫', 'aria-label': 'Icon (an emoji)' });
+  const words = el('input', { type: 'text', maxlength: '30', placeholder: 'Words, e.g. Goggles on', 'aria-label': 'Words' });
+  const msg = el('div', { class: 'hint', 'aria-live': 'polite' });
+  let color = '#f97316';
+  form.append(icon, words, swatches(['#f97316', '#0891b2', '#16a34a', '#7c3aed', '#db2777', '#eab308', '#ef4444', '#334155'], color, (c) => (color = c)));
+  const add = el('button', { class: 'small-btn go' }, 'Add symbol');
+  add.onclick = () => {
+    if (!words.value.trim()) { msg.textContent = 'Type the words first.'; words.focus(); return; }
+    const s = { id: 'my' + Date.now().toString(36), icon: icon.value.trim() || '⭐', label: words.value.trim(), color };
+    state.settings.symbols = (state.settings.symbols || []).concat(s);
+    saveSettings();
+    w.d.sym = s.id; remount(w); saveBoard(); closePop();
+  };
+  form.append(msg, add);
+  pop.appendChild(form);
+}
+
+// ---------- QR helper ----------
+function qrSVG(text) {
+  if (typeof qrcode !== 'function') return '';
+  try {
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+    const q = qrcode(0, 'M');
+    q.addData(text); q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 8, scalable: true, alt: 'QR code for ' + text });
+  } catch (e) { return ''; }
+}
+
+// ---------- Groups: get the newest copy from the Sheet ----------
+let groupsBusy = false;
+async function refreshGroups(quiet) {
+  if (groupsBusy) return;
+  groupsBusy = true;
+  try {
+    const res = await call('getGroupsSnapshots');
+    const before = JSON.stringify(state.groups[state.cls] || null);
+    state.groups = res.groups || {};
+    state.today = res.today || state.today;
+    if (!quiet || JSON.stringify(state.groups[state.cls] || null) !== before) page().widgets.filter((w) => w.type === 'groups').forEach(remount);
+    if (!quiet) toast(state.groups[state.cls] ? 'Newest groups loaded.' : 'No groups for ' + state.cls + ' yet. Make them in Class Picker.');
+  } catch (e) { if (!quiet) toast('Couldn\'t get the groups. Check your internet.', true); }
+  groupsBusy = false;
+}
+
+// ---------- Pages ----------
+function goPage(i) {
+  const b = board();
+  i = clamp(i, 0, b.pages.length - 1);
+  if (i === b.page) return;
+  closePop(); clearInk();
+  b.page = i; selectedId = null;
+  renderBoard(); saveBoard();
+}
+$('pagePrev').onclick = () => goPage(board().page - 1);
+$('pageNext').onclick = () => goPage(board().page + 1);
+$('pageAdd').onclick = () => {
+  const b = board();
+  b.pages.splice(b.page + 1, 0, { bg: clone(page().bg), widgets: [] });
+  goPage(b.page + 1);
+  toast('New page added. Use the tools bar to add things.');
+};
+$('pageDel').onclick = () => {
+  const btn = $('pageDel'), b = board();
+  if (!btn.classList.contains('armed')) {
+    btn.classList.add('armed'); btn.textContent = 'Delete?';
+    setTimeout(() => { btn.classList.remove('armed'); btn.textContent = '🗑'; }, 3000);
+    return;
+  }
+  btn.classList.remove('armed'); btn.textContent = '🗑';
+  const removed = b.pages.splice(b.page, 1)[0], at = b.page;
+  removed.widgets.forEach((w) => { const r = RT[w.id]; if (r && r.tick) { clearInterval(r.tick); r.tick = null; } });
+  if (!b.pages.length) b.pages.push(starterPage());
+  b.page = clamp(b.page, 0, b.pages.length - 1);
+  selectedId = null; renderBoard(); saveBoard();
+  toast('Page deleted.', false, { label: '↶ Undo', run: () => { b.pages.splice(at, 0, removed); b.page = at; renderBoard(); saveBoard(); } });
+};
+
+// ---------- Background ----------
+function openBackground(anchor) {
+  openPop(anchor, (pop) => {
+    const p = page();
+    pop.appendChild(el('h3', {}, 'Background (this page)'));
+    pop.appendChild(el('label', { class: 'f' }, 'Colors'));
+    pop.appendChild(swatches(BG_COLORS.map((c) => c[0]), p.bg.type === 'color' ? p.bg.value : null, (c) => { p.bg = { type: 'color', value: c }; renderBoard(); saveBoard(); }));
+    pop.appendChild(el('label', { class: 'f' }, 'My picture'));
+    const up = el('button', { class: 'small-btn go' }, '🖼 Upload a picture…');
+    up.onclick = () => { closePop(); chooseFile('bg'); };
+    pop.appendChild(up);
+    pop.appendChild(el('label', { class: 'f' }, 'Ocean photos'));
+    pop.appendChild(el('p', { class: 'hint' }, 'Real ocean, kelp and tide pool photos are coming next: you\'ll pick them from a numbered contact sheet first.'));
+  });
+}
+$('qtBg').onclick = (e) => openBackground(e.currentTarget);
+
+// ---------- Settings (sidebar) ----------
+$('qtSettings').onclick = (e) => openPop(e.currentTarget, (pop) => {
+  pop.appendChild(el('h3', {}, 'Settings'));
+  pop.appendChild(el('label', { class: 'f', for: 'voteUrl' }, 'Student voting link'));
+  const v = el('input', { type: 'url', id: 'voteUrl', placeholder: 'https://script.google.com/…/exec?page=vote' });
+  v.value = state.settings.voteUrl || '';
+  pop.appendChild(v);
+  pop.appendChild(el('p', { class: 'hint' }, 'This is the link from your second deployment ("anyone in the district"), with <b>?page=vote</b> at the end. Students scan it from the Poll widget. Students only ever see the voting page.'));
+  const msg = el('div', { class: 'hint', 'aria-live': 'polite' });
+  const save = el('button', { class: 'small-btn go' }, 'Save');
+  save.onclick = () => {
+    let url = v.value.trim();
+    if (url && !/^https:\/\//.test(url)) { msg.textContent = 'The link should start with https://'; v.focus(); return; }
+    if (url && !/[?&]page=vote/.test(url)) url += (url.includes('?') ? '&' : '?') + 'page=vote';
+    state.settings.voteUrl = url; saveSettings();
+    page().widgets.filter((w) => w.type === 'poll').forEach(remount);
+    msg.textContent = 'Saved.';
+  };
+  pop.append(msg, save);
+  const hidden = state.settings.hiddenTpl || [];
+  if (hidden.length) {
+    pop.appendChild(el('label', { class: 'f' }, 'Deleted built-in templates'));
+    const b = el('button', { class: 'small-btn' }, 'Bring back ' + hidden.join(', '));
+    b.onclick = () => { state.settings.hiddenTpl = []; saveSettings(); renderSide(); closePop(); };
+    pop.appendChild(b);
+  }
+});
+
+// ---------- Quick tools ----------
+$('qtPen').onclick = () => penToggle();
+$('qtFull').onclick = async () => {
+  try { await document.documentElement.requestFullscreen(); setFold(true); }
+  catch (e) { toast('Press your full-screen key: F11 on a PC, or the ⛶ key on a Chromebook.'); }
+};
+$('qtClear').onclick = () => {
+  const btn = $('qtClear');
+  if (!btn.classList.contains('armed')) {
+    btn.classList.add('armed'); btn.textContent = '🧹 Tap again to clear';
+    setTimeout(() => { btn.classList.remove('armed'); btn.textContent = '🧹 Clear this page'; }, 3000);
+    return;
+  }
+  btn.classList.remove('armed'); btn.textContent = '🧹 Clear this page';
+  const p = page(), old = p.widgets;
+  p.widgets = []; clearInk(); renderBoard(); saveBoard();
+  toast('Page cleared.', false, { label: '↶ Undo', run: () => { p.widgets = old; renderBoard(); saveBoard(); } });
+};
+
+// ---------- Dock ----------
+$('dock').addEventListener('click', (e) => {
+  const add = e.target.closest('[data-add]');
+  if (add) { const w = addWidget(add.dataset.add); if (w.type === 'pic') chooseFile(w); if (w.type === 'qr' || w.type === 'poll') setTimeout(() => { const g = nodeOf(w).querySelector('.gear'); if (g) openSettings(w, g); }, 50); return; }
+  const tool = e.target.closest('[data-tool]');
+  if (!tool) return;
+  if (tool.dataset.tool === 'pen') penToggle();
+  if (tool.dataset.tool === 'bg') openBackground(tool);
+  if (tool.dataset.tool === 'hidedock') setDock(false);
+});
+function setDock(on) { document.body.classList.toggle('no-dock', !on); store.set('dock', on); }
+$('dockShow').onclick = () => setDock(true);
+
+// ---------- Pen (draws over the whole screen; not saved) ----------
+const ink = $('ink'), ictx = ink.getContext('2d');
+const PEN_COLORS = ['#ffffff', '#ffd84a', '#ff4fa3', '#5eead4', '#60a5fa', '#111111'];
+const pen = { color: '#ffd84a', size: 9, erase: false, strokes: [], cur: null };
+$('penColors').append(swatches(PEN_COLORS, pen.color, (c) => { pen.color = c; pen.erase = false; $('penErase').classList.remove('tool-on'); }));
+function resizeInk() {
+  const r = $('stage').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  ink.width = Math.round(r.width * dpr); ink.height = Math.round(r.height * dpr);
+  drawInk();
+}
+function drawInk() {
+  const dpr = window.devicePixelRatio || 1, W = ink.width / dpr, H = ink.height / dpr;
+  ictx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ictx.clearRect(0, 0, W, H);
+  pen.strokes.concat(pen.cur ? [pen.cur] : []).forEach((s) => {
+    ictx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
+    ictx.strokeStyle = s.color; ictx.lineWidth = s.size * (s.erase ? 3 : 1) * (W / 1200);
+    ictx.lineCap = ictx.lineJoin = 'round';
+    ictx.beginPath();
+    s.pts.forEach(([x, y], i) => (i ? ictx.lineTo(x * W, y * H) : ictx.moveTo(x * W, y * H)));
+    if (s.pts.length === 1) ictx.lineTo(s.pts[0][0] * W + 0.1, s.pts[0][1] * H);
+    ictx.stroke();
+  });
+  ictx.globalCompositeOperation = 'source-over';
+}
+function clearInk() { pen.strokes = []; pen.cur = null; drawInk(); }
+function penToggle(force) {
+  const on = force === undefined ? !document.body.classList.contains('pen-on') : force;
+  document.body.classList.toggle('pen-on', on);
+  document.querySelectorAll('[data-tool="pen"]').forEach((b) => b.setAttribute('aria-pressed', String(on)));
+  if (on) { closePop(); select(null); resizeInk(); }
+}
+const penOff = () => penToggle(false);
+document.querySelectorAll('#penbar .size').forEach((b) => {
+  b.setAttribute('aria-pressed', String(+b.dataset.size === pen.size));
+  b.onclick = () => { pen.size = +b.dataset.size; document.querySelectorAll('#penbar .size').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
+});
+$('penErase').onclick = () => { pen.erase = !pen.erase; $('penErase').classList.toggle('tool-on', pen.erase); };
+$('penUndo').onclick = () => { pen.strokes.pop(); drawInk(); };
+$('penClear').onclick = clearInk;
+$('penDone').onclick = penOff;
+const inkPoint = (e) => { const r = ink.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+ink.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); ink.setPointerCapture(e.pointerId);
+  pen.cur = { color: pen.color, size: pen.size, erase: pen.erase, pts: [inkPoint(e)] }; drawInk();
+});
+ink.addEventListener('pointermove', (e) => { if (pen.cur) { pen.cur.pts.push(inkPoint(e)); drawInk(); } });
+['pointerup', 'pointercancel'].forEach((ev) => ink.addEventListener(ev, () => { if (pen.cur) { pen.strokes.push(pen.cur); pen.cur = null; drawInk(); } }));
+
+/* ---------- Time's-up alarm: the same deep, soft guitar as Class Picker ("sample 4d") ----------
+   No sound file is needed: the guitar is made in the browser (Karplus-Strong strings + a
+   guitar-body filter). "da da da da daad da DUM", about 4.6 seconds, no echo. */
+let audioCtx = null, audioOut = null, alarmNodes = [], alarmBus = null;
+function getAudio() {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const ac = audioCtx;
+      const body = [['peaking', 105, 1.1, 5], ['peaking', 210, 1.4, 2], ['peaking', 1200, 0.9, -3], ['highshelf', 2600, 0, -8], ['lowpass', 4500, 0.7, 0]]
+        .map(([type, f, q, g]) => { const n = ac.createBiquadFilter(); n.type = type; n.frequency.value = f; if (q) n.Q.value = q; n.gain.value = g; return n; });
+      body.reduce((a, b) => (a.connect(b), b));
+      const vol = ac.createGain(); vol.gain.value = 0.48;
+      const limit = ac.createDynamicsCompressor();
+      limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
+      body[body.length - 1].connect(vol); vol.connect(limit); limit.connect(ac.destination);
+      audioOut = body[0];
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  } catch (e) { return null; }
+}
+function pluck(ctx, freq, when, vol, pan, sec) {
+  const sr = ctx.sampleRate, len = Math.floor(sr * sec);
+  const buf = ctx.createBuffer(1, len, sr), y = buf.getChannelData(0);
+  const P = sr / freq - 0.5, N = Math.ceil(P) + 2;
+  const burst = new Float32Array(N);
+  for (let i = 0; i < N; i++) burst[i] = Math.random() * 2 - 1;
+  const fc = Math.min(2400, freq * 7), al = 1 - Math.exp(-2 * Math.PI * fc / sr);
+  for (let pass = 0; pass < 3; pass++) { let lp = 0; for (let i = 0; i < N; i++) { lp += al * (burst[i] - lp); burst[i] = lp; } }
+  const spot = Math.max(1, Math.floor(N * 0.2));
+  for (let i = N - 1; i >= spot; i--) burst[i] -= 0.85 * burst[i - spot];
+  for (let i = 0; i < N && i < len; i++) y[i] = burst[i];
+  const keep = freq < 150 ? 0.999 : freq < 300 ? 0.998 : 0.9968;
+  const at = (x) => { const j = Math.floor(x), f = x - j; return j < 0 ? 0 : y[j] * (1 - f) + y[j + 1] * f; };
+  for (let i = N; i < len; i++) y[i] = keep * 0.5 * (at(i - P) + at(i - P - 1));
+  let peak = 0; for (let i = 0; i < Math.min(len, sr * 0.1); i++) peak = Math.max(peak, Math.abs(y[i]));
+  const k = peak ? 1 / peak : 1;
+  for (let i = 0; i < len; i++) y[i] *= k;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf; g.gain.value = vol; src.connect(g);
+  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan || 0; g.connect(p); p.connect(alarmBus); } else g.connect(alarmBus);
+  src.start(when); src.stop(when + sec);
+  alarmNodes.push(src);
+  return g;
+}
+const NOTE = { F1: 43.65, G1: 49.0, A1: 55.0, G2: 98.0, A2: 110.0, B2: 123.47, C3: 130.81, D3: 146.83, E3: 164.81, G3: 196.0, A3: 220.0, B3: 246.94, C4: 261.63, E4: 329.63 };
+const ALARM_TUNE = [
+  [0.00, ['A1', 'A2', 'E3', 'G3'], 0.025, 0.60], [0.28, ['A1', 'A2', 'E3', 'G3', 'C4'], 0.025, 0.55],
+  [0.56, ['A1', 'A2', 'E3', 'G3'], 0.025, 0.60], [0.84, ['A1', 'A2', 'E3', 'G3', 'C4'], 0.025, 0.58],
+  [1.12, ['G1', 'G2', 'B2', 'D3', 'G3', 'B3'], 0.035, 0.80], [1.70, ['G1', 'B2', 'D3', 'G3'], 0.025, 0.50],
+  [2.05, ['A1', 'A2', 'E3', 'A3', 'C4', 'E4'], 0.11, 1.00]
+];
+const ALARM_LENGTH = 4.8;
+const wobble = (amt) => (Math.random() * 2 - 1) * amt;
+function playAlarm() {
+  const ctx = getAudio();
+  if (!ctx) return;
+  stopAlarm();
+  const t0 = ctx.currentTime + 0.05;
+  alarmBus = ctx.createGain(); alarmBus.connect(audioOut);
+  alarmBus.gain.setValueAtTime(1, t0 + 4.15);
+  alarmBus.gain.exponentialRampToValueAtTime(0.0005, t0 + 4.7);
+  ALARM_TUNE.forEach(([at, notes, roll, loud], k) => {
+    const next = ALARM_TUNE[k + 1];
+    notes.forEach((name, i) => {
+      const v = loud * (i === 0 ? 0.85 : 0.5) * (1 + wobble(0.04));
+      const g = pluck(ctx, NOTE[name], t0 + at + i * roll + wobble(0.003), v, -0.2 + i * 0.08, ALARM_LENGTH - at);
+      if (next) { const muteAt = t0 + next[0] + 0.02; g.gain.setValueAtTime(v, muteAt); g.gain.exponentialRampToValueAtTime(v * 0.12, muteAt + 0.15); }
+    });
+  });
+}
+function stopAlarm() { alarmNodes.forEach((n) => { try { n.stop(); } catch (e) {} }); alarmNodes = []; }
+
+// ---------- Keyboard shortcuts ----------
+function isTyping() {
+  const a = document.activeElement;
+  return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!$('pop').classList.contains('hidden')) { closePop(); return; }
+    if (document.body.classList.contains('pen-on')) { penOff(); return; }
+    if (isTyping()) { document.activeElement.blur(); return; }
+    select(null); return;
+  }
+  if (isTyping() || e.ctrlKey || e.metaKey || e.altKey || !state.loaded) return;
+  const k = e.key.toLowerCase();
+  const sel = page().widgets.find((w) => w.id === selectedId);
+  if (sel && e.key.indexOf('Arrow') === 0) {
+    e.preventDefault();
+    const s = e.shiftKey ? .05 : .01;
+    nudge(sel, k === 'arrowleft' ? -s : k === 'arrowright' ? s : 0, k === 'arrowup' ? -s : k === 'arrowdown' ? s : 0);
+    return;
+  }
+  if (sel && (k === 'delete' || k === 'backspace')) { e.preventDefault(); removeWidget(sel); return; }
+  if (k === 'arrowright' || k === 'pagedown') { e.preventDefault(); goPage(board().page + 1); }
+  else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); goPage(board().page - 1); }
+  else if (k === 'p') penToggle();
+  else if (k === 's') setFold(!$('app').classList.contains('folded'));
+  else if (k === 'd') setDock(document.body.classList.contains('no-dock'));
+});
+
+// ---------- Start ----------
+setFold(!!store.get('folded', false));
+setDock(store.get('dock', true));
+setSaveState();
+load();
+</script>
+</body>
+</html>

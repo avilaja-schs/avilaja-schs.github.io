@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class vote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* Student voting page. Students only ever see this page: no names, nothing else from the Sheet. */
+:root { --bg: #1e1b3a; --panel: #241f45; --ink: #f1edff; --muted: #b3aad6; --line: rgba(241,237,255,.25); --accent: #5eead4; --accent-ink: #062b26; --focus: #fde68a; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 19px/1.4 "Atkinson Hyperlegible", system-ui, sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+.wrap { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; }
+.lang { display: inline-flex; border: 2px solid var(--line); border-radius: .8rem; overflow: hidden; }
+.lang button { border: none; background: transparent; padding: .55rem .9rem; font-weight: 700; min-height: 3rem; }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+h1 { font: 800 1.3rem/1.2 "Lexend", sans-serif; margin: 0; }
+.card { background: var(--panel); border: 2px solid var(--line); border-radius: 1.2rem; padding: 1.2rem; margin-top: 1rem; }
+.q { font: 800 1.6rem/1.25 "Lexend", sans-serif; margin: 0 0 .4rem; }
+.listen { display: inline-flex; align-items: center; gap: .4rem; border: 2px solid var(--line); background: transparent; border-radius: .8rem; padding: .5rem 1rem; font-weight: 700; min-height: 3rem; }
+.opts { display: flex; flex-direction: column; gap: .7rem; margin-top: 1rem; }
+.opt { text-align: left; border: 3px solid var(--line); background: rgba(255,255,255,.04); border-radius: 1rem; padding: 1rem 1.2rem; min-height: 4rem;
+       font: 700 1.35rem/1.25 "Lexend", sans-serif; display: flex; align-items: center; gap: .8rem; }
+.opt .dot { width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 3px solid currentColor; flex: none; display: grid; place-items: center; }
+.opt[aria-pressed="true"] { border-color: var(--accent); background: rgba(94,234,212,.15); }
+.opt[aria-pressed="true"] .dot::after { content: ""; width: .8rem; height: .8rem; border-radius: 50%; background: var(--accent); }
+.msg { margin-top: 1rem; font-weight: 700; font-size: 1.15rem; min-height: 1.5em; }
+.msg.ok { color: var(--accent); }
+.wait { text-align: center; color: var(--muted); font-size: 1.25rem; padding: 2rem 1rem; }
+.wait .big { font-size: 3rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1 id="title">🗳 Class vote</h1>
+    <div class="lang" role="group" aria-label="Language / Idioma / Ngôn ngữ">
+      <button data-lang="en" aria-pressed="true">English</button>
+      <button data-lang="es" aria-pressed="false">Español</button>
+      <button data-lang="vi" aria-pressed="false">Tiếng Việt</button>
+    </div>
+  </div>
+  <main id="main" class="card" aria-live="polite"></main>
+</div>
+<script>
+/* Simple words in English, Spanish and Vietnamese. The question and choices are typed by the teacher. */
+const T = {
+  en: { title: '🗳 Class vote', wait: 'No vote right now.', waitMore: 'Wait for your teacher. This page checks by itself.', listen: '🔊 Listen',
+        pick: 'Tap your answer.', thanks: '✓ Thank you! Your vote is in.', change: 'You can tap a different answer to change your vote.', closed: 'Voting is closed.',
+        error: 'Your vote did not send. Check the internet and tap again.', sending: 'Sending…', open: 'Open this page from the link your teacher gave you.' },
+  es: { title: '🗳 Votación de la clase', wait: 'No hay votación ahora.', waitMore: 'Espera a tu maestro. Esta página se revisa sola.', listen: '🔊 Escuchar',
+        pick: 'Toca tu respuesta.', thanks: '✓ ¡Gracias! Tu voto llegó.', change: 'Puedes tocar otra respuesta para cambiar tu voto.', closed: 'La votación está cerrada.',
+        error: 'Tu voto no se envió. Revisa el internet y toca otra vez.', sending: 'Enviando…', open: 'Abre esta página con el enlace que te dio tu maestro.' },
+  vi: { title: '🗳 Bình chọn của lớp', wait: 'Bây giờ chưa có bình chọn.', waitMore: 'Hãy chờ thầy cô. Trang này tự kiểm tra.', listen: '🔊 Nghe',
+        pick: 'Chạm vào câu trả lời của em.', thanks: '✓ Cảm ơn em! Phiếu bầu đã được gửi.', change: 'Em có thể chạm câu trả lời khác để đổi phiếu.', closed: 'Đã đóng bình chọn.',
+        error: 'Phiếu bầu chưa gửi được. Kiểm tra mạng và chạm lại.', sending: 'Đang gửi…', open: 'Hãy mở trang này bằng đường link thầy cô đưa.' }
+};
+let lang = 'en';
+try { lang = localStorage.getItem('vote:lang') || 'en'; } catch (e) {}
+if (!T[lang]) lang = 'en';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// A random code for this Chromebook, so a student can change their vote (not a name).
+let device = '';
+try { device = localStorage.getItem('vote:device') || ''; } catch (e) {}
+if (!device) { device = 'd' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); try { localStorage.setItem('vote:device', device); } catch (e) {} }
+
+let poll = null, myChoice = null, msg = '', msgOk = false;
+const myKey = () => 'vote:mine:' + (poll ? poll.id : '');
+
+function render() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  $('title').textContent = t.title;
+  document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  if (!poll) {
+    $('main').innerHTML = '<div class="wait"><div class="big" aria-hidden="true">⏳</div><p><b>' + t.wait + '</b></p><p>' + t.waitMore + '</p></div>';
+    return;
+  }
+  $('main').innerHTML = '<p class="q">' + esc(poll.q) + '</p><button class="listen" id="listen">' + t.listen + '</button>' +
+    '<p style="margin:.8rem 0 0;color:var(--muted)">' + t.pick + '</p><div class="opts" role="group" aria-label="' + esc(poll.q) + '">' +
+    poll.opts.map((o, i) => '<button class="opt" data-i="' + i + '" aria-pressed="' + (myChoice === i) + '"><span class="dot" aria-hidden="true"></span>' + esc(o) + '</button>').join('') +
+    '</div><div class="msg' + (msgOk ? ' ok' : '') + '" role="status">' + esc(msg) + '</div>';
+  $('listen').onclick = speak;
+}
+/** Reads the question and choices out loud (in the teacher's words). */
+function speak() {
+  if (!window.speechSynthesis || !poll) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(poll.q + '. ' + poll.opts.map((o, i) => (i + 1) + '. ' + o).join('. '));
+  u.lang = 'en-US';   // the teacher types the question in English
+  u.rate = 0.85;
+  speechSynthesis.speak(u);
+}
+document.addEventListener('click', (e) => {
+  const l = e.target.closest('[data-lang]');
+  if (l) { lang = l.dataset.lang; try { localStorage.setItem('vote:lang', lang); } catch (x) {} msg = msg ? (msgOk ? T[lang].thanks : msg) : ''; render(); return; }
+  const o = e.target.closest('.opt');
+  if (!o || !poll) return;
+  vote(+o.dataset.i);
+});
+function vote(i) {
+  const t = T[lang], id = poll.id;
+  myChoice = i; msg = t.sending; msgOk = false; render();
+  google.script.run
+    .withSuccessHandler(() => { if (!poll || poll.id !== id) return; try { localStorage.setItem(myKey(), String(i)); } catch (e) {} msg = t.thanks + ' ' + t.change; msgOk = true; render(); })
+    .withFailureHandler((err) => { msg = /closed/.test(String(err && err.message)) ? t.closed : t.error; msgOk = false; render(); check(); })
+    .castVote(id, device, i);
+}
+/** Looks for an open poll every 4 seconds. */
+function check() {
+  google.script.run.withSuccessHandler((p) => {
+    const changed = JSON.stringify(p) !== JSON.stringify(poll);
+    if (!changed) return;
+    poll = p; msg = ''; msgOk = false; myChoice = null;
+    if (poll) { try { const v = localStorage.getItem(myKey()); if (v !== null) { myChoice = +v; msg = T[lang].thanks + ' ' + T[lang].change; msgOk = true; } } catch (e) {} }
+    render();
+  }).withFailureHandler(() => {}).getVotePoll();
+}
+if (typeof google === 'undefined' || !google.script) { $('main').innerHTML = '<div class="wait">' + T[lang].open + '</div>'; }
+else { render(); check(); setInterval(check, 4000); }
+</script>
+</body>
+</html>

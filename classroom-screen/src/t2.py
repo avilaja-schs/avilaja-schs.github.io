@@ -1,0 +1,48 @@
+import asyncio, os
+from playwright.async_api import async_playwright
+H=os.path.dirname(os.path.abspath(__file__)); R=[]
+def check(n, ok, info=''): R.append(ok); print(('PASS ' if ok else 'FAIL ')+n+('' if ok else '  '+str(info)))
+async def route(r):
+    if 'fonts.g' in r.request.url: await r.fulfill(body='', content_type='text/css')
+    else: await r.continue_()
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch(); errs=[]
+    # ---- Vote page (Chromebook size)
+    pg=await b.new_page(viewport={'width':1366,'height':768}); await pg.route('**/*', route)
+    pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type=='error' and errs.append(m.text))
+    await pg.goto('file://'+H+'/Vote.h.html'); await pg.wait_for_timeout(300)
+    check('no poll → wait message', 'No vote right now' in await pg.inner_text('#main'))
+    await pg.click('[data-lang="es"]'); check('Spanish', 'No hay votación' in await pg.inner_text('#main'))
+    await pg.click('[data-lang="vi"]'); check('Vietnamese', 'chưa có bình chọn' in await pg.inner_text('#main'))
+    await pg.click('[data-lang="en"]')
+    await pg.evaluate('__db.poll={id:"p1",q:"Which organism is a producer?",opts:["Kelp","Sea otter","Urchin"],open:true}')
+    await pg.wait_for_timeout(4300)
+    check('poll appears by itself', await pg.locator('.opt').count()==3)
+    await pg.locator('.opt').nth(0).click(); await pg.wait_for_timeout(200)
+    check('vote saved', await pg.evaluate('__db.votes.length')==1 and 'Thank you' in await pg.inner_text('.msg'))
+    await pg.locator('.opt').nth(2).click(); await pg.wait_for_timeout(200)
+    check('change vote = still 1 vote, now choice 2', await pg.evaluate('__db.votes.length==1 && __db.votes[0].c==2'))
+    h = await pg.locator('.opt').nth(0).bounding_box(); check('big buttons (≥ 56px tall)', h['height']>=56, h)
+    await pg.evaluate('__db.poll.open=false'); await pg.locator('.opt').nth(1).click(); await pg.wait_for_timeout(300)
+    check('closed poll message', 'closed' in (await pg.inner_text('#main')).lower() or 'No vote' in await pg.inner_text('#main'))
+    await pg.set_viewport_size({'width':390,'height':844}); await pg.evaluate('__db.poll.open=true'); await pg.wait_for_timeout(4300)
+    await pg.screenshot(path=H+'/vote-390.png')
+    check('no errors on vote page', not errs, errs)
+    # ---- ScreenSync add-on
+    errs.clear()
+    pg=await b.new_page(); await pg.route('**/*', route)
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    await pg.goto('file://'+H+'/sync.h.html'); await pg.wait_for_timeout(200)
+    check('Classroom Screen link added', await pg.locator('#screenLink').get_attribute('href')=='https://script.google.com/macros/s/TEST/exec?page=screen')
+    await pg.evaluate('renderGroups(); renderGroups(); renderGroups()'); await pg.wait_for_timeout(1800)
+    snap=await pg.evaluate('__db.groups["Period 2"]')
+    check('groups copied to sheet (absent student left out, labels + roles)', snap and snap['groups']==[{'label':'Table 1','names':['Ana G.']},{'label':'Group 2','names':['Hoa P.']}] and snap['roles'][0]=='Protocol', snap)
+    check('Class Picker still renders (original called)', await pg.evaluate('renders')==3)
+    check('3 quick redraws = 1 save', await pg.evaluate('__db.calls.filter(c=>c=="saveGroupsSnapshot").length')==1)
+    await pg.evaluate('renderGroups()'); await pg.wait_for_timeout(1800)
+    check('no save when nothing changed', await pg.evaluate('__db.calls.filter(c=>c=="saveGroupsSnapshot").length')==1)
+    check('no errors in add-on', not errs, errs)
+    await b.close()
+  print(f'{sum(R)}/{len(R)} passed')
+asyncio.run(main())

@@ -1,0 +1,43 @@
+// Fake google.script.run for testing outside Apps Script. Keeps "the Sheet" in memory.
+(function () {
+  const db = window.__db = {
+    classes: ['Period 1', 'Period 2', 'Period 4', 'Period 5'], items: {}, pics: {}, poll: null, votes: [],
+    groups: {
+      'Period 1': { cls: 'Period 1', day: '2026-12-21', savedAt: new Date().toISOString(), roles: ['Protocol', 'Lead', 'Video/Material'],
+        groups: Array.from({ length: 11 }, (_, i) => ({ label: 'Group ' + (i + 1), names: ['Ana G.', 'Bartholomew T.', 'Hoa P.'].map((n) => n + (i || '')) })) }
+    },
+    calls: [], fail: false
+  };
+  try { Object.assign(db.items, JSON.parse(sessionStorage.getItem('mockItems') || '{}')); Object.assign(db.pics, JSON.parse(sessionStorage.getItem('mockPics') || '{}')); } catch (e) {}
+  const persist = () => { try { sessionStorage.setItem('mockItems', JSON.stringify(db.items)); sessionStorage.setItem('mockPics', JSON.stringify(db.pics)); } catch (e) {} };
+  const today = '2026-12-21';
+  const api = {
+    getScreenData: () => ({ today, classes: db.classes, boards: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('class:')).map(([k, v]) => [k.slice(6), v])),
+      templates: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('tpl:')).map(([k, v]) => [k.slice(4), v])), settings: db.items.settings || null,
+      groups: db.groups, version: 1, appUrl: 'https://script.google.com/macros/s/TEST/exec' }),
+    saveScreenItem: (k, j) => { if (j.length > 400000) throw new Error('too big'); db.items[k] = j; persist(); return true; },
+    deleteScreenItem: (k) => { delete db.items[k]; return true; },
+    saveScreenPic: (d) => { const id = 'p' + Object.keys(db.pics).length + Date.now(); db.pics[id] = d; persist(); return id; },
+    getScreenPic: (id) => db.pics[id] || '',
+    getGroupsSnapshots: () => ({ today, groups: db.groups }),
+    openPoll: (p) => { db.poll = Object.assign({}, p, { open: true }); db.votes = []; return true; },
+    closePoll: () => { if (db.poll) db.poll.open = false; return true; },
+    getPollResults: (id, n) => { const c = Array(n || 6).fill(0); db.votes.filter((v) => v.id === id).forEach((v) => c[v.c]++); return c; },
+    getVotePoll: () => (db.poll && db.poll.open ? { id: db.poll.id, q: db.poll.q, opts: db.poll.opts } : null),
+    castVote: (id, dev, c) => { if (!db.poll || !db.poll.open || db.poll.id !== id) throw new Error('closed'); db.votes = db.votes.filter((v) => !(v.id === id && v.dev === dev)); db.votes.push({ id, dev, c }); return true; },
+    getAppUrl: () => 'https://script.google.com/macros/s/TEST/exec',
+    saveGroupsSnapshot: (s) => { db.groups[s.cls] = Object.assign({ savedAt: new Date().toISOString() }, s); return true; }
+  };
+  function runner(ok, fail) {
+    return new Proxy({}, { get(_, name) {
+      if (name === 'withSuccessHandler') return (f) => runner(f, fail);
+      if (name === 'withFailureHandler') return (f) => runner(ok, f);
+      return (...args) => setTimeout(() => {
+        db.calls.push(name);
+        try { if (db.fail) throw new Error('offline'); const r = api[name](...JSON.parse(JSON.stringify(args))); ok && ok(JSON.parse(JSON.stringify(r === undefined ? null : r))); }
+        catch (e) { fail && fail(e); }
+      }, 25);
+    } });
+  }
+  window.google = { script: { get run() { return runner(null, null); } } };
+})();

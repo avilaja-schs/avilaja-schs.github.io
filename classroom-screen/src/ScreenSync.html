@@ -1,0 +1,56 @@
+<!-- ScreenSync.html — a small add-on for Class Picker (Code.gs adds it to the end of Index.html).
+     1. Every time the groups change, it copies them (names, group titles, roles) into the
+        "_Groups" tab of your Sheet, so the Classroom Screen's Groups widget can show them.
+     2. It adds a "📺 Classroom Screen" button next to "Open my Google Sheet".
+     It does not change anything else in Class Picker. -->
+<script>
+(function () {
+  if (typeof renderGroups !== 'function' || typeof google === 'undefined' || !google.script) return;
+  let timer = null, lastSent = '';
+
+  /** Today's groups for the class on screen: present students only, in Class Picker's order. */
+  function snapshot() {
+    const groups = getGroups();
+    if (!groups || !currentClass()) return null;
+    const byKey = byKeyNow();
+    return {
+      cls: state.cls, day: state.today,
+      groups: groups.map((list, i) => ({ label: groupLabel(i), names: hereIn(list, byKey).map((k) => byKey[k].name) })),
+      roles: rolesOn() ? getRoles() : []
+    };
+  }
+  function send() {
+    const s = snapshot();
+    if (!s) return;
+    const text = JSON.stringify(s);
+    if (text === lastSent) return;                       // nothing changed since the last copy
+    google.script.run
+      .withSuccessHandler(() => { lastSent = text; })
+      .withFailureHandler(() => { /* try again on the next change */ })
+      .saveGroupsSnapshot(s);
+  }
+  // Class Picker redraws the groups after EVERY change (make, swap, absent, rename, roles),
+  // so we wait 1.5 seconds after the last redraw and then send one copy.
+  const original = renderGroups;
+  renderGroups = function () {
+    const result = original.apply(this, arguments);
+    clearTimeout(timer);
+    timer = setTimeout(send, 1500);
+    return result;
+  };
+
+  // "📺 Classroom Screen" button at the bottom of the page.
+  google.script.run.withSuccessHandler((url) => {
+    if (!url || document.getElementById('screenLink')) return;
+    const a = document.createElement('a');
+    a.id = 'screenLink';
+    a.className = 'btn secondary';
+    a.href = url + '?page=screen';
+    a.target = '_top';
+    a.textContent = '📺 Classroom Screen';
+    a.style.marginLeft = '.6rem';
+    const sheet = document.getElementById('sheetLink');
+    if (sheet) sheet.after(a);
+  }).getAppUrl();
+})();
+</script>
