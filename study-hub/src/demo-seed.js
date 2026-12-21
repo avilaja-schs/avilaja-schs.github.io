@@ -8,9 +8,9 @@
   var p2 = td.classes[0], p4 = td.classes[1];
   var kelp = as('teacher', function () {
     return saveSet({ title: 'Kelp forest vocabulary', description: 'Sample set for the demo.', folder: 'Marine Biology', termLang: 'en', defLang: 'en', cards: [
-      { quiz: 1, term: 'Holdfast', definition: 'The root-like part that anchors a kelp to rocks.' },
-      { quiz: 1, term: 'Stipe', definition: 'The stem-like part of a kelp that holds up the blades.' },
-      { quiz: 1, term: 'Blade', definition: 'The leaf-like part of a kelp where most photosynthesis happens.' },
+      { quiz: 1, term: 'Holdfast', definition: 'The root-like part that anchors a kelp to rocks.', es: 'La parte parecida a una raíz que sujeta el kelp a las rocas.', vi: 'Phần giống như rễ giúp tảo bẹ bám chặt vào đá.' },
+      { quiz: 1, term: 'Stipe', definition: 'The stem-like part of a kelp that holds up the blades.', es: 'La parte parecida a un tallo que sostiene las láminas del kelp.', vi: 'Phần giống như thân giúp nâng đỡ các phiến lá của tảo bẹ.' },
+      { quiz: 1, term: 'Blade', definition: 'The leaf-like part of a kelp where most photosynthesis happens.', es: 'La parte parecida a una hoja donde ocurre la mayor parte de la fotosíntesis.', vi: 'Phần giống như lá, nơi diễn ra phần lớn quá trình quang hợp.' },
       { quiz: 1, term: 'Pneumatocyst', definition: 'A gas-filled float that holds kelp up toward sunlight.' },
       { term: 'Bull kelp', definition: 'Nereocystis luetkeana: the main canopy kelp of Northern California, with one big float.' },
       { term: 'Purple sea urchin', definition: 'A grazer that eats kelp; too many can turn a kelp forest into an urchin barren.' },
@@ -43,13 +43,15 @@
     joinClass(p2.code, 'Maria Lopez', '2');
     var s = getSet(kelp.setId), learn = {};
     s.cards.slice(0, 7).forEach(function (c, i) { learn[c.cardId] = i < 5 ? 2 : 1; });
-    saveProgress(kelp.setId, { learn: learn, starred: [], matchBest: 24.6, testBest: 90, prepPassed: true });
+    var miss = {}; miss[s.cards[1].cardId] = 2; miss[s.cards[2].cardId] = 1;
+    saveProgress(kelp.setId, { learn: learn, starred: [], matchBest: 24.6, testBest: 90, prepPassed: true, missDelta: miss });
   });
   as('bao', function () {
     joinClass(p2.code, 'Bao Tran', '1');
     var s = getSet(kelp.setId), learn = {};
     s.cards.slice(0, 3).forEach(function (c) { learn[c.cardId] = 2; });
-    saveProgress(kelp.setId, { learn: learn, matchBest: 31.2 });
+    var miss = {}; miss[s.cards[1].cardId] = 1; miss[s.cards[6].cardId] = 1;
+    saveProgress(kelp.setId, { learn: learn, matchBest: 31.2, missDelta: miss });
   });
   window.__demoPersist();
 })();

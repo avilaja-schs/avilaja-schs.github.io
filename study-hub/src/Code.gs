@@ -39,6 +39,15 @@
  *  - Live game "Students pick teams": students tap a team on their Chromebook;
  *    each team holds up to the team size; a new team is added when all are full.
  *
+ * v7 ADDED
+ *  - Cards.es / Cards.vi: optional Spanish / Vietnamese definition (teacher-written).
+ *  - Missed cards: Progress data.miss = {cardId: count}; the page sends changes
+ *    (missDelta) so live-game misses saved on the server are never overwritten.
+ *    classReport returns the hardest cards per set (with counts per period).
+ *  - duplicateSet(setId): copy of a set (cards, pictures, quiz ticks, folder).
+ *  - Live game: right/wrong per student (projector + "Live players" tab);
+ *    live misses are added to each student's missed cards.
+ *
  * v6 ADDED
  *  - Live game mode "Wheel of Altruism" (the class wins or loses together):
  *    win when <need> teams reach the goal AND every team has at least <minAll>;
@@ -48,7 +57,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 6;
+var VERSION = 7;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -58,7 +67,7 @@ var TABS = {
   'Classes':   ['classId', 'name', 'code', 'created', 'archived', 'periods'],
   'Members':   ['classId', 'email', 'name', 'joined', 'period'],
   'Sets':      ['setId', 'title', 'description', 'termLang', 'defLang', 'updated', 'archived', 'folder'],
-  'Cards':     ['setId', 'cardId', 'order', 'term', 'definition', 'imageId', 'quiz'],
+  'Cards':     ['setId', 'cardId', 'order', 'term', 'definition', 'imageId', 'quiz', 'es', 'vi'],
   'Assign':    ['classId', 'setId', 'assigned', 'opens', 'closes', 'report', 'reported'],
   'Progress':  ['email', 'setId', 'updated', 'mastered', 'total', 'matchBest', 'testBest', 'prepPassed', 'data'],
   'Images':    ['imageId', 'setId', 'created', 'data']
@@ -265,6 +274,7 @@ function studentData_(email) {
             var s = sets[a.setId], sum = summary_(prog[a.setId]);
             return { setId: s.setId, title: s.title, description: s.description, folder: s.folder || '', count: counts[s.setId] || 0,
               state: assignState_(a, now), opens: a.opens, closes: a.closes,
+              missed: prog[a.setId] ? Object.keys(parse_(prog[a.setId].data).miss || {}).length : 0,
               mastered: sum.mastered, matchBest: sum.matchBest, testBest: sum.testBest, prepPassed: sum.prepPassed };
           })
       };
@@ -314,7 +324,7 @@ function getSet(setId) {
   if (!set || (set.archived && !m.isTeacher) || !canSee_(m, setId)) throw new Error('This study set is not available.');
   var cards = rows_('Cards').filter(function (c) { return c.setId === setId; })
     .sort(function (a, b) { return Number(a.order) - Number(b.order); })
-    .map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz }; });
+    .map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz, es: c.es || '', vi: c.vi || '' }; });
   var want = {};
   cards.forEach(function (c) { if (c.imageId) want[c.imageId] = 1; });
   var images = {};
@@ -334,6 +344,15 @@ function getSet(setId) {
   };
 }
 
+// Missed cards: add changes ({cardId: +1 or -1}) to the saved counts (0..99), drop deleted cards.
+function addMiss_(old, delta, cardIds) {
+  var out = {};
+  cardIds.forEach(function (id) {
+    var v = Math.max(0, Math.min(99, (Number((old || {})[id]) || 0) + (Number((delta || {})[id]) || 0)));
+    if (v) out[id] = v;
+  });
+  return out;
+}
 // Save one student's progress on one set. Best scores are never lowered.
 function saveProgress(setId, data) {
   var m = needUser_();
@@ -354,7 +373,8 @@ function saveProgress(setId, data) {
       matchBest: mb.length ? Math.min.apply(null, mb) : '',
       testBest: tb.length ? Math.max.apply(null, tb) : '',
       prepPassed: !!(old.prepPassed || data.prepPassed),
-      prepDate: old.prepDate || (data.prepPassed ? now_() : '')
+      prepDate: old.prepDate || (data.prepPassed ? now_() : ''),
+      miss: addMiss_(old.miss, data.missDelta, cardIds)
     };
     var mastered = cardIds.filter(function (id) { return learn[id] === 2; }).length;
     var rec = {
@@ -490,8 +510,27 @@ function classReport(classId) {
   var students = rows_('Members').filter(function (r) { return r.classId === classId; }).sort(byPeriodName_);
   var prog = {};
   rows_('Progress').forEach(function (p) { prog[p.email + '|' + p.setId] = p; });
+  // Hardest cards: add up every student's missed-card counts, per set (total + per period)
+  var period = {}; students.forEach(function (st) { period[st.email] = st.period || ''; });
+  var hard = {};
+  sets.forEach(function (s) {
+    var tally = {};
+    students.forEach(function (st) {
+      var p = prog[st.email + '|' + s.setId]; if (!p) return;
+      var miss = parse_(p.data).miss || {};
+      Object.keys(miss).forEach(function (id) {
+        var x = tally[id] || (tally[id] = { total: 0, students: 0, byPeriod: {} });
+        x.total += Number(miss[id]) || 0; x.students++;
+        x.byPeriod[period[st.email]] = (x.byPeriod[period[st.email]] || 0) + (Number(miss[id]) || 0);
+      });
+    });
+    var cards = {}; rows_('Cards').forEach(function (c) { if (c.setId === s.setId) cards[c.cardId] = c; });
+    hard[s.setId] = Object.keys(tally).filter(function (id) { return cards[id]; })
+      .sort(function (a, b) { return tally[b].total - tally[a].total; }).slice(0, 25)
+      .map(function (id) { return { cardId: id, term: cards[id].term, definition: cards[id].definition, total: tally[id].total, students: tally[id].students, byPeriod: tally[id].byPeriod }; });
+  });
   return {
-    classId: classId, name: cls.name, code: cls.code, periods: periodsOf_(cls),
+    classId: classId, name: cls.name, code: cls.code, periods: periodsOf_(cls), hard: hard,
     sets: sets.map(function (s) { return { setId: s.setId, title: s.title, count: counts[s.setId] || 0 }; }),
     students: students.map(function (st) {
       var cells = {};
@@ -509,7 +548,7 @@ function saveSet(s) {
   var title = clip_(s && s.title, 120);
   if (!title) throw new Error('Please type a title for the set.');
   var cards = (s.cards || []).map(function (c) {
-    return { cardId: c.cardId || newId_(), term: clip_(c.term, MAX_TEXT), definition: clip_(c.definition, MAX_TEXT), imageId: clip_(c.imageId, 40), quiz: c.quiz ? '1' : '' };
+    return { cardId: c.cardId || newId_(), term: clip_(c.term, MAX_TEXT), definition: clip_(c.definition, MAX_TEXT), imageId: clip_(c.imageId, 40), quiz: c.quiz ? '1' : '', es: clip_(c.es, MAX_TEXT), vi: clip_(c.vi, MAX_TEXT) };
   }).filter(function (c) { return c.term || c.definition || c.imageId; });
   if (!cards.length) throw new Error('Add at least one card.');
   if (cards.length > MAX_CARDS) throw new Error('A set can have at most ' + MAX_CARDS + ' cards.');
@@ -526,7 +565,7 @@ function saveSet(s) {
     // Cards: keep every other set's cards, put this set's new list at the end.
     var others = rows_('Cards').filter(function (c) { return c.setId !== setId; });
     rewrite_('Cards', others.concat(cards.map(function (c, i) {
-      return { setId: setId, cardId: c.cardId, order: i + 1, term: c.term, definition: c.definition, imageId: c.imageId, quiz: c.quiz };
+      return { setId: setId, cardId: c.cardId, order: i + 1, term: c.term, definition: c.definition, imageId: c.imageId, quiz: c.quiz, es: c.es, vi: c.vi };
     })));
     // Pictures: link the ones this set uses, drop the ones it no longer uses
     // (and leftovers from sets that were never saved, after 1 day).
@@ -542,6 +581,29 @@ function saveSet(s) {
     if (changed) rewrite_('Images', keep);
   });
   return { setId: setId, teacher: teacherData_() };
+}
+
+// Copy a set: new title "(copy)", same folder, cards, quiz ticks, translations and pictures.
+// Not copied: class assignments and student progress.
+function duplicateSet(setId) {
+  needTeacher_();
+  return locked_(function () {
+    var set = rows_('Sets').filter(function (x) { return x.setId === setId; })[0];
+    if (!set) throw new Error('Set not found.');
+    var newSet = newId_();
+    add_('Sets', { setId: newSet, title: (set.title + ' (copy)').slice(0, 120), description: set.description, termLang: set.termLang, defLang: set.defLang,
+      updated: now_(), archived: '', folder: set.folder });
+    var imgs = {}, newImgs = [];
+    rows_('Images').forEach(function (i) { imgs[i.imageId] = i; });
+    var cards = rows_('Cards').filter(function (c) { return c.setId === setId; }).map(function (c) {
+      var img = '';
+      if (c.imageId && imgs[c.imageId]) { img = 'img' + newId_(); newImgs.push({ imageId: img, setId: newSet, created: now_(), data: imgs[c.imageId].data }); }
+      return { setId: newSet, cardId: newId_(), order: c.order, term: c.term, definition: c.definition, imageId: img, quiz: c.quiz, es: c.es, vi: c.vi };
+    });
+    rewrite_('Cards', rows_('Cards').concat(cards));
+    if (newImgs.length) rewrite_('Images', rows_('Images').concat(newImgs));
+    return { setId: newSet, teacher: teacherData_() };
+  });
 }
 
 function setSetArchived(setId, archived) {
@@ -756,7 +818,7 @@ function liveNewQ_(g, team) {
   opts.forEach(function (o, i) { holders[order[i % order.length]].push(i); });
   team.qid = (team.qid || 0) + 1;
   team.lastCard = card.id;
-  team.q = { qid: team.qid, prompt: card[pr], opts: opts, right: opts.indexOf(card[ans]), holders: holders };
+  team.q = { qid: team.qid, card: card.id, prompt: card[pr], opts: opts, right: opts.indexOf(card[ans]), holders: holders };
 }
 
 // Players for the lobby: students of this class in the chosen periods
@@ -765,6 +827,9 @@ function liveView_(g, email, isTeacher) {
   var here = liveHere_(g, Object.keys(g.players));
   var v = { gameId: g.gameId, classId: g.classId, phase: g.phase, setTitle: g.setTitle, periods: g.periods, settings: g.settings,
     winner: g.winner || '', startedAt: g.startedAt || '', misses: g.misses || 0, result: g.result || '',
+    stats: isTeacher ? Object.keys(g.players).filter(function (e) { return (g.stats || {})[e] || g.players[e].team; }).map(function (e) { var x = (g.stats || {})[e] || { r: 0, w: 0 }, pl = g.players[e] || {};
+      var tm = g.teams.filter(function (t) { return t.id === pl.team; })[0];
+      return { name: pl.name || e, period: pl.period || '', team: tm ? tm.emoji + ' ' + tm.name : '', r: x.r, w: x.w }; }) : [],
     teams: g.teams.map(function (t) {
       return { id: t.id, name: t.name, emoji: t.emoji, score: t.score, best: t.best || 0, done: !!t.done,
         members: t.members.map(function (e) { return { name: (g.players[e] || {}).name || e, here: !!here[e], me: e === email }; }) };
@@ -927,7 +992,7 @@ function liveGo(classId) {
       if (!g.teams.length) throw new Error('No students have joined yet.');
     }
     g.teams.forEach(function (t) { t.score = 0; t.best = 0; t.last = null; t.done = false; liveNewQ_(g, t); });
-    g.phase = 'play'; g.startedAt = now_(); g.winner = ''; g.misses = 0; g.result = '';
+    g.phase = 'play'; g.startedAt = now_(); g.winner = ''; g.misses = 0; g.result = ''; g.stats = {}; g.saved = false;
     livePut_(g);
     return liveView_(g, '', true);
   });
@@ -964,6 +1029,9 @@ function liveKick(classId, email) {
 }
 
 function liveSaveResults_(g) {
+  if (g.saved) return; // only once per game
+  g.saved = true;
+  try { liveSavePlayers_(g); } catch (e) {}
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName('Live');
     if (!sh) { sh = ss.insertSheet('Live'); sh.getRange(1, 1, 1, 8).setValues([['Date', 'Class', 'Periods', 'Set', 'Team', 'Score', 'Winner', 'Students']]).setFontWeight('bold'); sh.setFrozenRows(1); }
@@ -975,6 +1043,35 @@ function liveSaveResults_(g) {
     });
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setNumberFormat('@').setValues(rows);
   } catch (e) {}
+}
+
+// "Live players" tab (right/wrong per student) + live misses added to each student's missed cards
+function liveSavePlayers_(g) {
+  var stats = g.stats || {};
+  // everyone who was on a team, also those with 0 answers
+  var emails = Object.keys(g.players).filter(function (e) { return stats[e] || g.players[e].team; });
+  emails.forEach(function (e) { if (!stats[e]) stats[e] = { r: 0, w: 0, missed: [] }; });
+  if (!emails.length) return;
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName('Live players');
+  if (!sh) { sh = ss.insertSheet('Live players'); sh.getRange(1, 1, 1, 9).setValues([['Date', 'Class', 'Period', 'Set', 'Student', 'Email', 'Team', 'Right', 'Wrong']]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  var cls = rows_('Classes').filter(function (c) { return c.classId === g.classId; })[0] || {};
+  var when = nowLocal_().replace('T', ' ');
+  var rows = emails.map(function (e) {
+    var pl = g.players[e] || {}, tm = g.teams.filter(function (t) { return t.id === pl.team; })[0];
+    return [when, cls.name || '', pl.period || '', g.setTitle, pl.name || e, e, tm ? tm.emoji + ' ' + tm.name : '', String(stats[e].r), String(stats[e].w)];
+  });
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, 9).setNumberFormat('@').setValues(rows);
+  // missed cards
+  var cardIds = rows_('Cards').filter(function (c) { return c.setId === g.setId; }).map(function (c) { return c.cardId; });
+  emails.forEach(function (e) {
+    if (!stats[e].missed.length) return;
+    var delta = {}; stats[e].missed.forEach(function (id) { delta[id] = (delta[id] || 0) + 1; });
+    var row = rows_('Progress').filter(function (r) { return r.email === e && r.setId === g.setId; })[0];
+    var d = row ? parse_(row.data) : {};
+    d.miss = addMiss_(d.miss, delta, cardIds);
+    if (row) { row.data = JSON.stringify(d); row.updated = now_(); update_('Progress', row); }
+    else add_('Progress', { email: e, setId: g.setId, updated: now_(), mastered: '0', total: String(cardIds.length), matchBest: '', testBest: '', prepPassed: '', data: JSON.stringify(d) });
+  });
 }
 
 // Wheel of Altruism: the class wins or loses together.
@@ -1055,6 +1152,10 @@ function liveAnswer(classId, qid, optIndex) {
     else if (g.settings.penalty === 'reset') t.score = 0;
     else if (g.settings.penalty === 'minus1') t.score = Math.max(0, t.score - 1);
     t.best = Math.max(t.best || 0, t.score);
+    // participation: right / wrong per student (+ which cards they missed)
+    g.stats = g.stats || {};
+    var stt = g.stats[m.email] || (g.stats[m.email] = { r: 0, w: 0, missed: [] });
+    if (ok) stt.r++; else { stt.w++; if (q.card) stt.missed.push(q.card); }
     t.last = { qid: q.qid, ok: ok, by: p.name, picked: q.opts[Number(optIndex)], right: q.opts[q.right], prompt: q.prompt, score: t.score };
     if (g.settings.mode === 'altruism') liveAltruism_(g, t, ok);
     else if (t.score >= g.settings.goal) { g.phase = 'done'; g.winner = t.id; t.q = null; liveSaveResults_(g); }

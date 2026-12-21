@@ -244,6 +244,12 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 .team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .team-card { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 14px; text-align: center; font-size: 1.15rem; }
 .team-card h2 { margin: 4px 0 8px; }
+.trans { margin-top: 8px; font-size: .9em; color: var(--teal-dark); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: inherit; }
+.trans-l { font-weight: 700; }
+.fc-card .trans { justify-content: center; }
+.ed-trans { grid-column: 2 / -1; } .ed-trans summary { cursor: pointer; color: var(--teal-dark); font-weight: 500; min-height: 32px; }
+@media (max-width: 760px) { .ed-trans { grid-column: auto; } }
+.hard-list { margin: 0; padding-left: 22px; } .hard-list li { margin: 6px 0; }
 .race-min { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px dashed #b3261e; }
 .race.done .race-track > i { background: var(--good); }
 .race.low .race-name { color: var(--bad); }
@@ -278,7 +284,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 6;              // must match VERSION in Code.gs
+var VERSION = 7;              // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -414,6 +420,11 @@ var T = {
   openUntil: ["Open until {d}", "Abierto hasta {d}", "Mở đến {d}"],
   pausedUntil: ["Closed until {d}", "Cerrado hasta {d}", "Đóng đến {d}"],
   study: ["Study:", "Estudiar:", "Học:"],
+  missedBtn: ["📌 Missed cards ({n})", "📌 Tarjetas falladas ({n})", "📌 Thẻ đã sai ({n})"],
+  missedBadge: ["📌 {n} to review", "📌 {n} por repasar", "📌 {n} thẻ cần ôn"],
+  missedNote: ["Cards you missed. Get them right to take them off the list.", "Tarjetas que fallaste. Contéstalas bien para quitarlas de la lista.", "Những thẻ bạn đã sai. Trả lời đúng để bỏ chúng khỏi danh sách."],
+  bigger: ["Bigger text", "Letra más grande", "Chữ to hơn"],
+  smaller: ["Smaller text", "Letra más pequeña", "Chữ nhỏ hơn"],
   quizOnly: ["Quiz cards only ({n})", "Solo tarjetas del examen ({n})", "Chỉ thẻ kiểm tra ({n})"],
   allCardsBtn: ["All cards ({n})", "Todas las tarjetas ({n})", "Tất cả thẻ ({n})"],
   quizNote: ["Test, Quick check and TEST PREP use the {n} quiz cards.", "El examen, la revisión rápida y la PRÁCTICA usan las {n} tarjetas del examen.", "Kiểm tra, Kiểm tra nhanh và ÔN THI dùng {n} thẻ kiểm tra."],
@@ -467,7 +478,8 @@ var T = {
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 var LI = { en: 0, es: 1, vi: 2 };
 var S = {
-  lang: /^(en|es|vi)$/.test(store('sh-lang') || '') ? store('sh-lang') : 'en', quizOnly: true,
+  lang: /^(en|es|vi)$/.test(store('sh-lang') || '') ? store('sh-lang') : 'en', pool: 'quiz',
+  size: Math.max(0, Math.min(4, Number(store('sh-size')) >= 0 && store('sh-size') !== null ? Number(store('sh-size')) : 1)),
   boot: null, view: 'loading', tTab: 'classes'
 };
 function t(key, vars) {
@@ -620,8 +632,13 @@ function renderTop() {
   }).join('');
   $('#top').innerHTML = '<div class="row"><button class="brand" data-act="home" ' + (locked ? 'disabled' : '') + '><span aria-hidden="true">🌊</span> Study Hub</button>' +
     '<span class="spacer"></span>' + (S.boot && S.boot.isTeacher ? '<span class="tag">Teacher</span>' : '') +
+    '<div class="seg" role="group" aria-label="Text size"><button type="button" data-act="size" data-d="-1" aria-label="' + esc(t('smaller')) + '" title="' + esc(t('smaller')) + '"' + (S.size <= 0 ? ' disabled' : '') + '>A−</button>' +
+    '<button type="button" data-act="size" data-d="1" aria-label="' + esc(t('bigger')) + '" title="' + esc(t('bigger')) + '"' + (S.size >= 4 ? ' disabled' : '') + ' style="font-size:1.15em">A+</button></div>' +
     '<div class="seg" role="group" aria-label="Language">' + langs + '</div></div>';
 }
+// Text size: 5 steps, remembered on this device
+var SIZES = [15, 17, 19, 22, 25];
+function applySize() { document.documentElement.style.fontSize = SIZES[S.size] + 'px'; }
 
 function renderFoot() {
   var sv = S.boot && S.boot.version;
@@ -678,6 +695,7 @@ function viewHome() {
           (soon ? '<span class="badge soon">🔒 ' + t('opensOn', { d: fmtDate(s.opens) }) + '</span>'
             : '<span class="bar" aria-hidden="true"><i style="width:' + p + '%"></i></span><span>' + t('masteredPct', { p: p }) + '</span>' +
               (s.closes ? '<span class="muted small">⏰ ' + t('openUntil', { d: fmtDate(s.closes) }) + '</span>' : '') +
+              (s.missed ? '<span class="badge soon">' + t('missedBadge', { n: s.missed }) + '</span>' : '') +
               (s.prepPassed ? '<span class="badge prep">🏆 ' + t('certEarned') + '</span>' : '')) + '</button>';
       });
       h += '</div>';
@@ -715,9 +733,10 @@ function viewJoin() {
 function openSet(setId, mode) {
   S.view = 'loading'; render();
   callRetry('getSet', [setId]).then(function (d) {
-    S.setData = d; S.allCards = d.cards; S.quizOnly = true; applyPool(); S.images = d.images || {};
+    S.setData = d; S.allCards = d.cards; S.images = d.images || {};
     var p = d.progress || {};
-    S.prog = { learn: p.learn || {}, starred: p.starred || [], matchBest: p.matchBest || '', testBest: p.testBest === 0 ? 0 : (p.testBest || ''), prepPassed: !!p.prepPassed };
+    S.prog = { learn: p.learn || {}, starred: p.starred || [], matchBest: p.matchBest || '', testBest: p.testBest === 0 ? 0 : (p.testBest || ''), prepPassed: !!p.prepPassed, miss: p.miss || {} };
+    S.missDelta = {}; S.pool = 'quiz'; applyPool();
     S.fc = { order: S.cards.map(function (c, i) { return i; }), i: 0, flipped: false, front: 'term', starredOnly: false, shuffled: false };
     S.ln = null; S.mt = null; S.ts = null; S.qc = null; S.prep = null;
     S.mode = mode || 'flash'; S.view = 'set'; render();
@@ -730,25 +749,47 @@ function cardById(id) { for (var i = 0; i < S.allCards.length; i++) if (S.allCar
 function quizCards() { return S.allCards.filter(function (c) { return c.quiz; }); }
 function hasQuiz() { return quizCards().length >= 2; }
 function testPool() { return hasQuiz() ? quizCards() : S.allCards; }
+// Missed cards: count goes up on a miss (Learn, Test, Quick check, TEST PREP, live game) and down on a right answer (Learn, Test)
+function missedCards() { return S.allCards.filter(function (c) { return (Number(S.prog.miss[c.cardId]) || 0) > 0; }); }
+function missAdd(id, d) {
+  if (!id) return;
+  var now = Number(S.prog.miss[id]) || 0;
+  if (d < 0 && now <= 0) return;
+  S.prog.miss[id] = Math.max(0, now + d);
+  if (!S.prog.miss[id]) delete S.prog.miss[id];
+  S.missDelta[id] = (S.missDelta[id] || 0) + d;
+}
 function applyPool() {
-  S.cards = (S.quizOnly && hasQuiz()) ? quizCards() : S.allCards;
+  if (S.pool === 'missed' && missedCards().length < 2) S.pool = 'quiz';
+  S.cards = S.pool === 'missed' ? missedCards() : (S.pool === 'quiz' && hasQuiz()) ? quizCards() : S.allCards;
   S.fc = { order: S.cards.map(function (c, i) { return i; }), i: 0, flipped: false, front: S.fc ? S.fc.front : 'term', starredOnly: false, shuffled: false };
 }
 function poolHTML() {
-  if (!hasQuiz() || (S.prep && S.prep.active)) return '';
+  var mc = missedCards().length;
+  if ((!hasQuiz() && mc < 2) || (S.prep && S.prep.active)) return '';
   var q = quizCards().length, n = S.allCards.length;
-  if (S.mode === 'test') return '<p class="pool">📝 ' + t('quizNote', { n: q }) + '</p>';
+  if (S.mode === 'test') return hasQuiz() ? '<p class="pool">📝 ' + t('quizNote', { n: q }) + '</p>' : '';
+  var cur = S.pool === 'missed' && mc >= 2 ? 'missed' : (S.pool === 'quiz' && hasQuiz()) ? 'quiz' : 'all';
   return '<div class="pool"><span class="lbl">' + t('study') + '</span><div class="seg light" role="group">' +
-    '<button data-act="pool" data-v="1" aria-pressed="' + S.quizOnly + '">📝 ' + t('quizOnly', { n: q }) + '</button>' +
-    '<button data-act="pool" data-v="0" aria-pressed="' + !S.quizOnly + '">' + t('allCardsBtn', { n: n }) + '</button></div>' +
-    '<span class="muted small">' + t('quizNote', { n: q }) + '</span></div>';
+    (hasQuiz() ? '<button data-act="pool" data-v="1" aria-pressed="' + (cur === 'quiz') + '">📝 ' + t('quizOnly', { n: q }) + '</button>' : '') +
+    '<button data-act="pool" data-v="0" aria-pressed="' + (cur === 'all') + '">' + t('allCardsBtn', { n: n }) + '</button>' +
+    (mc >= 2 ? '<button data-act="pool" data-v="m" aria-pressed="' + (cur === 'missed') + '">' + t('missedBtn', { n: mc }) + '</button>' : '') + '</div>' +
+    '<span class="muted small">' + (cur === 'missed' ? t('missedNote') : hasQuiz() ? t('quizNote', { n: q }) : '') + '</span></div>';
 }
 function sideText(c, side) { return side === 'term' ? c.term : c.definition; }
 function sideLang(side) { return side === 'term' ? S.setData.set.termLang : S.setData.set.defLang; }
 function other(side) { return side === 'term' ? 'def' : 'term'; }
-function sideHTML(c, side) {
+// Translation of the definition (teacher-written) in the student's chosen language, if there is one
+function transText(c) { return (S.lang === 'es' || S.lang === 'vi') && c[S.lang] ? c[S.lang] : ''; }
+function transHTML(c, withBtn) {
+  var tr = transText(c); if (!tr) return '';
+  return '<div class="trans" lang="' + S.lang + '"><span class="trans-l">' + (S.lang === 'es' ? 'Español' : 'Tiếng Việt') + ':</span> <span class="txt">' + esc(tr) + '</span>' +
+    (withBtn ? ' ' + sayBtn(tr, S.lang) : '') + '</div>';
+}
+// noBtn: inside a button (flashcard), so no read-aloud button inside it
+function sideHTML(c, side, noBtn) {
   var img = (side === 'def' && c.imageId && S.images[c.imageId]) ? '<img src="' + esc(S.images[c.imageId]) + '" alt="' + esc(t('picture')) + '">' : '';
-  return img + '<div class="txt">' + esc(sideText(c, side)) + '</div>';
+  return img + '<div class="txt">' + esc(sideText(c, side)) + '</div>' + (side === 'def' ? transHTML(c, !noBtn) : '');
 }
 function level(id) { return Number(S.prog.learn[id]) || 0; }
 
@@ -763,10 +804,17 @@ function doSave() {
   if (!S.setData) return;
   var setId = S.setData.set.setId;
   S.savePending = false;
-  callRetry('saveProgress', [setId, S.prog]).then(function (m) {
+  var delta = S.missDelta || {}; S.missDelta = {};
+  var data = {}; Object.keys(S.prog).forEach(function (k) { if (k !== 'miss') data[k] = S.prog[k]; });
+  data.missDelta = delta;
+  callRetry('saveProgress', [setId, data]).then(function (m) {
     if (S.setData && S.setData.set.setId === setId) { S.prog.matchBest = m.matchBest; S.prog.testBest = m.testBest; S.prog.prepPassed = m.prepPassed; }
     setSave('saved');
-  }).catch(function () { setSave('saveFail'); S.saveTm = setTimeout(doSave, 15000); });
+  }).catch(function () {
+    // keep the changes for the next try
+    Object.keys(delta).forEach(function (id) { S.missDelta[id] = (S.missDelta[id] || 0) + delta[id]; });
+    setSave('saveFail'); S.saveTm = setTimeout(doSave, 15000);
+  });
 }
 document.addEventListener('visibilitychange', function () { if (document.hidden && S.savePending) { clearTimeout(S.saveTm); doSave(); } });
 
@@ -774,7 +822,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden 
 function syncTile() {
   if (!S.boot || !S.setData) return;
   var id = S.setData.set.setId, m = S.allCards.filter(function (c) { return level(c.cardId) === 2; }).length;
-  S.boot.student.classes.forEach(function (cl) { cl.sets.forEach(function (s) { if (s.setId === id) { s.mastered = m; s.prepPassed = s.prepPassed || S.prog.prepPassed; } }); });
+  S.boot.student.classes.forEach(function (cl) { cl.sets.forEach(function (s) { if (s.setId === id) { s.mastered = m; s.prepPassed = s.prepPassed || S.prog.prepPassed; s.missed = Object.keys(S.prog.miss).length; } }); });
 }
 
 function viewSet() {
@@ -821,11 +869,11 @@ function flashHTML() {
   if (!list.length) stage = '<div class="panel"><p>' + t('noStarred') + '</p></div>';
   else {
     var c = list[f.i], side = f.flipped ? other(f.front) : f.front, starred = S.prog.starred.indexOf(c.cardId) >= 0;
-    stage = '<button class="fc-card' + (S.fcAnim ? ' flip' : '') + '" data-act="fcFlip" aria-live="polite"><span class="side-lbl">' + t(side === 'term' ? 'term' : 'definition') + '</span>' + sideHTML(c, side) + '</button>' +
+    stage = '<button class="fc-card' + (S.fcAnim ? ' flip' : '') + '" data-act="fcFlip" aria-live="polite"><span class="side-lbl">' + t(side === 'term' ? 'term' : 'definition') + '</span>' + sideHTML(c, side, true) + '</button>' +
       '<div class="fc-nav"><button class="btn ghost" data-act="fcMove" data-d="-1" ' + (f.i === 0 ? 'disabled' : '') + '>← ' + t('prev') + '</button>' +
       '<span class="count">' + (f.i + 1) + ' / ' + list.length + '</span>' +
       '<button class="btn ghost" data-act="fcMove" data-d="1" ' + (f.i >= list.length - 1 ? 'disabled' : '') + '>' + t('next') + ' →</button>' +
-      sayBtn(sideText(c, side), sideLang(side)) +
+      sayBtn(sideText(c, side), sideLang(side)) + (side === 'def' && transText(c) ? sayBtn(transText(c), S.lang, (S.lang === 'es' ? 'Español' : 'Tiếng Việt')) : '') +
       '<button class="icon-btn" data-act="star" data-id="' + esc(c.cardId) + '" aria-pressed="' + starred + '" aria-label="' + esc(t('star')) + '" title="' + esc(t('star')) + '">' + (starred ? '★' : '☆') + '</button></div>' +
       '<p class="muted" style="text-align:center">' + t('flipHelp') + '</p>';
   }
@@ -833,7 +881,7 @@ function flashHTML() {
   var all = '<h2>' + t('allCards') + ' (' + S.allCards.length + ')</h2><ul class="card-list">' + S.allCards.map(function (c) {
     var st = S.prog.starred.indexOf(c.cardId) >= 0;
     return '<li><div class="txt"><strong>' + esc(c.term) + '</strong>' + (c.quiz && hasQuiz() ? '<span class="quiz-tag">📝 ' + t('quizTag') + '</span>' : '') + '</div><div>' + (c.imageId && S.images[c.imageId] ? '<img src="' + esc(S.images[c.imageId]) + '" alt="">' : '') +
-      '<div class="txt">' + esc(c.definition) + '</div></div><div class="acts">' + sayBtn(c.term + '. ' + c.definition, S.setData.set.termLang) +
+      '<div class="txt">' + esc(c.definition) + '</div>' + transHTML(c, true) + '</div><div class="acts">' + sayBtn(c.term + '. ' + c.definition, S.setData.set.termLang) +
       '<button class="icon-btn" data-act="star" data-id="' + esc(c.cardId) + '" aria-pressed="' + st + '" aria-label="' + esc(t('star')) + '">' + (st ? '★' : '☆') + '</button></div></li>';
   }).join('') + '</ul>';
   return tools + stage + all;
@@ -876,8 +924,8 @@ function lnMakeQ() {
 function lnAnswer(ok, given) {
   var ln = S.ln, id = ln.q.cardId;
   ln.asked++; ln.lastOk = ok; ln.typed = given || ln.typed; ln.prev = level(id);
-  if (ok) { ln.right++; S.prog.learn[id] = Math.min(2, level(id) + 1); }
-  else { S.prog.learn[id] = 0; }
+  if (ok) { ln.right++; S.prog.learn[id] = Math.min(2, level(id) + 1); missAdd(id, -1); }
+  else { S.prog.learn[id] = 0; missAdd(id, 1); }
   ln.phase = 'fb';
   queueSave(); syncTile();
 }
@@ -1106,12 +1154,13 @@ function makeTest(o) {
 function gradeTest() {
   var ts = S.ts, score = 0;
   ts.qs.forEach(function (q) {
-    if (q.type === 'match') q.items.forEach(function (it) { it.ok = String(it.answer) === String(it.correct); if (it.ok) score++; });
+    if (q.type === 'match') q.items.forEach(function (it) { it.ok = String(it.answer) === String(it.correct); if (it.ok) score++; missAdd(it.cardId, it.ok ? -1 : 1); });
     else {
       if (q.type === 'tf') q.ok = q.answer === String(q.truth);
       else if (q.type === 'mc') q.ok = String(q.answer) === String(q.correct);
       else q.ok = closeEnough(q.answer, q.correctText);
       if (q.ok) score++;
+      missAdd(q.cardId, q.ok ? -1 : 1);
     }
   });
   ts.score = score; ts.phase = 'graded';
@@ -1147,6 +1196,7 @@ function qcHTML() {
 function qcPick(i) {
   var q = S.qc.qs[S.qc.i];
   if (i !== q.correct) {
+    missAdd(q.cardId, 1); queueSave();
     modal('<h2>✗ ' + t('qcFail') + '</h2><p class="txt" style="font-size:1.2rem">' + esc(q.options[q.correct]) + '</p><div class="row"><button class="btn" data-act="qcAgain">↺ ' + t('tryAgain') + '</button><button class="btn ghost" data-act="qcClose">' + t('close') + '</button></div>', { tone: 'bad' });
     return;
   }
@@ -1195,7 +1245,7 @@ function prepHTML() {
 function prepPick(i) {
   var p = S.prep, q = p.qs[p.i], c = cardById(q.cardId);
   p.picked = i; p.lastOk = i === q.correct;
-  if (!p.lastOk) p.misses++;
+  if (!p.lastOk) { p.misses++; missAdd(q.cardId, 1); queueSave(); }
   if (p.misses >= 2) {
     p.phase = 'fb'; renderMode();
     modal('<h2>✗ ' + t('prepFail') + '</h2><p>' + t('rightAnswer') + ' <strong class="txt">' + esc(q.options[q.correct]) + '</strong></p><p>' + t('why') + ' <strong>' + esc(c.term) + '</strong> = ' + esc(c.definition) + '</p>' +
@@ -1318,6 +1368,7 @@ function viewTeacher() {
         h += '<div class="list-row"><div class="grow"><strong>' + esc(s.title) + '</strong> <span class="muted">· ' + s.count + ' cards' + (s.quiz ? ' · 📝 ' + s.quiz + ' on quiz' : '') + '</span><br>' +
           (chips || '<span class="muted">Not assigned to a class yet</span>') + '</div>' +
           '<button class="btn small" data-act="editSet" data-id="' + esc(s.setId) + '">Edit</button>' +
+          '<button class="btn ghost small" data-act="dupSet" data-id="' + esc(s.setId) + '" title="Make a copy (cards, pictures, quiz ticks)">⧉ Duplicate</button>' +
           '<button class="btn ghost small" data-act="openSet" data-id="' + esc(s.setId) + '">Study</button>' +
           '<button class="btn ghost small" data-act="setArchive" data-id="' + esc(s.setId) + '" data-v="1">Archive</button></div>';
       });
@@ -1407,6 +1458,18 @@ function viewClass() {
       }).join('') + '<td><button class="btn danger small" data-act="removeStudent" data-email="' + esc(st.email) + '" data-name="' + esc(st.name) + '">Remove</button></td></tr>';
     });
     h += '</tbody></table></div><p class="muted">All of this is also in the Sheet ("Progress" tab).</p>';
+    // Hardest cards (most misses), for the period picked above
+    var hardHTML = r.sets.map(function (s) {
+      var list = (r.hard && r.hard[s.setId] || []).map(function (x) { return { x: x, n: pf && pf !== '?' ? (x.byPeriod[pf] || 0) : pf === '?' ? (x.byPeriod[''] || 0) : x.total }; })
+        .filter(function (y) { return y.n > 0; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 5);
+      if (!list.length) return '';
+      return '<div class="panel"><h3 style="margin-top:0">' + esc(s.title) + '</h3><ol class="hard-list">' + list.map(function (y) {
+        return '<li><strong>' + esc(y.x.term) + '</strong> <span class="muted">· ' + esc(y.x.definition) + '</span> <span class="st closed">' + y.n + ' miss' + (y.n === 1 ? '' : 'es') + (!pf ? ' · ' + y.x.students + ' student' + (y.x.students === 1 ? '' : 's') : '') + '</span></li>';
+      }).join('') + '</ol></div>';
+    }).join('');
+    h += '<h2>🎯 Hardest cards' + (pf && pf !== '?' ? ' · Period ' + esc(pf) : '') + '</h2>' +
+      (hardHTML || '<p class="muted">No missed cards yet. Misses from Learn, Test, Quick check, TEST PREP and live games show up here.</p>') +
+      '<p class="muted small">Tip: reteach these, or tick them as 📝 Quiz cards. Students can study their own misses with "📌 Missed cards".</p>';
   }
   h += '<p style="margin-top:30px"><button class="btn danger small" data-act="classArchive" data-id="' + esc(c.classId) + '" data-v="1">Archive this class</button> <span class="muted">Students will no longer see it. You can restore it later.</span></p>';
   return h + '</main>';
@@ -1423,11 +1486,11 @@ function editSet(setId) {
   callRetry('getSet', [setId]).then(function (d) {
     S.images = d.images || {};
     S.ed = { setId: setId, title: d.set.title, description: d.set.description, folder: d.set.folder || '', termLang: d.set.termLang, defLang: d.set.defLang,
-      cards: d.cards.map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz }; }), dirty: false, imp: false };
+      cards: d.cards.map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz, es: c.es || '', vi: c.vi || '' }; }), dirty: false, imp: false };
     S.view = 'editor'; render();
   }).catch(function (e) { toast(errText(e)); S.view = 'teacher'; render(); });
 }
-function blankCard() { return { cardId: '', term: '', definition: '', imageId: '', quiz: false }; }
+function blankCard() { return { cardId: '', term: '', definition: '', imageId: '', quiz: false, es: '', vi: '' }; }
 function langSelect(name, val) {
   return '<select data-ed="' + name + '">' + [['en', 'English'], ['es', 'Spanish'], ['vi', 'Vietnamese']].map(function (x) {
     return '<option value="' + x[0] + '"' + (val === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
@@ -1464,7 +1527,11 @@ function edCardHTML(c, i) {
     '<div class="ed-tools"><button class="icon-btn" data-act="edMove" data-i="' + i + '" data-d="-1" aria-label="Move card ' + (i + 1) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
     '<button class="icon-btn" data-act="edMove" data-i="' + i + '" data-d="1" aria-label="Move card ' + (i + 1) + ' down"' + (i === S.ed.cards.length - 1 ? ' disabled' : '') + '>↓</button>' +
     '<button class="icon-btn" data-act="edDel" data-i="' + i + '" aria-label="Delete card ' + (i + 1) + '">🗑</button>' +
-    '<label class="quizchk"><input type="checkbox" data-ed="quiz" data-i="' + i + '"' + (c.quiz ? ' checked' : '') + '> 📝 Quiz</label></div></div>';
+    '<label class="quizchk"><input type="checkbox" data-ed="quiz" data-i="' + i + '"' + (c.quiz ? ' checked' : '') + '> 📝 Quiz</label></div>' +
+    '<details class="ed-trans"' + (c.es || c.vi ? ' open' : '') + '><summary>🌐 Definition in Spanish / Vietnamese (optional)' + (c.es || c.vi ? ' ✓' : '') + '</summary><div class="row">' +
+    '<label class="field" style="flex:1;margin:4px 0"><span>Español</span><textarea data-ed="es" data-i="' + i + '" rows="2" maxlength="2000" lang="es">' + esc(c.es || '') + '</textarea></label>' +
+    '<label class="field" style="flex:1;margin:4px 0"><span>Tiếng Việt</span><textarea data-ed="vi" data-i="' + i + '" rows="2" maxlength="2000" lang="vi">' + esc(c.vi || '') + '</textarea></label></div>' +
+    '<p class="muted small" style="margin:0">Students who pick Español or Tiếng Việt see this under the English definition, with read-aloud. Please check translations yourself.</p></details></div>';
 }
 function importHTML() {
   var im = S.imp || (S.imp = { text: '', between: 'tab', betweenCustom: '', rows: 'nl', rowsCustom: '' });
@@ -1707,13 +1774,21 @@ function liveSetupModal() {
     '<label class="field" style="flex:1"><span>Wrong answer</span><select name="penalty"><option value="reset">Back to 0 (like Quizlet)</option><option value="minus1">Lose 1 point</option><option value="none">No penalty</option></select></label></div>' +
     '<div class="row"><button class="btn big" type="submit">▶ Open the game</button><button class="btn ghost" type="button" data-act="closeModal">Cancel</button></div></form>', { tone: 'wide' });
 }
+// Right / wrong answers per student (for participation grades)
+function participationHTML(v) {
+  var st = (v.stats || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+  if (!st.length) return '';
+  return '<details class="panel"><summary><strong>📋 Answers per student</strong> (' + st.length + ')</summary><div class="table-wrap" style="margin-top:10px"><table class="report"><thead><tr><th>Student</th><th>Period</th><th>Team</th><th>Right</th><th>Wrong</th></tr></thead><tbody>' +
+    st.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.period) + '</td><td>' + esc(x.team) + '</td><td>' + x.r + '</td><td>' + x.w + '</td></tr>'; }).join('') +
+    '</tbody></table></div><p class="muted small">0 right and 0 wrong can mean a teammate always had the answer, so check with the team before grading.</p></details>';
+}
 function goLiveTeacher() {
   S.view = 'liveT'; S.ltKey = ''; render();
   startPoll(function () { return call('liveTeacher', [S.classId]).then(showLiveT); }, function () { return 2000; });
 }
 function showLiveT(v) {
   if (S.view !== 'liveT') return;
-  if (v && v.phase === 'done' && S.lt && S.lt.phase === 'play' && (!isAlt(v) || v.result === 'win')) confetti();
+  if (v && v.phase === 'done' && S.lt && S.lt.phase === 'play' && (isAlt(v) ? v.result === 'win' : !!v.winner)) confetti();
   S.lt = v;
   var key = JSON.stringify(v);
   if (key === S.ltKey) return;
@@ -1756,13 +1831,13 @@ function viewLiveT() {
     h += '<div class="panel" style="text-align:center"><p class="live-emoji">' + (v.result === 'win' ? '🤝🎉' : '💔') + '</p><h2 class="live-win">' +
       (v.result === 'win' ? 'The whole class wins!' : v.result === 'lose' ? v.misses + ' misses: game over' : 'Game ended') + '</h2></div>' + altStatus(v, true) + '<div class="panel">' + standings(v) + '</div>' +
       '<div class="row" style="justify-content:center"><button class="btn big" data-act="liveTeams">🔀 Play again, new teams</button><button class="btn ghost big" data-act="liveGo">↺ Play again, same teams</button></div>' +
-      '<p class="muted" style="text-align:center">Results are saved in the "Live" tab of your Sheet.</p>';
+      participationHTML(v) + '<p class="muted" style="text-align:center">Results are saved in the "Live" and "Live players" tabs of your Sheet.</p>';
   } else {
     var win = v.teams.filter(function (x) { return x.id === v.winner; })[0];
     h += '<div class="panel" style="text-align:center"><p class="live-emoji">' + (win ? win.emoji : '🏁') + '</p><h2 class="live-win">' + (win ? esc(win.name) + ' win!' : 'Game over') + '</h2>' +
       (win ? '<p>' + win.members.map(function (m) { return esc(m.name); }).join(' · ') + '</p>' : '') + '</div><div class="panel">' + standings(v) + '</div>' +
       '<div class="row" style="justify-content:center"><button class="btn big" data-act="liveTeams">🔀 Play again, new teams</button><button class="btn ghost big" data-act="liveGo">↺ Play again, same teams</button></div>' +
-      '<p class="muted" style="text-align:center">Results are saved in the "Live" tab of your Sheet.</p>';
+      participationHTML(v) + '<p class="muted" style="text-align:center">Results are saved in the "Live" and "Live players" tabs of your Sheet.</p>';
   }
   return h + '</main>';
 }
@@ -1787,7 +1862,7 @@ var ACT = {
     if (S.savePending) { clearTimeout(S.saveTm); doSave(); }
     S.view = S.boot.isTeacher ? 'teacher' : 'home'; render();
   },
-  pool: function (el) { S.quizOnly = el.getAttribute('data-v') === '1'; applyPool(); S.ln = null; S.mt = null; render(); },
+  pool: function (el) { var v = el.getAttribute('data-v'); S.pool = v === '1' ? 'quiz' : v === 'm' ? 'missed' : 'all'; applyPool(); S.ln = null; S.mt = null; render(); },
   mode: function (el) { if (S.prep && S.prep.active) return; S.mode = el.getAttribute('data-m'); if (S.mode === 'match' && S.mt && S.mt.phase === 'play') S.mt = null; render(); },
   // flashcards
   fcFlip: function () { S.fc.flipped = !S.fc.flipped; S.fcAnim = true; renderMode('.fc-card'); },
@@ -1811,7 +1886,7 @@ var ACT = {
   lnPick: function (el) { var i = Number(el.getAttribute('data-i')); S.ln.picked = i; lnAnswer(i === S.ln.q.correct); renderMode('#lnCont'); },
   lnHint: function () { var c = cardById(S.ln.q.cardId), a = sideText(c, S.ln.q.ansSide); var inp = $('#lnInput'); S.ln.typed = inp ? inp.value : ''; S.ln.hint = Math.min(a.length, S.ln.hint + Math.max(1, Math.ceil(a.length / 6))); renderMode('#lnInput'); },
   lnDontKnow: function () { var inp = $('#lnInput'); lnAnswer(false, inp ? inp.value : ''); renderMode('#lnCont'); },
-  lnOverride: function () { var id = S.ln.q.cardId; S.ln.lastOk = true; S.ln.right++; S.prog.learn[id] = Math.min(2, (S.ln.prev || 0) + 1); queueSave(); syncTile(); renderMode('#lnCont'); },
+  lnOverride: function () { var id = S.ln.q.cardId; missAdd(id, -1); S.ln.lastOk = true; S.ln.right++; S.prog.learn[id] = Math.min(2, (S.ln.prev || 0) + 1); queueSave(); syncTile(); renderMode('#lnCont'); },
   lnCont: function () { lnContinue(); renderMode(S.ln.phase === 'q' ? (S.ln.q.type === 'mc' ? '.opt' : '#lnInput') : '.btn.big'); },
   lnNext: function () { lnNewRound(); renderMode(S.ln.phase === 'q' ? (S.ln.q.type === 'mc' ? '.opt' : '#lnInput') : null); },
   lnReset: function () { S.prog.learn = {}; queueSave(true); syncTile(); lnNewRound(); renderMode(); },
@@ -1883,6 +1958,13 @@ var ACT = {
     askConfirm('Delete "' + s.title + '" forever? Its cards, pictures and all student progress for it will be erased. This cannot be undone.', 'Delete forever', 'Cancel', function () {
       closeModal(); tCall('deleteSet', [id]);
     }, 'bad');
+  },
+  // v7
+  size: function (el) { S.size = Math.max(0, Math.min(4, S.size + Number(el.getAttribute('data-d')))); store('sh-size', String(S.size)); applySize(); render(); },
+  dupSet: function (el) {
+    el.disabled = true;
+    callRetry('duplicateSet', [el.getAttribute('data-id')]).then(function (r) { S.boot.teacher = r.teacher; editSet(r.setId); toast('Copy made. Rename it if you like, then Save.'); })
+      .catch(function (e) { el.disabled = false; toast(errText(e)); });
   },
   // v4: live game
   goLive: function () { goLive(); },
@@ -2116,6 +2198,7 @@ document.addEventListener('keydown', function (e) {
   }
 });
 
+applySize();
 start();
 })();
 </script>

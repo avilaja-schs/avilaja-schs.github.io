@@ -21,13 +21,20 @@ Version 5: in the live game lobby, **🙋 Students pick teams** lets students ta
 
 Version 6: live game mode **🤝 Wheel of Altruism** (the class wins or loses together). Default rules: 3 teams must reach the goal (12) and every team needs at least 5; each miss sends that team back to 0 and counts for the whole class; the 4th miss ends the game for everyone; teams that reach the goal stop and watch. All numbers can be changed in the game setup.
 
+Version 7:
+- **📌 Missed cards:** every miss (Learn, Test, Quick check, TEST PREP, live games) is remembered; students can study just those cards, and the class page shows the **🎯 Hardest cards** for each period.
+- **🌐 Spanish / Vietnamese definitions** (optional, per card, written by the teacher): students who choose Español or Tiếng Việt see them under the English definition, with read-aloud.
+- **⧉ Duplicate** a set (cards, pictures, quiz ticks, translations, folder).
+- **Live game participation:** right/wrong per student on the projector and in the "Live players" tab.
+- **A− / A+** text size buttons (remembered on each device).
+
 ## Set up the real version (about 10 minutes)
 1. Go to sheets.new and name the Sheet "Study Hub".
 2. Click **Extensions → Apps Script**.
 3. Delete everything in `Code.gs`. Paste in all of `src/Code.gs`.
 4. Click **+** next to Files → **HTML**, name it `Index`. Delete what's there and paste in all of `src/Index.html`. Click Save.
 5. Click **Deploy → New deployment** → gear → **Web app**. **Execute as: Me**. **Who has access: Anyone within** your district. Click **Deploy**, then **Authorize**.
-6. Open the web app link. The bottom of the page should say "version 6 … match ✓".
+6. Open the web app link. The bottom of the page should say "version 7 … match ✓".
 7. In Apps Script, click ⚙️ **Project Settings** and check the **Time zone** is "(GMT-08:00) Pacific Time - Los Angeles". Open and close dates use this time zone.
 8. Optional: on the dashboard's Classes tab, click **Turn on** under "Automatic report snapshots" (Google asks you to allow it once).
 
