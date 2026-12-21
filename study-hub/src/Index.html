@@ -74,7 +74,7 @@ h2 { font-size: 1.2rem; margin: 22px 0 10px; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 12px 0; }
 label.field { display: block; font-weight: 500; margin: 10px 0; }
 label.field > span { display: block; margin-bottom: 4px; }
-input[type=text], input:not([type]), select, textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; background: #fff; }
+input[type=text], input:not([type]), input[type=number], input[type=date], input[type=datetime-local], select, textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; background: #fff; }
 textarea { resize: vertical; }
 input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: none; box-shadow: 0 0 0 3px rgba(10,117,132,.25); }
 .code-input { font-size: 1.8rem; letter-spacing: .25em; text-transform: uppercase; text-align: center; font-weight: 700; max-width: 320px; }
@@ -88,6 +88,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: 
 .bar { display: block; height: 10px; background: #e1eaed; border-radius: 6px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--good); }
 .badge { display: inline-block; border-radius: 8px; padding: 2px 8px; font-size: .85rem; font-weight: 500; }
+.badge.soon { background: #eef1f3; color: var(--muted); border: 1px solid var(--line); }
+.set-tile.soon { opacity: .75; }
+.small { font-size: .85rem; }
+.folder-h { font-size: 1.02rem; margin: 16px 0 8px; color: var(--teal-dark); }
+.paused-msg { background: #fdeceb; border: 2px solid var(--bad); border-radius: 12px; padding: 12px 14px; font-weight: 500; }
+.pool { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--teal-soft); border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
+.quiz-tag { display: inline-block; background: #fff4c2; border: 1px solid #d9a400; color: #4a3b00; border-radius: 6px; padding: 0 6px; font-size: .78rem; margin-left: 6px; }
+.assign-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: #fff; }
+.assign-box .dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end; margin-top: 8px; }
+.assign-box .dates label { font-weight: 500; font-size: .9rem; }
+.st { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 500; }
+.st.open { background: var(--good-soft); color: var(--good); } .st.soon { background: #eef1f3; color: var(--muted); } .st.closed { background: var(--bad-soft); color: var(--bad); }
+.pause-bar { background: #fdeceb; border: 2px solid var(--bad); border-radius: 12px; padding: 10px 14px; margin: 10px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .badge.prep { background: var(--prep); color: var(--prep-ink); border: 1px solid var(--prep-strong); }
 
 /* ---------- set page ---------- */
@@ -180,6 +193,9 @@ table.report th { background: var(--teal-soft); position: sticky; top: 0; }
 .ed-img { padding-top: 26px; text-align: center; }
 .ed-img img { max-width: 120px; max-height: 80px; border-radius: 8px; display: block; margin: 0 auto 4px; }
 .ed-tools { display: flex; flex-direction: column; gap: 4px; padding-top: 26px; }
+.quizchk { display: flex; gap: 4px; align-items: center; font-size: .85rem; white-space: nowrap; min-height: 40px; cursor: pointer; }
+.quizchk input { width: 20px; height: 20px; }
+.folder-sum { cursor: pointer; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 @media (max-width: 760px) { .ed-card { grid-template-columns: 1fr; } .ed-num, .ed-img, .ed-tools { padding-top: 0; } .ed-tools { flex-direction: row; } }
 .savebar { position: sticky; bottom: 0; background: var(--card); border-top: 2px solid var(--line); padding: 12px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 20px -16px 0; z-index: 5; }
 .preview-table { font-size: .9rem; border-collapse: collapse; width: 100%; }
@@ -218,7 +234,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 1;              // must match VERSION in Code.gs
+var VERSION = 2;              // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -347,7 +363,17 @@ var T = {
   loadFail: ["The page could not load. Check your internet and try again.", "La página no pudo cargar. Revisa tu internet e inténtalo otra vez.", "Không tải được trang. Hãy kiểm tra mạng và thử lại."],
   saving: ["Saving…", "Guardando…", "Đang lưu…"],
   saved: ["Saved ✓", "Guardado ✓", "Đã lưu ✓"],
-  saveFail: ["Not saved yet. Will try again.", "Todavía no se guardó. Se intentará otra vez.", "Chưa lưu được. Sẽ thử lại."]
+  saveFail: ["Not saved yet. Will try again.", "Todavía no se guardó. Se intentará otra vez.", "Chưa lưu được. Sẽ thử lại."],
+  // v2: folders, dates, pause, quiz cards
+  otherSets: ["Other sets", "Otros sets", "Bộ thẻ khác"],
+  opensOn: ["Opens {d}", "Se abre {d}", "Mở lúc {d}"],
+  openUntil: ["Open until {d}", "Abierto hasta {d}", "Mở đến {d}"],
+  pausedUntil: ["Closed until {d}", "Cerrado hasta {d}", "Đóng đến {d}"],
+  study: ["Study:", "Estudiar:", "Học:"],
+  quizOnly: ["Quiz cards only ({n})", "Solo tarjetas del examen ({n})", "Chỉ thẻ kiểm tra ({n})"],
+  allCardsBtn: ["All cards ({n})", "Todas las tarjetas ({n})", "Tất cả thẻ ({n})"],
+  quizNote: ["Test, Quick check and TEST PREP use the {n} quiz cards.", "El examen, la revisión rápida y la PRÁCTICA usan las {n} tarjetas del examen.", "Kiểm tra, Kiểm tra nhanh và ÔN THI dùng {n} thẻ kiểm tra."],
+  quizTag: ["On the quiz", "En el examen", "Có trong bài kiểm tra"]
 };
 
 /* =================================================================
@@ -356,7 +382,7 @@ var T = {
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 var LI = { en: 0, es: 1, vi: 2 };
 var S = {
-  lang: /^(en|es|vi)$/.test(store('sh-lang') || '') ? store('sh-lang') : 'en',
+  lang: /^(en|es|vi)$/.test(store('sh-lang') || '') ? store('sh-lang') : 'en', quizOnly: true,
   boot: null, view: 'loading', tTab: 'classes'
 };
 function t(key, vars) {
@@ -369,6 +395,19 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function
 function $(sel) { return document.querySelector(sel); }
 function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
+// "2027-01-12T08:00" (wall clock) or an ISO time -> "Tue, Jan 12, 8:00 AM" in the chosen language
+function fmtDate(str, dateOnly) {
+  if (!str) return '';
+  var d = new Date(/Z$|[+-]\d\d:\d\d$/.test(str) ? str : (str.length === 10 ? str + 'T12:00' : str));
+  if (isNaN(d)) return str;
+  var o = dateOnly ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  try { return d.toLocaleString({ en: 'en-US', es: 'es-US', vi: 'vi-VN' }[S.lang] || 'en-US', o); } catch (e) { return d.toLocaleString(); }
+}
+function groupByFolder(list) { // [{folder, items}] in A-Z order, "no folder" last
+  var g = {};
+  list.forEach(function (x) { (g[x.folder || ''] = g[x.folder || ''] || []).push(x); });
+  return Object.keys(g).sort(function (a, b) { return !a ? 1 : !b ? -1 : a.localeCompare(b); }).map(function (k) { return { folder: k, items: g[k] }; });
+}
 function reducedMotion() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
 // Talk to Code.gs. Retries a few times (many students at once can make Google say "busy").
@@ -537,17 +576,23 @@ function viewHome() {
     '<button class="btn ghost small" data-act="showJoin">+ ' + t('joinAnother') + '</button></div>';
   st.classes.forEach(function (c) {
     h += '<section class="panel"><h2 style="margin-top:0">' + esc(c.name) + '</h2>';
+    if (c.pausedUntil) { h += '<p class="paused-msg">⏸ ' + t('pausedUntil', { d: fmtDate(c.pausedUntil) }) + '</p></section>'; return; }
     if (!c.sets.length) h += '<p class="muted">' + t('noSets') + '</p>';
-    else {
+    var groups = groupByFolder(c.sets), showHeads = groups.length > 1 || (groups[0] && groups[0].folder);
+    groups.forEach(function (g) {
+      if (showHeads) h += '<h3 class="folder-h">📁 ' + esc(g.folder || t('otherSets')) + '</h3>';
       h += '<div class="set-grid">';
-      c.sets.forEach(function (s) {
-        var p = pct(s.mastered, s.count);
-        h += '<button class="set-tile" data-act="openSet" data-id="' + esc(s.setId) + '"><span class="set-title">' + esc(s.title) + '</span>' +
-          '<span class="muted">' + t('cards', { n: s.count }) + '</span><span class="bar" aria-hidden="true"><i style="width:' + p + '%"></i></span>' +
-          '<span>' + t('masteredPct', { p: p }) + '</span>' + (s.prepPassed ? '<span class="badge prep">🏆 ' + t('certEarned') + '</span>' : '') + '</button>';
+      g.items.forEach(function (s) {
+        var p = pct(s.mastered, s.count), soon = s.state === 'soon';
+        h += '<button class="set-tile' + (soon ? ' soon' : '') + '" data-act="openSet" data-id="' + esc(s.setId) + '"' + (soon ? ' disabled' : '') + '><span class="set-title">' + esc(s.title) + '</span>' +
+          '<span class="muted">' + t('cards', { n: s.count }) + '</span>' +
+          (soon ? '<span class="badge soon">🔒 ' + t('opensOn', { d: fmtDate(s.opens) }) + '</span>'
+            : '<span class="bar" aria-hidden="true"><i style="width:' + p + '%"></i></span><span>' + t('masteredPct', { p: p }) + '</span>' +
+              (s.closes ? '<span class="muted small">⏰ ' + t('openUntil', { d: fmtDate(s.closes) }) + '</span>' : '') +
+              (s.prepPassed ? '<span class="badge prep">🏆 ' + t('certEarned') + '</span>' : '')) + '</button>';
       });
       h += '</div>';
-    }
+    });
     h += '</section>';
   });
   return h + '</main>';
@@ -569,7 +614,7 @@ function viewJoin() {
 function openSet(setId, mode) {
   S.view = 'loading'; render();
   callRetry('getSet', [setId]).then(function (d) {
-    S.setData = d; S.cards = d.cards; S.images = d.images || {};
+    S.setData = d; S.allCards = d.cards; S.quizOnly = true; applyPool(); S.images = d.images || {};
     var p = d.progress || {};
     S.prog = { learn: p.learn || {}, starred: p.starred || [], matchBest: p.matchBest || '', testBest: p.testBest === 0 ? 0 : (p.testBest || ''), prepPassed: !!p.prepPassed };
     S.fc = { order: S.cards.map(function (c, i) { return i; }), i: 0, flipped: false, front: 'term', starredOnly: false, shuffled: false };
@@ -578,7 +623,25 @@ function openSet(setId, mode) {
   }).catch(function (e) { S.view = 'error'; S.error = errText(e); render(); });
 }
 
-function cardById(id) { for (var i = 0; i < S.cards.length; i++) if (S.cards[i].cardId === id) return S.cards[i]; return null; }
+function cardById(id) { for (var i = 0; i < S.allCards.length; i++) if (S.allCards[i].cardId === id) return S.allCards[i]; return null; }
+// Quiz cards: the teacher ticks which cards are on the quiz.
+// S.cards = the cards being studied now (quiz cards or all); Test + TEST PREP always use testPool().
+function quizCards() { return S.allCards.filter(function (c) { return c.quiz; }); }
+function hasQuiz() { return quizCards().length >= 2; }
+function testPool() { return hasQuiz() ? quizCards() : S.allCards; }
+function applyPool() {
+  S.cards = (S.quizOnly && hasQuiz()) ? quizCards() : S.allCards;
+  S.fc = { order: S.cards.map(function (c, i) { return i; }), i: 0, flipped: false, front: S.fc ? S.fc.front : 'term', starredOnly: false, shuffled: false };
+}
+function poolHTML() {
+  if (!hasQuiz() || (S.prep && S.prep.active)) return '';
+  var q = quizCards().length, n = S.allCards.length;
+  if (S.mode === 'test') return '<p class="pool">📝 ' + t('quizNote', { n: q }) + '</p>';
+  return '<div class="pool"><span class="lbl">' + t('study') + '</span><div class="seg light" role="group">' +
+    '<button data-act="pool" data-v="1" aria-pressed="' + S.quizOnly + '">📝 ' + t('quizOnly', { n: q }) + '</button>' +
+    '<button data-act="pool" data-v="0" aria-pressed="' + !S.quizOnly + '">' + t('allCardsBtn', { n: n }) + '</button></div>' +
+    '<span class="muted small">' + t('quizNote', { n: q }) + '</span></div>';
+}
 function sideText(c, side) { return side === 'term' ? c.term : c.definition; }
 function sideLang(side) { return side === 'term' ? S.setData.set.termLang : S.setData.set.defLang; }
 function other(side) { return side === 'term' ? 'def' : 'term'; }
@@ -609,7 +672,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden 
 // Update the home-page tile so it shows the new numbers without reloading.
 function syncTile() {
   if (!S.boot || !S.setData) return;
-  var id = S.setData.set.setId, m = S.cards.filter(function (c) { return level(c.cardId) === 2; }).length;
+  var id = S.setData.set.setId, m = S.allCards.filter(function (c) { return level(c.cardId) === 2; }).length;
   S.boot.student.classes.forEach(function (cl) { cl.sets.forEach(function (s) { if (s.setId === id) { s.mastered = m; s.prepPassed = s.prepPassed || S.prog.prepPassed; } }); });
 }
 
@@ -622,7 +685,7 @@ function viewSet() {
     '<h1>' + esc(d.set.title) + '</h1>' +
     '<button class="btn prep-btn" data-act="prepToggle">' + (locked ? t('leavePrep') : '★ ' + t('testPrep')) + '</button></div>' +
     (d.set.description ? '<p class="muted">' + esc(d.set.description) + '</p>' : '') +
-    '<div class="tabs" role="tablist">' + tabs + '</div>' +
+    '<div class="tabs" role="tablist">' + tabs + '</div>' + poolHTML() +
     (locked ? '<p class="muted">🔒 ' + t('prepLocked') + '</p>' : '') +
     '<div id="modeArea">' + modeHTML() + '</div></main>';
 }
@@ -635,7 +698,7 @@ function renderMode(focusSel) {
   a.innerHTML = modeHTML();
   if (focusSel) { var f = a.querySelector(focusSel); if (f) f.focus(); }
 }
-function needTwo() { return S.cards.length < 2 ? '<div class="panel"><p>' + t('needMore') + '</p></div>' : ''; }
+function needTwo(pool) { return (pool || S.cards).length < 2 ? '<div class="panel"><p>' + t('needMore') + '</p></div>' : ''; }
 
 /* =================================================================
  * 6. FLASHCARDS
@@ -666,9 +729,9 @@ function flashHTML() {
       '<p class="muted" style="text-align:center">' + t('flipHelp') + '</p>';
   }
   S.fcAnim = false;
-  var all = '<h2>' + t('allCards') + ' (' + S.cards.length + ')</h2><ul class="card-list">' + S.cards.map(function (c) {
+  var all = '<h2>' + t('allCards') + ' (' + S.allCards.length + ')</h2><ul class="card-list">' + S.allCards.map(function (c) {
     var st = S.prog.starred.indexOf(c.cardId) >= 0;
-    return '<li><div class="txt"><strong>' + esc(c.term) + '</strong></div><div>' + (c.imageId && S.images[c.imageId] ? '<img src="' + esc(S.images[c.imageId]) + '" alt="">' : '') +
+    return '<li><div class="txt"><strong>' + esc(c.term) + '</strong>' + (c.quiz && hasQuiz() ? '<span class="quiz-tag">📝 ' + t('quizTag') + '</span>' : '') + '</div><div>' + (c.imageId && S.images[c.imageId] ? '<img src="' + esc(S.images[c.imageId]) + '" alt="">' : '') +
       '<div class="txt">' + esc(c.definition) + '</div></div><div class="acts">' + sayBtn(c.term + '. ' + c.definition, S.setData.set.termLang) +
       '<button class="icon-btn" data-act="star" data-id="' + esc(c.cardId) + '" aria-pressed="' + st + '" aria-label="' + esc(t('star')) + '">' + (st ? '★' : '☆') + '</button></div></li>';
   }).join('') + '</ul>';
@@ -694,7 +757,7 @@ function lnNewRound() {
 function mcOptions(card, ansSide, n) {
   var ans = sideText(card, ansSide), seen = {}; seen[norm(ans)] = 1;
   var pool = [];
-  shuffle(S.cards).forEach(function (c) {
+  shuffle(S.allCards).forEach(function (c) {
     var x = sideText(c, ansSide), k = norm(x);
     if (c.cardId !== card.cardId && x && !seen[k]) { seen[k] = 1; pool.push(x); }
   });
@@ -843,17 +906,18 @@ function mtTap(i) {
 function tsOpts() {
   var o = {}; try { o = JSON.parse(store('sh-test') || '{}'); } catch (e) {}
   var types = o.types || { tf: true, mc: true, write: true, match: true };
-  return { n: Math.min(Number(o.n) || 10, S.cards.length), types: types, answerWith: o.answerWith === 'def' ? 'def' : 'term' };
+  return { n: Math.min(Number(o.n) || 10, testPool().length), types: types, answerWith: o.answerWith === 'def' ? 'def' : 'term' };
 }
 function testHTML() {
-  var need = needTwo(); if (need) return need;
+  var need = needTwo(testPool()); if (need) return need;
   var ts = S.ts || (S.ts = { phase: 'setup' });
   if (ts.phase === 'qc') return qcHTML();
   if (ts.phase === 'setup') {
     var o = tsOpts();
     var best = S.prog.testBest !== '' && S.prog.testBest != null ? '<p><strong>' + t('bestScore') + ': ' + S.prog.testBest + '%</strong></p>' : '';
     var nOpts = [];
-    for (var n = 1; n <= S.cards.length; n++) if (n <= 5 || n % 5 === 0 || n === S.cards.length || n === o.n) nOpts.push(n);
+    var tp = testPool().length;
+    for (var n = 1; n <= tp; n++) if (n <= 5 || n % 5 === 0 || n === tp || n === o.n) nOpts.push(n);
     return '<div class="opts" style="margin-top:12px">' +
       '<div class="panel" style="margin:0"><h2 style="margin-top:0">⚡ ' + t('quickCheck') + ' ' + sayBtn(t('quickCheckInfo'), S.lang) + '</h2><p>' + t('quickCheckInfo') + '</p><button class="btn big" data-act="qcStart">' + t('quickCheck') + ' →</button></div>' +
       '<form class="panel" style="margin:0" data-form="makeTest"><h2 style="margin-top:0">📝 ' + t('fullTest') + ' ' + sayBtn(t('fullTestInfo'), S.lang) + '</h2><p>' + t('fullTestInfo') + '</p>' + best +
@@ -911,7 +975,7 @@ function testHTML() {
 }
 function makeTest(o) {
   var types = ['tf', 'mc', 'write', 'match'].filter(function (k) { return o.types[k]; });
-  var pick = shuffle(S.cards).slice(0, o.n), ans = o.answerWith, pr = other(ans);
+  var pick = shuffle(testPool()).slice(0, o.n), ans = o.answerWith, pr = other(ans);
   var b = { tf: [], mc: [], write: [], match: [] };
   pick.forEach(function (c, i) { b[types[i % types.length]].push(c); });
   if (b.match.length === 1) { var alt = types.filter(function (x) { return x !== 'match'; })[0] || 'mc'; b[alt].push(b.match.pop()); }
@@ -919,7 +983,7 @@ function makeTest(o) {
   b.tf.forEach(function (c) {
     var truth = Math.random() < 0.5, shown = sideText(c, ans);
     if (!truth) {
-      var others = S.cards.filter(function (x) { return x.cardId !== c.cardId && norm(sideText(x, ans)) !== norm(shown); });
+      var others = S.allCards.filter(function (x) { return x.cardId !== c.cardId && norm(sideText(x, ans)) !== norm(shown); });
       if (others.length) shown = sideText(others[Math.floor(Math.random() * others.length)], ans); else truth = true;
     }
     qs.push({ type: 'tf', cardId: c.cardId, prompt: sideText(c, pr), shown: shown, truth: truth, correctText: truth ? t('trueW') : t('falseW') + ' — ' + sideText(c, ans) });
@@ -967,7 +1031,7 @@ function blanksCount() {
 
 // Quick check: 2 multiple-choice questions, both must be right.
 function qcStart() {
-  var o = tsOpts(), pick = shuffle(S.cards).slice(0, 2);
+  var o = tsOpts(), pick = shuffle(testPool()).slice(0, 2);
   S.qc = { i: 0, qs: pick.map(function (c) { var m = mcOptions(c, o.answerWith); return { cardId: c.cardId, ans: o.answerWith, options: m.options, correct: m.correct }; }) };
   S.ts = { phase: 'qc' }; renderMode('.opt');
 }
@@ -994,8 +1058,8 @@ function qcPick(i) {
  * 10. TEST PREP (yellow): 10 questions, 1 miss allowed, certificate at 9/10+
  * ================================================================= */
 function prepBegin() {
-  if (S.cards.length < 2) { toast(t('needMore')); return; }
-  var order = shuffle(S.cards), qs = [];
+  if (testPool().length < 2) { toast(t('needMore')); return; }
+  var order = shuffle(testPool()), qs = [];
   for (var i = 0; i < PREP_QUESTIONS; i++) {
     var c = order[i % order.length];
     var ans = Math.floor(i / order.length) % 2 === 0 ? 'term' : 'def'; // small sets: second pass flips the direction
@@ -1103,9 +1167,20 @@ function prepLeave() {
  * 11. TEACHER DASHBOARD (English only)
  * ================================================================= */
 function tData() { return S.boot.teacher; }
+function className(id) { var c = tData().classes.filter(function (x) { return x.classId === id; })[0]; return c ? c.name : 'Class'; }
+// Red bar listing classes that are closed right now, with "Open now" buttons
+function pauseBarHTML(onlyClass) {
+  var p = tData().pauses || {}, keys = Object.keys(p).filter(function (k) { return !onlyClass || k === 'ALL' || k === onlyClass; });
+  return keys.map(function (k) {
+    return '<div class="pause-bar"><strong>⏸ ' + (k === 'ALL' ? 'All classes' : esc(className(k))) + ' closed until ' + esc(fmtDate(p[k])) + '</strong>' +
+      '<span class="spacer"></span><button class="btn small" data-act="endPause" data-v="' + esc(k) + '">▶ Open now</button></div>';
+  }).join('');
+}
 function viewTeacher() {
   var td = tData(), tab = S.tTab;
-  var h = '<main class="wrap"><h1>Teacher dashboard</h1><div class="tabs" role="tablist">' +
+  var h = '<main class="wrap"><div class="row"><h1 style="flex:1">Teacher dashboard</h1>' +
+    '<button class="btn danger" data-act="pauseAsk">⏸ Close Study Hub for 36 hours…</button></div>' + pauseBarHTML() +
+    '<div class="tabs" role="tablist">' +
     '<button role="tab" data-act="tTab" data-v="classes" aria-selected="' + (tab === 'classes') + '">Classes</button>' +
     '<button role="tab" data-act="tTab" data-v="sets" aria-selected="' + (tab === 'sets') + '">Study sets</button></div>';
   if (tab === 'classes') {
@@ -1115,25 +1190,37 @@ function viewTeacher() {
     if (!live.length) h += '<p class="muted">No classes yet. Create one above; you will get a code for students.</p>';
     live.forEach(function (c) {
       var n = td.assign.filter(function (a) { return a.classId === c.classId && setById(a.setId) && !setById(a.setId).archived; }).length;
-      h += '<div class="list-row"><div class="grow"><strong>' + esc(c.name) + '</strong><br><span class="muted">Code <strong style="letter-spacing:.1em">' + esc(c.code) + '</strong> · ' + c.students + ' students · ' + n + ' sets</span></div>' +
+      var paused = td.pauses && (td.pauses[c.classId] || td.pauses.ALL);
+      h += '<div class="list-row"><div class="grow"><strong>' + esc(c.name) + '</strong>' + (paused ? ' <span class="st closed">⏸ closed</span>' : '') +
+        '<br><span class="muted">Code <strong style="letter-spacing:.1em">' + esc(c.code) + '</strong> · ' + c.students + ' students · ' + n + ' sets</span></div>' +
         '<button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
     });
     if (old.length) h += '<details class="panel"><summary>Archived classes (' + old.length + ')</summary>' + old.map(function (c) {
       return '<div class="list-row"><div class="grow">' + esc(c.name) + '</div><button class="btn ghost small" data-act="classArchive" data-id="' + esc(c.classId) + '" data-v="0">Restore</button></div>';
     }).join('') + '</details>';
+    h += '<div class="panel"><strong>Automatic report snapshots: ' + (td.autoReports ? '✅ On' : 'Off') + '</strong>' +
+      '<p class="muted" style="margin:4px 0 10px">When a set has a report day, Study Hub saves a copy of the class\'s progress as a new tab in your Sheet late that day (after 11 PM). ' +
+      (td.autoReports ? 'It checks every hour.' : 'Turn this on so it happens even if you don\'t open Study Hub that night. (Otherwise it happens the next time you open the dashboard.)') + '</p>' +
+      '<button class="btn ' + (td.autoReports ? 'ghost' : '') + ' small" data-act="autoReports" data-v="' + (td.autoReports ? '0' : '1') + '">' + (td.autoReports ? 'Turn off' : 'Turn on') + '</button></div>';
   } else {
     var sl = td.sets.filter(function (s) { return !s.archived; }), so = td.sets.filter(function (s) { return s.archived; });
-    h += '<div class="row" style="margin:12px 0"><button class="btn" data-act="newSet">+ New study set</button><span class="muted">Type cards, paste from Quizlet, add pictures.</span></div>';
+    h += '<div class="row" style="margin:12px 0"><button class="btn" data-act="newSet">+ New study set</button><span class="muted">Type cards, paste from Quizlet, add pictures. Put sets in folders with the Folder box in the editor.</span></div>';
     if (!sl.length) h += '<p class="muted">No study sets yet.</p>';
-    sl.forEach(function (s) {
-      var chips = td.assign.filter(function (a) { return a.setId === s.setId; }).map(function (a) {
-        var c = td.classes.filter(function (x) { return x.classId === a.classId && !x.archived; })[0];
-        return c ? '<span class="chip">' + esc(c.name) + '</span>' : '';
-      }).join('');
-      h += '<div class="list-row"><div class="grow"><strong>' + esc(s.title) + '</strong> <span class="muted">· ' + s.count + ' cards</span><br>' + (chips || '<span class="muted">Not assigned to a class yet</span>') + '</div>' +
-        '<button class="btn small" data-act="editSet" data-id="' + esc(s.setId) + '">Edit</button>' +
-        '<button class="btn ghost small" data-act="openSet" data-id="' + esc(s.setId) + '">Study</button>' +
-        '<button class="btn ghost small" data-act="setArchive" data-id="' + esc(s.setId) + '" data-v="1">Archive</button></div>';
+    groupByFolder(sl).forEach(function (g) {
+      h += '<details class="panel" open><summary class="folder-sum"><strong>📁 ' + esc(g.folder || 'No folder') + '</strong> <span class="muted">(' + g.items.length + ')</span>' +
+        (g.folder ? ' <button class="btn ghost small" data-act="renameFolder" data-v="' + esc(g.folder) + '">✎ Rename folder</button>' : '') + '</summary>';
+      g.items.forEach(function (s) {
+        var chips = td.assign.filter(function (a) { return a.setId === s.setId; }).map(function (a) {
+          var c = td.classes.filter(function (x) { return x.classId === a.classId && !x.archived; })[0];
+          return c ? '<span class="chip">' + esc(c.name) + (a.closes ? ' · closes ' + esc(fmtDate(a.closes, true)) : '') + '</span>' : '';
+        }).join('');
+        h += '<div class="list-row"><div class="grow"><strong>' + esc(s.title) + '</strong> <span class="muted">· ' + s.count + ' cards' + (s.quiz ? ' · 📝 ' + s.quiz + ' on quiz' : '') + '</span><br>' +
+          (chips || '<span class="muted">Not assigned to a class yet</span>') + '</div>' +
+          '<button class="btn small" data-act="editSet" data-id="' + esc(s.setId) + '">Edit</button>' +
+          '<button class="btn ghost small" data-act="openSet" data-id="' + esc(s.setId) + '">Study</button>' +
+          '<button class="btn ghost small" data-act="setArchive" data-id="' + esc(s.setId) + '" data-v="1">Archive</button></div>';
+      });
+      h += '</details>';
     });
     if (so.length) h += '<details class="panel"><summary>Archived sets (' + so.length + ')</summary>' + so.map(function (s) {
       return '<div class="list-row"><div class="grow">' + esc(s.title) + ' <span class="muted">· ' + s.count + ' cards</span></div>' +
@@ -1161,14 +1248,31 @@ function viewClass() {
     '<button class="btn" data-act="projectCode">⛶ Show code on projector</button><button class="btn ghost small" data-act="newCode">New code</button></div>' +
     '<p>Students: open the link below, sign in with their school Google account, tap <strong>Join a class</strong> and type the code.</p>' +
     '<div class="row"><input readonly value="' + esc(url) + '" id="appUrl" style="flex:1" aria-label="Study Hub link"><button class="btn ghost small" data-act="copyUrl">Copy link</button></div></div>';
-  h += '<h2>Study sets for this class</h2><div class="panel">';
+  h += pauseBarHTML(c.classId);
+  h += '<h2>Study sets for this class</h2><p class="muted">Tick a set to give it to this class. Dates are optional: leave Opens empty to open now, Closes empty to keep it open. After it closes, students no longer see it.</p>';
   var sets = tData().sets.filter(function (s) { return !s.archived; });
   if (!sets.length) h += '<p class="muted">Make a study set first (Study sets tab).</p>';
-  sets.forEach(function (s) {
-    var on = tData().assign.some(function (a) { return a.classId === c.classId && a.setId === s.setId; });
-    h += '<label class="choice"><input type="checkbox" data-act="assign" data-id="' + esc(s.setId) + '"' + (on ? ' checked' : '') + '> ' + esc(s.title) + ' <span class="muted">(' + s.count + ' cards)</span></label>';
+  var now = tData().now || '';
+  groupByFolder(sets).forEach(function (g) {
+    h += '<h3 class="folder-h">📁 ' + esc(g.folder || 'No folder') + '</h3>';
+    g.items.forEach(function (s) {
+      var a = tData().assign.filter(function (x) { return x.classId === c.classId && x.setId === s.setId; })[0];
+      var st = !a ? '' : (a.opens && now < a.opens) ? '<span class="st soon">🔒 Opens ' + esc(fmtDate(a.opens)) + '</span>'
+        : (a.closes && now >= a.closes) ? '<span class="st closed">Closed (hidden from students)</span>' : '<span class="st open">Open now</span>';
+      h += '<div class="assign-box"><label class="choice" style="border:0;margin:0;padding:4px 0"><input type="checkbox" data-act="assign" data-id="' + esc(s.setId) + '"' + (a ? ' checked' : '') + '> <strong>' + esc(s.title) + '</strong> <span class="muted">(' + s.count + ' cards' + (s.quiz ? ', ' + s.quiz + ' on quiz' : '') + ')</span> ' + st + '</label>';
+      if (a) {
+        h += '<form class="dates" data-form="dates" data-set="' + esc(s.setId) + '">' +
+          '<label>Opens<input type="datetime-local" name="opens" value="' + esc(a.opens) + '"></label>' +
+          '<label>Closes<input type="datetime-local" name="closes" value="' + esc(a.closes) + '"></label>' +
+          '<label>Report day<input type="date" name="report" value="' + esc(a.report) + '"></label>' +
+          '<div class="row"><button class="btn small" type="submit">Save dates</button></div></form>' +
+          '<p class="muted small" style="margin:8px 0 0">' + (a.report ? (a.reported ? '✅ Report snapshot saved ' + esc(fmtDate(a.reported)) + ' (new tab in your Sheet).' : '📸 Progress snapshot will be saved as a new Sheet tab late on ' + esc(fmtDate(a.report, true)) + '.') : 'No report day.') +
+          ' <button class="btn ghost small" data-act="snapNow" data-id="' + esc(s.setId) + '">📸 Save snapshot now</button></p>';
+      }
+      h += '</div>';
+    });
   });
-  h += '</div><h2>Students and progress</h2>';
+  h += '<h2>Students and progress</h2>';
   if (!r) h += '<p class="muted">Loading progress…</p>';
   else if (!r.students.length) h += '<p class="muted">No students yet. Share the link and code above.</p>';
   else {
@@ -1193,18 +1297,18 @@ function viewClass() {
 function editSet(setId) {
   if (!setId) {
     S.images = {};
-    S.ed = { setId: '', title: '', description: '', termLang: 'en', defLang: 'en', cards: [blankCard(), blankCard(), blankCard()], dirty: false, imp: false };
+    S.ed = { setId: '', title: '', description: '', folder: '', termLang: 'en', defLang: 'en', cards: [blankCard(), blankCard(), blankCard()], dirty: false, imp: false };
     S.view = 'editor'; render(); return;
   }
   S.view = 'loading'; render();
   callRetry('getSet', [setId]).then(function (d) {
     S.images = d.images || {};
-    S.ed = { setId: setId, title: d.set.title, description: d.set.description, termLang: d.set.termLang, defLang: d.set.defLang,
-      cards: d.cards.map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId }; }), dirty: false, imp: false };
+    S.ed = { setId: setId, title: d.set.title, description: d.set.description, folder: d.set.folder || '', termLang: d.set.termLang, defLang: d.set.defLang,
+      cards: d.cards.map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz }; }), dirty: false, imp: false };
     S.view = 'editor'; render();
   }).catch(function (e) { toast(errText(e)); S.view = 'teacher'; render(); });
 }
-function blankCard() { return { cardId: '', term: '', definition: '', imageId: '' }; }
+function blankCard() { return { cardId: '', term: '', definition: '', imageId: '', quiz: false }; }
 function langSelect(name, val) {
   return '<select data-ed="' + name + '">' + [['en', 'English'], ['es', 'Spanish'], ['vi', 'Vietnamese']].map(function (x) {
     return '<option value="' + x[0] + '"' + (val === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
@@ -1215,10 +1319,14 @@ function viewEditor() {
   var h = '<main class="wrap"><button class="btn ghost small" data-act="edCancel">← Dashboard</button><h1>' + (e.setId ? 'Edit study set' : 'New study set') + '</h1>' +
     '<div class="panel"><label class="field"><span>Title</span><input data-ed="title" value="' + esc(e.title) + '" maxlength="120" placeholder="e.g. Kelp forest vocabulary"></label>' +
     '<label class="field"><span>Description (optional)</span><input data-ed="description" value="' + esc(e.description) + '" maxlength="500"></label>' +
+    '<label class="field"><span>Folder (type a new name or pick one)</span><input data-ed="folder" list="folderList" value="' + esc(e.folder) + '" maxlength="60" placeholder="e.g. Biology or Marine Biology"></label>' +
+    '<datalist id="folderList">' + folderNames().map(function (f) { return '<option value="' + esc(f) + '">'; }).join('') + '</datalist>' +
     '<div class="row"><label class="field" style="flex:1"><span>Read-aloud language for terms</span>' + langSelect('termLang', e.termLang) + '</label>' +
     '<label class="field" style="flex:1"><span>Read-aloud language for definitions</span>' + langSelect('defLang', e.defLang) + '</label></div></div>' +
     '<div class="row"><button class="btn ghost" data-act="edImpToggle">📥 Import from Quizlet' + (e.imp ? ' ▲' : ' ▼') + '</button>' +
-    '<span class="muted">Tip: click in a card and press Ctrl+V to paste a picture.</span></div>';
+    '<span class="muted">Tip: click in a card and press Ctrl+V to paste a picture.</span></div>' +
+    '<div class="pool"><strong>📝 Quiz cards: <span id="edQuizN">' + quizCount() + '</span></strong><span class="muted small">Tick "Quiz" on the cards that are on the quiz. Test and TEST PREP will use only those (none ticked = all cards).</span>' +
+    '<button class="btn ghost small" data-act="edQuizAll" data-v="1">Tick all</button><button class="btn ghost small" data-act="edQuizAll" data-v="0">Clear all</button></div>';
   if (e.imp) h += importHTML();
   h += '<div id="edCards">' + e.cards.map(edCardHTML).join('') + '</div>' +
     '<button class="btn ghost" data-act="edAdd">+ Add card</button>' +
@@ -1236,7 +1344,8 @@ function edCardHTML(c, i) {
       : '<button class="btn ghost small" data-act="edImg" data-i="' + i + '">🖼 Picture</button>') + '</div>' +
     '<div class="ed-tools"><button class="icon-btn" data-act="edMove" data-i="' + i + '" data-d="-1" aria-label="Move card ' + (i + 1) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
     '<button class="icon-btn" data-act="edMove" data-i="' + i + '" data-d="1" aria-label="Move card ' + (i + 1) + ' down"' + (i === S.ed.cards.length - 1 ? ' disabled' : '') + '>↓</button>' +
-    '<button class="icon-btn" data-act="edDel" data-i="' + i + '" aria-label="Delete card ' + (i + 1) + '">🗑</button></div></div>';
+    '<button class="icon-btn" data-act="edDel" data-i="' + i + '" aria-label="Delete card ' + (i + 1) + '">🗑</button>' +
+    '<label class="quizchk"><input type="checkbox" data-ed="quiz" data-i="' + i + '"' + (c.quiz ? ' checked' : '') + '> 📝 Quiz</label></div></div>';
 }
 function importHTML() {
   var im = S.imp || (S.imp = { text: '', between: 'tab', betweenCustom: '', rows: 'nl', rowsCustom: '' });
@@ -1272,7 +1381,9 @@ function importPreview(p) {
     (p.length > 5 ? '<tr><td colspan="2" class="muted">…and ' + (p.length - 5) + ' more</td></tr>' : '') + '</tbody></table>' +
     '<p><button class="btn" data-act="impAdd">Add ' + p.length + ' cards</button></p>';
 }
-function edDirty() { S.ed.dirty = true; var m = $('#edMsg'); if (m) m.textContent = S.ed.cards.length + ' cards · unsaved changes'; }
+function edDirty() { S.ed.dirty = true; var m = $('#edMsg'); if (m) m.textContent = S.ed.cards.length + ' cards · unsaved changes'; var q = $('#edQuizN'); if (q) q.textContent = quizCount(); }
+function quizCount() { var e = S.ed, n = e.cards.filter(function (c) { return c.quiz; }).length; return n ? n + ' of ' + e.cards.length : 'none (all cards)'; }
+function folderNames() { var f = {}; tData().sets.forEach(function (s) { if (s.folder) f[s.folder] = 1; }); return Object.keys(f).sort(); }
 
 // Shrink a picture so it fits in one Sheet cell (under ~45,000 characters).
 function shrinkImage(file) {
@@ -1316,7 +1427,7 @@ function saveSet() {
   if (S.edBad.length) { render(); toast('Card ' + S.edBad.map(function (i) { return i + 1; }).join(', ') + ' needs both a term and a definition.'); return; }
   if (!cards.length) { toast('Add at least one card.'); return; }
   var m = $('#edMsg'); if (m) m.textContent = 'Saving…';
-  callRetry('saveSet', [{ setId: e.setId, title: e.title, description: e.description, termLang: e.termLang, defLang: e.defLang, cards: cards }])
+  callRetry('saveSet', [{ setId: e.setId, title: e.title, description: e.description, folder: e.folder, termLang: e.termLang, defLang: e.defLang, cards: cards }])
     .then(function (r) { S.boot.teacher = r.teacher; S.ed = null; S.edBad = null; S.imp = null; S.view = 'teacher'; S.tTab = 'sets'; render(); toast('Saved ✓'); })
     .catch(function (err) { var mm = $('#edMsg'); if (mm) mm.textContent = 'Not saved: ' + errText(err); toast('Not saved: ' + errText(err)); });
 }
@@ -1344,6 +1455,7 @@ var ACT = {
     if (S.savePending) { clearTimeout(S.saveTm); doSave(); }
     S.view = S.boot.isTeacher ? 'teacher' : 'home'; render();
   },
+  pool: function (el) { S.quizOnly = el.getAttribute('data-v') === '1'; applyPool(); S.ln = null; S.mt = null; render(); },
   mode: function (el) { if (S.prep && S.prep.active) return; S.mode = el.getAttribute('data-m'); if (S.mode === 'match' && S.mt && S.mt.phase === 'play') S.mt = null; render(); },
   // flashcards
   fcFlip: function () { S.fc.flipped = !S.fc.flipped; S.fcAnim = true; renderMode('.fc-card'); },
@@ -1440,6 +1552,29 @@ var ACT = {
       closeModal(); tCall('deleteSet', [id]);
     }, 'bad');
   },
+  // v2: pause, folders, reports, quiz ticks
+  pauseAsk: function () {
+    var opts = tData().classes.filter(function (c) { return !c.archived; }).map(function (c) {
+      return '<option value="' + esc(c.classId) + '"' + (S.view === 'klass' && S.classId === c.classId ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+    modal('<h2>⏸ Close Study Hub</h2><p>Students in that class see "Closed until …" and cannot study. You can still use everything. It opens again by itself, or click <strong>Open now</strong>.</p>' +
+      '<form data-form="pause"><label class="field"><span>Which class?</span><select name="target"><option value="ALL">All classes</option>' + opts + '</select></label>' +
+      '<label class="field"><span>For how many hours?</span><input name="hours" type="number" min="1" max="240" value="36"></label>' +
+      '<p class="muted" id="pauseEnd">Opens again: ' + esc(fmtDate(new Date(Date.now() + 36 * 3600000).toISOString())) + '</p>' +
+      '<div class="row"><button class="btn danger" type="submit">⏸ Close now</button><button class="btn ghost" type="button" data-act="closeModal">Cancel</button></div></form>', { tone: 'bad' });
+  },
+  endPause: function (el) { tCall('endPause', [el.getAttribute('data-v')], function () { render(); toast('Study Hub is open again ✓'); }); },
+  autoReports: function (el) { tCall('setAutoReports', [el.getAttribute('data-v') === '1'], function () { render(); toast('Saved ✓'); }); },
+  renameFolder: function (el) {
+    var old = el.getAttribute('data-v');
+    modal('<h2>Rename folder</h2><form data-form="renameFolder" data-old="' + esc(old) + '"><label class="field"><span>Folder name (leave empty to take the sets out of the folder)</span><input name="name" value="' + esc(old) + '" maxlength="60"></label>' +
+      '<div class="row"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" data-act="closeModal">Cancel</button></div></form>');
+  },
+  snapNow: function (el) {
+    el.disabled = true;
+    callRetry('snapshotNow', [S.classId, el.getAttribute('data-id')]).then(function (name) { el.disabled = false; toast('📸 Saved as a new tab in your Sheet: ' + name); })
+      .catch(function (e) { el.disabled = false; toast(errText(e)); });
+  },
+  edQuizAll: function (el) { var v = el.getAttribute('data-v') === '1'; S.ed.cards.forEach(function (c) { c.quiz = v; }); edDirty(); render(); },
   // editor
   edAdd: function () { S.ed.cards.push(blankCard()); edDirty(); render(); var all = document.querySelectorAll('[data-ed=term]'); if (all.length) all[all.length - 1].focus(); },
   edDel: function (el) { var i = Number(el.getAttribute('data-i')); S.ed.cards.splice(i, 1); if (!S.ed.cards.length) S.ed.cards.push(blankCard()); S.edBad = null; edDirty(); render(); },
@@ -1503,6 +1638,19 @@ document.addEventListener('submit', function (e) {
     var n = blanksCount();
     if (n) askConfirm(t('blanks', { n: n }), t('submit'), t('goBack'), function () { closeModal(); gradeTest(); });
     else gradeTest();
+  } else if (kind === 'dates') {
+    var setId = form.getAttribute('data-set');
+    var btn2 = form.querySelector('button[type=submit]'); btn2.disabled = true;
+    callRetry('setAssignDates', [S.classId, setId, { opens: get('opens'), closes: get('closes'), report: get('report') }])
+      .then(function (td) { S.boot.teacher = td; render(); toast('Dates saved ✓'); })
+      .catch(function (x) { btn2.disabled = false; toast(errText(x)); });
+  } else if (kind === 'pause') {
+    var hrs = Number(get('hours'));
+    if (!(hrs >= 1 && hrs <= 240)) { toast('Please pick between 1 and 240 hours.'); return; }
+    closeModal(); tCall('setPause', [get('target'), hrs], function () { render(); toast('⏸ Closed for ' + hrs + ' hours'); });
+  } else if (kind === 'renameFolder') {
+    var oldF = form.getAttribute('data-old'), newF = get('name').trim();
+    closeModal(); tCall('renameFolder', [oldF, newF]);
   } else if (kind === 'newClass') {
     var nm = get('name').trim(); if (!nm) return;
     tCall('saveClass', [{ name: nm }]);
@@ -1520,7 +1668,8 @@ function onField(e) {
     if (parts.length > 1) q.items[Number(parts[1])].answer = el.value; else q.answer = el.value;
   } else if (el.hasAttribute('data-ed') && S.ed) {
     var k = el.getAttribute('data-ed'), i = el.getAttribute('data-i');
-    if (i !== null) S.ed.cards[Number(i)][k] = el.value; else S.ed[k] = el.value;
+    var val = el.type === 'checkbox' ? el.checked : el.value;
+    if (i !== null) S.ed.cards[Number(i)][k] = val; else S.ed[k] = val;
     edDirty();
   } else if (el.id === 'impText' || el.id === 'impBetweenCustom' || el.id === 'impRowsCustom') {
     S.imp[{ impText: 'text', impBetweenCustom: 'betweenCustom', impRowsCustom: 'rowsCustom' }[el.id]] = el.value;
@@ -1528,12 +1677,15 @@ function onField(e) {
   } else if (el.id === 'impBetween' || el.id === 'impRows') {
     S.imp[el.id === 'impBetween' ? 'between' : 'rows'] = el.value; render();
     var x = $('#' + el.id); if (x) x.focus();
+  } else if (el.name === 'hours' && el.closest('[data-form=pause]')) {
+    var hh = Number(el.value), pe = $('#pauseEnd');
+    if (pe) pe.textContent = hh >= 1 && hh <= 240 ? 'Opens again: ' + fmtDate(new Date(Date.now() + hh * 3600000).toISOString()) : 'Pick 1 to 240 hours.';
   } else if ((el.id === 'certName' || el.id === 'certPeriod') && S.cert) {
     S.cert[el.id === 'certName' ? 'name' : 'period'] = el.value; drawCert();
   }
 }
 document.addEventListener('input', onField);
-document.addEventListener('change', function (e) { if (e.target.tagName === 'SELECT' || e.target.type === 'radio') onField(e); });
+document.addEventListener('change', function (e) { if (e.target.tagName === 'SELECT' || e.target.type === 'radio' || e.target.type === 'checkbox' || /date/.test(e.target.type)) onField(e); });
 
 $('#edFile').addEventListener('change', function () { if (this.files[0] && S.edImgRow != null) uploadImage(S.edImgRow, this.files[0]); });
 // Paste a picture straight into a card (Ctrl+V while a card's box is selected)

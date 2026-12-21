@@ -26,12 +26,12 @@ if len(sys.argv) > 1:
     src = (site / 'cell-explorer' / 'index.html').read_text(encoding='utf-8')
     kit = re.search(r'<!-- ===== TOOL KIT v1 START.*?<!-- ===== TOOL KIT v1 END ===== -->', src, re.S).group(0)
     kit = re.sub(r'<div id="kit-bar"[^>]*>',
-                 '<div id="kit-bar" data-repo="avilaja-schs.github.io/edit/main/study-hub/src/Index.html?" data-adopt="" data-dark="none">', kit, 1)
+                 '<div id="kit-bar" data-repo="avilaja-schs.github.io/edit/main/study-hub/src/Index.html?" data-adopt="" data-dark="none">', kit, count=1)
     out = site / 'study-hub'
     (out / 'src').mkdir(parents=True, exist_ok=True)
     page = demo.replace('<body>', '<body>\n' + kit, 1)
     (out / 'index.html').write_text(page, encoding='utf-8')
-    for f in ['Code.gs', 'Index.html', 'mock-gas.js', 'demo-seed.js', 'build.py', 'test.js']:
+    for f in ['Code.gs', 'Index.html', 'mock-gas.js', 'demo-seed.js', 'build.py', 'test.js', 'test2.js']:
         shutil.copy(here / f, out / 'src' / f)
     readme = here / 'README.md' if (here / 'README.md').exists() else here.parent / 'README.md'
     if readme.exists() and readme.resolve() != (out / 'README.md').resolve():

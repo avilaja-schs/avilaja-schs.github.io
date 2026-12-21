@@ -2,6 +2,8 @@
 
 A free, Quizlet-style study site for Mr. Avila's classes: classes with join codes, flashcards, Learn, Match, Test (2-of-2 quick check or full test) and the yellow TEST PREP certificate. Student pages in English, Spanish and Vietnamese with read-aloud.
 
+Version 2 adds: folders for sets, quiz cards (tick the cards that are on the quiz), open/close dates per class, a report day (saves a progress snapshot tab), and a button to close Study Hub for 36 hours.
+
 ## Two versions
 
 | | Where | Who it's for | Saves to |
@@ -17,7 +19,9 @@ The demo cannot sign students in or save their progress for the teacher. For cla
 3. Delete everything in `Code.gs`. Paste in all of `src/Code.gs`.
 4. Click **+** next to Files → **HTML**, name it `Index`. Delete what's there and paste in all of `src/Index.html`. Click Save.
 5. Click **Deploy → New deployment** → gear → **Web app**. **Execute as: Me**. **Who has access: Anyone within** your district. Click **Deploy**, then **Authorize**.
-6. Open the web app link. The bottom of the page should say "version 1 … match ✓".
+6. Open the web app link. The bottom of the page should say "version 2 … match ✓".
+7. In Apps Script, click ⚙️ **Project Settings** and check the **Time zone** is "(GMT-08:00) Pacific Time - Los Angeles". Open and close dates use this time zone.
+8. Optional: on the dashboard's Classes tab, click **Turn on** under "Automatic report snapshots" (Google asks you to allow it once).
 
 ## Updating later
 Paste BOTH files again → Save → **Deploy → Manage deployments** → pencil (Edit) → **Version: New version** → Deploy. The footer should show the new version and "match ✓".

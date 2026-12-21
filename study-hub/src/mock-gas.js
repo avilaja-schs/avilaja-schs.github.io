@@ -48,11 +48,21 @@
   }; } };
   window.Session = {
     getActiveUser: function () { return { getEmail: function () { return USERS[window.__demoWho].email; } }; },
-    getEffectiveUser: function () { return { getEmail: function () { return USERS.teacher.email; } }; }
+    getEffectiveUser: function () { return { getEmail: function () { return USERS.teacher.email; } }; },
+    getScriptTimeZone: function () { return 'America/Los_Angeles'; }
   };
   window.LockService = { getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } };
-  window.Utilities = { getUuid: function () { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) { var r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }); } };
-  window.ScriptApp = { getService: function () { return { getUrl: function () { return 'https://script.google.com/macros/s/YOUR-DEPLOYMENT-ID/exec'; } }; } };
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  window.Utilities = {
+    formatDate: function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); },
+    getUuid: function () { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) { var r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }); } };
+  DB.triggers = DB.triggers || [];
+  window.ScriptApp = {
+    getService: function () { return { getUrl: function () { return 'https://script.google.com/macros/s/YOUR-DEPLOYMENT-ID/exec'; } }; },
+    getProjectTriggers: function () { return DB.triggers.map(function (h) { return { getHandlerFunction: function () { return h; }, _h: h }; }); },
+    deleteTrigger: function (t) { DB.triggers = DB.triggers.filter(function (h) { return h !== t._h; }); },
+    newTrigger: function (h) { var b = { timeBased: function () { return b; }, everyHours: function () { return b; }, create: function () { DB.triggers.push(h); } }; return b; }
+  };
 
   // google.script.run look-alike: JSON copies in and out, async, errors go to the failure handler
   window.__demoCalls = [];

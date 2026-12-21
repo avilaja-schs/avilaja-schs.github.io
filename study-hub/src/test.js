@@ -129,7 +129,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   const p = (await page.locator('.q-prompt .txt').innerText()).trim();
   const ans = map[p];
   await page.fill('#lnInput', ans.length > 5 ? ans.slice(0, -2) + ans.slice(-1) : ans); // drop 1 letter = small typo
-  await page.click('text=Check');
+  await page.click('form[data-form=lnWrite] button[type=submit]');
   ok(await page.locator('.fb.good').isVisible(), 'Learn typing: 1-letter typo accepted ("' + ans + '")');
   await page.click('#lnCont');
 
@@ -164,7 +164,8 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   ok(await page.locator('.modal.bad:has-text("right answer")').isVisible(), 'quick check wrong → red pop-up with answer');
   await page.click('[data-act=qcClose]');
   // full test, all answers right
-  await page.selectOption('[data-form=makeTest] select', '10');
+  const maxN = await page.locator('[data-form=makeTest] select option').last().getAttribute('value') || await page.locator('[data-form=makeTest] select option').last().innerText();
+  await page.selectOption('[data-form=makeTest] select', maxN);
   await page.click('text=Make my test');
   const qcount = await page.locator('.tq').count();
   const qs = page.locator('.tq');
@@ -187,7 +188,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   }
   await page.click('text=Submit test');
   await page.waitForSelector('.score-big');
-  ok(/10 \/ 10/.test(await page.locator('.score-big').innerText()), 'full test (all 4 types) graded 10/10');
+  ok(new RegExp(maxN + ' / ' + maxN).test(await page.locator('.score-big').innerText()), 'full test (all 4 types) graded ' + maxN + '/' + maxN + ' (quiz cards only)');
   // TEST PREP fail path
   await page.click('.prep-btn');
   ok(await page.evaluate(() => document.body.classList.contains('prep-on')), 'TEST PREP turns page yellow');

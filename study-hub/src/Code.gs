@@ -15,19 +15,33 @@
  *    Students join a class with a code, study the sets assigned to
  *    that class, and their progress is saved under their email.
  *
+ * v2 ADDED
+ *  - Folders for sets (e.g. "Biology", "Marine Biology"): Sets.folder
+ *  - Quiz cards: Cards.quiz = "1" for cards that are on the quiz.
+ *    Test, Quick check and TEST PREP use only those cards.
+ *  - Open / close dates per class (Assign.opens, Assign.closes, written like
+ *    "2027-01-12T08:00" in the script's time zone: File > Project settings).
+ *    Before "opens" students see "Opens ..."; after "closes" the set is hidden.
+ *  - Report day (Assign.report = "2027-01-16"): late that day (after 11 PM)
+ *    a copy of the class's progress on that set is saved as a new tab.
+ *  - Pause button: close Study Hub for one class or all classes for N hours
+ *    (_Settings "pause"). It turns back on by itself.
+ *
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 1;
+var VERSION = 2;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
+// New columns are only ever ADDED AT THE END, so older Sheets keep working
+// (missing header names are filled in automatically).
 var TABS = {
   '_Settings': ['key', 'value'],
   'Classes':   ['classId', 'name', 'code', 'created', 'archived'],
   'Members':   ['classId', 'email', 'name', 'joined'],
-  'Sets':      ['setId', 'title', 'description', 'termLang', 'defLang', 'updated', 'archived'],
-  'Cards':     ['setId', 'cardId', 'order', 'term', 'definition', 'imageId'],
-  'Assign':    ['classId', 'setId', 'assigned'],
+  'Sets':      ['setId', 'title', 'description', 'termLang', 'defLang', 'updated', 'archived', 'folder'],
+  'Cards':     ['setId', 'cardId', 'order', 'term', 'definition', 'imageId', 'quiz'],
+  'Assign':    ['classId', 'setId', 'assigned', 'opens', 'closes', 'report', 'reported'],
   'Progress':  ['email', 'setId', 'updated', 'mastered', 'total', 'matchBest', 'testBest', 'prepPassed', 'data'],
   'Images':    ['imageId', 'setId', 'created', 'data']
 };
@@ -63,7 +77,14 @@ function tab_(name) {
     if (name === '_Settings') {
       sh.getRange(2, 1, 1, 2).setNumberFormat('@').setValues([['teacherEmails', '']]);
     }
+  } else if (!_cache['_head_' + name]) {
+    // Older Sheet (from an earlier version)? Add any missing header names at the end.
+    var head2 = TABS[name], have = sh.getRange(1, 1, 1, head2.length).getValues()[0];
+    if (head2.some(function (h, i) { return have[i] !== h; })) {
+      sh.getRange(1, 1, 1, head2.length).setValues([head2]).setFontWeight('bold');
+    }
   }
+  _cache['_head_' + name] = 1;
   return sh;
 }
 
@@ -153,6 +174,7 @@ function boot() {
   var out = { version: VERSION, email: m.email, isTeacher: m.isTeacher };
   if (!m.email) return out; // the page shows "sign in with your school account"
   if (m.isTeacher) {
+    try { runDueReports_(); } catch (e) {} // backup in case the hourly check is off
     out.teacher = teacherData_();
     try { out.appUrl = ScriptApp.getService().getUrl(); } catch (e) { out.appUrl = ''; }
   }
@@ -171,6 +193,33 @@ function summary_(p) {
   return { mastered: Number(p.mastered) || 0, matchBest: p.matchBest, testBest: p.testBest, prepPassed: p.prepPassed === '1' };
 }
 
+/* ================================================================
+ * TIME: open/close dates and the pause button
+ * ================================================================ */
+// "Now" as wall-clock text in the script's time zone, e.g. "2027-01-12T08:00".
+// Open/close dates are stored the same way, so they compare as plain text.
+function nowLocal_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm");
+}
+
+// Active pauses: { ALL: "2027-01-14T02:30:00.000Z", <classId>: "..." } (end times, UTC)
+function pauses_() {
+  var p = parse_(setting_('pause')), out = {}, now = Date.now();
+  Object.keys(p).forEach(function (k) { if (Date.parse(p[k]) > now) out[k] = p[k]; });
+  return out;
+}
+// When does the pause on this class end? '' = not paused.
+function pausedUntil_(classId, pauses) {
+  var a = pauses.ALL || '', b = pauses[classId] || '';
+  return a > b ? a : b;
+}
+// 'soon' (before opens), 'open', or 'closed' (after closes)
+function assignState_(a, now) {
+  if (a.opens && now < a.opens) return 'soon';
+  if (a.closes && now >= a.closes) return 'closed';
+  return 'open';
+}
+
 // What a student sees: their classes and the sets assigned to each.
 function studentData_(email) {
   var mine = rows_('Members').filter(function (r) { return r.email === email; });
@@ -181,16 +230,18 @@ function studentData_(email) {
   var counts = cardCounts_();
   var prog = {};
   rows_('Progress').forEach(function (p) { if (p.email === email) prog[p.setId] = p; });
-  var assign = rows_('Assign');
+  var assign = rows_('Assign'), now = nowLocal_(), pauses = pauses_();
   return {
     name: mine.length ? mine[mine.length - 1].name : '',
     classes: classes.map(function (c) {
+      var until = pausedUntil_(c.classId, pauses);
       return {
-        classId: c.classId, name: c.name,
-        sets: assign.filter(function (a) { return a.classId === c.classId && sets[a.setId]; })
+        classId: c.classId, name: c.name, pausedUntil: until,
+        sets: until ? [] : assign.filter(function (a) { return a.classId === c.classId && sets[a.setId] && assignState_(a, now) !== 'closed'; })
           .map(function (a) {
             var s = sets[a.setId], sum = summary_(prog[a.setId]);
-            return { setId: s.setId, title: s.title, description: s.description, count: counts[s.setId] || 0,
+            return { setId: s.setId, title: s.title, description: s.description, folder: s.folder || '', count: counts[s.setId] || 0,
+              state: assignState_(a, now), opens: a.opens, closes: a.closes,
               mastered: sum.mastered, matchBest: sum.matchBest, testBest: sum.testBest, prepPassed: sum.prepPassed };
           })
       };
@@ -200,29 +251,38 @@ function studentData_(email) {
 
 // What the teacher sees on the dashboard.
 function teacherData_() {
-  var members = rows_('Members'), counts = cardCounts_();
+  var members = rows_('Members'), counts = cardCounts_(), quiz = {};
+  rows_('Cards').forEach(function (r) { if (r.quiz) quiz[r.setId] = (quiz[r.setId] || 0) + 1; });
+  var auto = false;
+  try { auto = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'hourlyCheck'; }); } catch (e) {}
   return {
+    now: nowLocal_(), autoReports: auto, pauses: pauses_(),
     classes: rows_('Classes').map(function (c) {
       return { classId: c.classId, name: c.name, code: c.code, archived: !!c.archived,
         students: members.filter(function (m) { return m.classId === c.classId; }).length };
     }),
     sets: rows_('Sets').map(function (s) {
-      return { setId: s.setId, title: s.title, description: s.description, termLang: s.termLang || 'en',
-        defLang: s.defLang || 'en', updated: s.updated, archived: !!s.archived, count: counts[s.setId] || 0 };
+      return { setId: s.setId, title: s.title, description: s.description, termLang: s.termLang || 'en', folder: s.folder || '',
+        defLang: s.defLang || 'en', updated: s.updated, archived: !!s.archived, count: counts[s.setId] || 0, quiz: quiz[s.setId] || 0 };
     }),
-    assign: rows_('Assign').map(function (a) { return { classId: a.classId, setId: a.setId }; })
+    assign: rows_('Assign').map(function (a) {
+      return { classId: a.classId, setId: a.setId, opens: a.opens, closes: a.closes, report: a.report, reported: a.reported };
+    })
   };
 }
 
 /* ================================================================
  * STUDYING A SET (students and teacher)
  * ================================================================ */
+// A student can open a set only if it is assigned to one of their classes that is
+// not archived, not paused, and the set is between its open and close dates.
 function canSee_(m, setId) {
   if (m.isTeacher) return true;
   var ids = rows_('Members').filter(function (r) { return r.email === m.email; }).map(function (r) { return r.classId; });
-  var live = rows_('Classes').filter(function (c) { return ids.indexOf(c.classId) >= 0 && !c.archived; })
+  var pauses = pauses_(), now = nowLocal_();
+  var live = rows_('Classes').filter(function (c) { return ids.indexOf(c.classId) >= 0 && !c.archived && !pausedUntil_(c.classId, pauses); })
     .map(function (c) { return c.classId; });
-  return rows_('Assign').some(function (a) { return a.setId === setId && live.indexOf(a.classId) >= 0; });
+  return rows_('Assign').some(function (a) { return a.setId === setId && live.indexOf(a.classId) >= 0 && assignState_(a, now) === 'open'; });
 }
 
 function getSet(setId) {
@@ -231,7 +291,7 @@ function getSet(setId) {
   if (!set || (set.archived && !m.isTeacher) || !canSee_(m, setId)) throw new Error('This study set is not available.');
   var cards = rows_('Cards').filter(function (c) { return c.setId === setId; })
     .sort(function (a, b) { return Number(a.order) - Number(b.order); })
-    .map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId }; });
+    .map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz }; });
   var want = {};
   cards.forEach(function (c) { if (c.imageId) want[c.imageId] = 1; });
   var images = {};
@@ -244,7 +304,7 @@ function getSet(setId) {
     return assigned.indexOf(c.classId) >= 0 && mine.some(function (r) { return r.classId === c.classId; });
   })[0];
   return {
-    set: { setId: set.setId, title: set.title, description: set.description, termLang: set.termLang || 'en', defLang: set.defLang || 'en' },
+    set: { setId: set.setId, title: set.title, description: set.description, termLang: set.termLang || 'en', defLang: set.defLang || 'en', folder: set.folder || '' },
     cards: cards, images: images, progress: p ? parse_(p.data) : {},
     name: mine.length ? mine[mine.length - 1].name : '', className: cls ? cls.name : ''
   };
@@ -355,7 +415,10 @@ function removeMember(classId, email) {
 function setAssigned(classId, setId, on) {
   needTeacher_();
   locked_(function () {
-    var rest = rows_('Assign').filter(function (a) { return !(a.classId === classId && a.setId === setId); });
+    var all = rows_('Assign');
+    var has = all.some(function (a) { return a.classId === classId && a.setId === setId; });
+    if (on && has) return; // already assigned: keep its dates
+    var rest = all.filter(function (a) { return !(a.classId === classId && a.setId === setId); });
     if (on) rest.push({ classId: classId, setId: setId, assigned: now_() });
     rewrite_('Assign', rest);
   });
@@ -393,7 +456,7 @@ function saveSet(s) {
   var title = clip_(s && s.title, 120);
   if (!title) throw new Error('Please type a title for the set.');
   var cards = (s.cards || []).map(function (c) {
-    return { cardId: c.cardId || newId_(), term: clip_(c.term, MAX_TEXT), definition: clip_(c.definition, MAX_TEXT), imageId: clip_(c.imageId, 40) };
+    return { cardId: c.cardId || newId_(), term: clip_(c.term, MAX_TEXT), definition: clip_(c.definition, MAX_TEXT), imageId: clip_(c.imageId, 40), quiz: c.quiz ? '1' : '' };
   }).filter(function (c) { return c.term || c.definition || c.imageId; });
   if (!cards.length) throw new Error('Add at least one card.');
   if (cards.length > MAX_CARDS) throw new Error('A set can have at most ' + MAX_CARDS + ' cards.');
@@ -405,12 +468,12 @@ function saveSet(s) {
     var rec = { setId: setId, title: title, description: clip_(s.description, 500),
       termLang: /^(en|es|vi)$/.test(s.termLang) ? s.termLang : 'en',
       defLang: /^(en|es|vi)$/.test(s.defLang) ? s.defLang : 'en',
-      updated: now_(), archived: row ? row.archived : '' };
+      updated: now_(), archived: row ? row.archived : '', folder: clip_(s.folder, 60) };
     if (row) { rec._row = row._row; update_('Sets', rec); } else add_('Sets', rec);
     // Cards: keep every other set's cards, put this set's new list at the end.
     var others = rows_('Cards').filter(function (c) { return c.setId !== setId; });
     rewrite_('Cards', others.concat(cards.map(function (c, i) {
-      return { setId: setId, cardId: c.cardId, order: i + 1, term: c.term, definition: c.definition, imageId: c.imageId };
+      return { setId: setId, cardId: c.cardId, order: i + 1, term: c.term, definition: c.definition, imageId: c.imageId, quiz: c.quiz };
     })));
     // Pictures: link the ones this set uses, drop the ones it no longer uses
     // (and leftovers from sets that were never saved, after 1 day).
@@ -462,4 +525,120 @@ function saveImage(dataUrl) {
   var id = 'img' + newId_();
   locked_(function () { add_('Images', { imageId: id, setId: '', created: now_(), data: dataUrl }); });
   return id;
+}
+
+/* ================================================================
+ * TEACHER (v2): folders, open/close dates, report snapshots, pause
+ * ================================================================ */
+// Rename a folder on every set in it ('' = take the sets out of the folder).
+function renameFolder(oldName, newName) {
+  needTeacher_();
+  newName = clip_(newName, 60);
+  locked_(function () {
+    rows_('Sets').forEach(function (r) { if ((r.folder || '') === oldName) { r.folder = newName; update_('Sets', r); } });
+  });
+  return teacherData_();
+}
+
+var DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+// d = { opens: "2027-01-12T08:00" or "", closes: "...", report: "2027-01-16" or "" }
+function setAssignDates(classId, setId, d) {
+  needTeacher_();
+  d = d || {};
+  var opens = String(d.opens || ''), closes = String(d.closes || ''), report = String(d.report || '');
+  if (opens && !DATE_TIME.test(opens)) throw new Error('Please pick a full open date and time.');
+  if (closes && !DATE_TIME.test(closes)) throw new Error('Please pick a full close date and time.');
+  if (report && !DATE_ONLY.test(report)) throw new Error('Please pick a report day.');
+  if (opens && closes && closes <= opens) throw new Error('Please make the close date later than the open date.');
+  locked_(function () {
+    var row = rows_('Assign').filter(function (a) { return a.classId === classId && a.setId === setId; })[0];
+    if (!row) throw new Error('Assign the set to this class first.');
+    if (row.report !== report) row.reported = ''; // new report day = new snapshot
+    row.opens = opens; row.closes = closes; row.report = report;
+    update_('Assign', row);
+  });
+  return teacherData_();
+}
+
+// Save a copy of one class's progress on one set into a new tab.
+function snapshot_(a) {
+  var cls = rows_('Classes').filter(function (c) { return c.classId === a.classId; })[0];
+  var set = rows_('Sets').filter(function (s) { return s.setId === a.setId; })[0];
+  if (!cls || !set) return '';
+  var total = cardCounts_()[a.setId] || 0, prog = {};
+  rows_('Progress').forEach(function (p) { if (p.setId === a.setId) prog[p.email] = p; });
+  var rows = [['Student', 'Email', 'Learn mastered', 'Cards', 'Mastered %', 'Best test %', 'Best match (s)', 'TEST PREP passed', 'Last studied']];
+  rows_('Members').filter(function (m) { return m.classId === a.classId; })
+    .sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; })
+    .forEach(function (m) {
+      var p = prog[m.email] || {}, mas = Number(p.mastered) || 0;
+      rows.push([m.name, m.email, String(mas), String(total), String(total ? Math.round(100 * mas / total) : 0),
+        p.testBest || '', p.matchBest || '', p.prepPassed === '1' ? 'yes' : '', p.updated || '']);
+    });
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var base = ('Report ' + (a.report || nowLocal_().slice(0, 10)) + ' ' + cls.name + ' - ' + set.title).replace(/[\[\]\*\?\/\\:]/g, ' ').slice(0, 90);
+  var name = base, n = 2;
+  while (ss.getSheetByName(name)) name = base + ' (' + (n++) + ')';
+  var sh = ss.insertSheet(name);
+  sh.getRange(1, 1, rows.length, rows[0].length).setNumberFormat('@').setValues(rows);
+  sh.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  return name;
+}
+
+// Report days that have reached 11 PM and have no snapshot yet.
+function runDueReports_() {
+  var now = nowLocal_();
+  var due = rows_('Assign').filter(function (a) { return a.report && !a.reported && now >= a.report + 'T23:00'; });
+  if (!due.length) return 0;
+  locked_(function () {
+    due.forEach(function (a) { snapshot_(a); a.reported = now_(); update_('Assign', a); });
+  });
+  return due.length;
+}
+
+// "Save progress snapshot now" button on the class page.
+function snapshotNow(classId, setId) {
+  needTeacher_();
+  var a = rows_('Assign').filter(function (x) { return x.classId === classId && x.setId === setId; })[0];
+  if (!a) throw new Error('Assign the set to this class first.');
+  var copy = {}; Object.keys(a).forEach(function (k) { copy[k] = a[k]; });
+  copy.report = nowLocal_().slice(0, 10);
+  return locked_(function () { return snapshot_(copy); });
+}
+
+// Runs every hour once the teacher turns on automatic reports.
+function hourlyCheck(e) {
+  if (!(e && e.triggerUid)) needTeacher_();
+  return runDueReports_();
+}
+function setAutoReports(on) {
+  needTeacher_();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'hourlyCheck') ScriptApp.deleteTrigger(t); });
+  if (on) ScriptApp.newTrigger('hourlyCheck').timeBased().everyHours(1).create();
+  return teacherData_();
+}
+
+// Close Study Hub for students: target = 'ALL' or a classId; hours = 1..240.
+function setPause(target, hours) {
+  needTeacher_();
+  hours = Number(hours);
+  if (!(hours > 0 && hours <= 240)) throw new Error('Please pick between 1 and 240 hours.');
+  if (target !== 'ALL' && !rows_('Classes').some(function (c) { return c.classId === target; })) throw new Error('Class not found.');
+  savePauses_(function (p) { p[target] = new Date(Date.now() + hours * 3600000).toISOString(); });
+  return teacherData_();
+}
+function endPause(target) {
+  needTeacher_();
+  savePauses_(function (p) { delete p[target]; });
+  return teacherData_();
+}
+function savePauses_(change) {
+  locked_(function () {
+    var p = pauses_(); change(p);
+    var row = rows_('_Settings').filter(function (x) { return x.key === 'pause'; })[0];
+    if (row) { row.value = JSON.stringify(p); update_('_Settings', row); }
+    else add_('_Settings', { key: 'pause', value: JSON.stringify(p) });
+  });
 }

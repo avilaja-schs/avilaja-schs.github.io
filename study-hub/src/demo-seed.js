@@ -7,21 +7,21 @@
   var td = as('teacher', function () { saveClass({ name: 'Period 2 Marine Biology' }); return saveClass({ name: 'Period 4 Biology' }); });
   var p2 = td.classes[0], p4 = td.classes[1];
   var kelp = as('teacher', function () {
-    return saveSet({ title: 'Kelp forest vocabulary', description: 'Sample set for the demo.', termLang: 'en', defLang: 'en', cards: [
-      { term: 'Holdfast', definition: 'The root-like part that anchors a kelp to rocks.' },
-      { term: 'Stipe', definition: 'The stem-like part of a kelp that holds up the blades.' },
-      { term: 'Blade', definition: 'The leaf-like part of a kelp where most photosynthesis happens.' },
-      { term: 'Pneumatocyst', definition: 'A gas-filled float that holds kelp up toward sunlight.' },
+    return saveSet({ title: 'Kelp forest vocabulary', description: 'Sample set for the demo.', folder: 'Marine Biology', termLang: 'en', defLang: 'en', cards: [
+      { quiz: 1, term: 'Holdfast', definition: 'The root-like part that anchors a kelp to rocks.' },
+      { quiz: 1, term: 'Stipe', definition: 'The stem-like part of a kelp that holds up the blades.' },
+      { quiz: 1, term: 'Blade', definition: 'The leaf-like part of a kelp where most photosynthesis happens.' },
+      { quiz: 1, term: 'Pneumatocyst', definition: 'A gas-filled float that holds kelp up toward sunlight.' },
       { term: 'Bull kelp', definition: 'Nereocystis luetkeana: the main canopy kelp of Northern California, with one big float.' },
       { term: 'Purple sea urchin', definition: 'A grazer that eats kelp; too many can turn a kelp forest into an urchin barren.' },
-      { term: 'Sea otter', definition: 'A keystone species that eats sea urchins and helps kelp forests stay healthy.' },
+      { quiz: 1, term: 'Sea otter', definition: 'A keystone species that eats sea urchins and helps kelp forests stay healthy.' },
       { term: 'Sunflower sea star', definition: 'A large sea star that eats urchins; most died from sea star wasting disease starting in 2013.' },
-      { term: 'Urchin barren', definition: 'An area of sea floor where urchins have eaten most of the kelp.' },
+      { quiz: 1, term: 'Urchin barren', definition: 'An area of sea floor where urchins have eaten most of the kelp.' },
       { term: 'Upwelling', definition: 'Wind pushes surface water away and cold, nutrient-rich deep water rises.' }
     ] });
   });
   var cells = as('teacher', function () {
-    return saveSet({ title: 'Cell parts', description: '', termLang: 'en', defLang: 'en', cards: [
+    return saveSet({ title: 'Cell parts', description: '', folder: 'Biology', termLang: 'en', defLang: 'en', cards: [
       { term: 'Nucleus', definition: "Holds the cell's DNA and controls the cell." },
       { term: 'Mitochondria', definition: 'Release energy from food (cellular respiration).' },
       { term: 'Ribosome', definition: 'Makes proteins.' },
@@ -32,7 +32,13 @@
       { term: 'Cytoplasm', definition: 'The jelly-like fluid that fills the cell.' }
     ] });
   });
-  as('teacher', function () { setAssigned(p2.classId, kelp.setId, true); setAssigned(p4.classId, cells.setId, true); });
+  as('teacher', function () {
+    setAssigned(p2.classId, kelp.setId, true); setAssigned(p4.classId, cells.setId, true);
+    // sample dates: kelp closes in 12 days, report day in 11 days
+    function day(n, t) { var d = new Date(Date.now() + n * 86400000), z = function (x) { return (x < 10 ? '0' : '') + x; };
+      return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + (t ? 'T' + t : ''); }
+    setAssignDates(p2.classId, kelp.setId, { opens: '', closes: day(12, '15:30'), report: day(11) });
+  });
   as('maria', function () {
     joinClass(p2.code, 'Maria Lopez');
     var s = getSet(kelp.setId), learn = {};
