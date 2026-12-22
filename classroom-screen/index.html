@@ -151,6 +151,7 @@ body.on-home #home { display: grid; }
 .deck-head .more { border: none; background: transparent; color: var(--ink); width: 2.2rem; height: 2.2rem; border-radius: 50%; font-size: 1.2rem; }
 .deck-head .more:hover { background: rgba(255,255,255,.08); }
 .deck-screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem; padding: 1rem 1.1rem 1.2rem; }
+.scr { touch-action: pan-y; user-select: none; -webkit-user-drag: none; }
 .scr { border: none; background: transparent; padding: 0; text-align: center; color: var(--ink); font-weight: 700; display: flex; flex-direction: column; gap: .45rem; }
 .scr:hover .thumb, .scr:focus-visible .thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
 .scr.add .thumb { display: grid; place-items: center; background: rgba(255,255,255,.05); }
@@ -281,6 +282,27 @@ body.no-dock #bgCredit { bottom: .3rem; }
 .ord-item .l { font: 800 1em/1.05 var(--name-font); }
 .ord.rolling .l { opacity: .55; }
 .ord .go { position: absolute; right: 3cqw; bottom: 3cqh; font-size: max(13px, min(7cqh, 3.5cqw)); }
+/* Lock */
+.w.locked .w-resize, .w.locked .w-bar .grip, .w.locked .w-bar .del { display: none; }
+.w-bar .lock { min-width: 2rem; }
+/* Present mode: only the screen's content shows */
+.present-btn { font-weight: 800; padding: 0 .8rem; background: var(--accent) !important; color: var(--accent-ink); border-color: var(--accent) !important; font-size: .95rem !important; }
+body.present #dock, body.present #dockShow, body.present #cornerL, body.present #cornerR, body.present #pager,
+body.present .w-bar, body.present .w-resize, body.present #textbar { display: none !important; }
+body.present .w.sel .w-body { outline: none; }
+body.present #board { bottom: 0; }
+body.present #bgCredit { bottom: .3rem; }
+#presentBar { position: absolute; right: .6rem; bottom: .6rem; z-index: 8500; display: none; gap: .3rem; align-items: center;
+              background: rgba(21,18,48,.85); border: 1px solid var(--line); border-radius: .8rem; padding: .25rem; opacity: 0; transition: opacity .3s; }
+body.present #presentBar { display: flex; }
+body.present.show-controls #presentBar { opacity: 1; }
+#presentBar .icon-btn { border: none; }
+#pvNum { font-weight: 800; min-width: 3rem; text-align: center; }
+/* Dragging screens on Home */
+.scr.dragging { opacity: .4; }
+.scr.drop-before .thumb { box-shadow: -5px 0 0 var(--accent); }
+.scr.drop-after .thumb { box-shadow: 5px 0 0 var(--accent); }
+.deck.drop-into { outline: 3px dashed var(--accent); outline-offset: -3px; }
 /* YouTube video */
 .vid { position: absolute; inset: 0; border-radius: 1rem; overflow: hidden; background: #000; }
 .vid iframe { width: 100%; height: 100%; border: 0; display: block; }
@@ -527,7 +549,8 @@ body.pen-on #penbar { display: flex; }
     <div id="bgCredit" aria-label="Background photo credit"></div>
     <!-- Top corners: 🏠 Home + deck name (left), full screen + menu (right) -->
     <div class="corner" id="cornerL"><button class="icon-btn" id="homeBtn" title="Home: all your folders and decks (H)" aria-label="Home">🏠</button><span id="deckName"></span></div>
-    <div class="corner" id="cornerR"><button class="icon-btn" id="fullBtn" title="Full screen" aria-label="Full screen">⛶</button>
+    <div class="corner" id="cornerR"><button class="icon-btn present-btn" id="presentBtn" title="Present: hide the tools so students only see your screen (Esc to stop)">▶ Present</button>
+      <button class="icon-btn" id="fullBtn" title="Full screen" aria-label="Full screen">⛶</button>
       <button class="icon-btn" id="menuBtn" title="More" aria-label="More options">⋮</button></div>
 
     <!-- Pen toolbar (shows while the pen is on) -->
@@ -564,6 +587,12 @@ body.pen-on #penbar { display: flex; }
     </nav>
     <button class="icon-btn" id="dockShow" title="Show the tools bar (D)">⌃ Tools</button>
 
+    <!-- Present mode: small controls that appear when you move the mouse -->
+    <div id="presentBar" role="group" aria-label="Presenting">
+      <button class="icon-btn" id="pvPrev" aria-label="Previous screen">‹</button><span id="pvNum"></span>
+      <button class="icon-btn" id="pvNext" aria-label="Next screen">›</button>
+      <button class="icon-btn" id="pvExit" title="Stop presenting (Esc)">✕ Stop presenting</button>
+    </div>
     <!-- Pages -->
     <div id="pager" role="group" aria-label="Screens in this deck">
       <button class="icon-btn" id="pagePrev" aria-label="Previous screen" title="Previous screen (←)">‹</button>
@@ -711,7 +740,7 @@ function blankPage() { return { name: '', bg: { type: 'color', value: TW }, widg
 function starterPage() {
   return { name: 'Timer, text, clock', bg: { type: 'color', value: TW }, widgets: [
     W('clock', .03, .05, .24, .18), W('date', .03, .26, .24, .15),
-    W('text', .31, .05, .64, .3, { html: 'Type here. Click ⚙ above this box for colors and size.', size: 5 }),
+    W('text', .31, .05, .64, .3, { html: 'Click here to type. A toolbar for size, colors and links shows up below the box.', size: 5 }),
     W('timer', .31, .4, .4, .4, { sec: 600 })
   ] };
 }
@@ -860,6 +889,7 @@ window.addEventListener('beforeunload', (e) => {
 // =========================================================================
 const onHome = () => document.body.classList.contains('on-home');
 function showHome() {
+  if (presenting()) setPresent(false);
   closePop(); penOff(); clearInk(); select(null);
   flushSaves();
   document.body.classList.add('on-home');
@@ -1175,6 +1205,78 @@ $('home').addEventListener('keydown', (e) => {
   toast('"' + d.name + '" moved ' + (e.key === 'ArrowUp' ? 'up' : 'down') + '.');
 });
 
+// ---------- Dragging screens (Home page) ----------
+// Drag a screen preview: drop next to another preview (same deck or another deck) or on a deck's empty space.
+/** Moves screen `from` of deck A to position `to` in deck B (same deck = reorder). */
+function moveScreen(fromDeck, from, toDeck, to) {
+  const A = state.decks[fromDeck], B = state.decks[toDeck];
+  if (!A || !B) return;
+  const [scr] = A.pages.splice(from, 1);
+  if (A === B && to > from) to--;
+  B.pages.splice(clamp(to, 0, B.pages.length), 0, scr);
+  if (!A.pages.length) A.pages.push(blankPage());        // a deck always keeps at least one screen
+  A.page = clamp(A.page, 0, A.pages.length - 1);
+  if (A === B && state.deckId === A.id) A.page = clamp(to, 0, A.pages.length - 1);
+  queueSave('deck:' + A.id);
+  if (B !== A) queueSave('deck:' + B.id);
+  if (onHome()) renderHome(); else if (state.deckId === A.id) renderBoard();
+}
+let scrDrag = null, justDragged = false;
+function scrTarget(e, drag) {
+  drag = drag || scrDrag;
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const tile = under && under.closest('.scr:not(.add)');
+  if (tile && !(tile.dataset.open === drag.deck && +tile.dataset.screen === drag.i)) {
+    const r = tile.getBoundingClientRect();
+    return { el: tile, deck: tile.dataset.open, at: +tile.dataset.screen + (e.clientX > r.left + r.width / 2 ? 1 : 0), after: e.clientX > r.left + r.width / 2 };
+  }
+  const deck = under && under.closest('#deckList .deck');
+  if (deck) return { el: deck, deck: deck.dataset.deck, at: state.decks[deck.dataset.deck].pages.length, into: true };
+  return null;
+}
+function clearScrMarks() { document.querySelectorAll('.scr.drop-before, .scr.drop-after, .deck.drop-into').forEach((n) => n.classList.remove('drop-before', 'drop-after', 'drop-into')); }
+$('deckList').addEventListener('pointerdown', (e) => {
+  const tile = e.target.closest('.scr:not(.add)');
+  if (!tile || e.button > 0) return;
+  scrDrag = { deck: tile.dataset.open, i: +tile.dataset.screen, sx: e.clientX, sy: e.clientY, moved: false, tile, pid: e.pointerId };
+});
+$('deckList').addEventListener('pointermove', (e) => {
+  if (!scrDrag) return;
+  if (!scrDrag.moved) {
+    if (Math.abs(e.clientX - scrDrag.sx) + Math.abs(e.clientY - scrDrag.sy) < 8) return;
+    scrDrag.moved = true;
+    try { scrDrag.tile.setPointerCapture(scrDrag.pid); } catch (x) {}
+    scrDrag.tile.classList.add('dragging');
+    scrDrag.ghost = el('div', { id: 'dragGhost' }, '🖥 Screen ' + (scrDrag.i + 1));
+    document.body.appendChild(scrDrag.ghost);
+  }
+  e.preventDefault();
+  scrDrag.ghost.style.left = (e.clientX + 12) + 'px'; scrDrag.ghost.style.top = (e.clientY + 8) + 'px';
+  clearScrMarks();
+  const t = scrTarget(e);
+  if (t) t.el.classList.add(t.into ? 'drop-into' : (t.after ? 'drop-after' : 'drop-before'));
+  const main = document.querySelector('.home-main'), r = main.getBoundingClientRect();
+  if (e.clientY > r.bottom - 60) main.scrollTop += 16; else if (e.clientY < r.top + 60) main.scrollTop -= 16;
+});
+function endScrDrag(e, cancel) {
+  if (!scrDrag) return;
+  const d = scrDrag; scrDrag = null;
+  if (!d.moved) return;                                   // a plain click: the click handler opens the screen
+  justDragged = true; setTimeout(() => (justDragged = false), 0);
+  if (d.ghost) d.ghost.remove();
+  d.tile.classList.remove('dragging');
+  const t = cancel ? null : scrTarget(e, d);
+  clearScrMarks();
+  if (!t) return;
+  if (t.deck === d.deck && (t.at === d.i || t.at === d.i + 1)) return;   // dropped where it was
+  const name = state.decks[t.deck].name;
+  moveScreen(d.deck, d.i, t.deck, t.at);
+  if (t.deck !== d.deck) toast('Screen moved to "' + name + '".');
+}
+$('deckList').addEventListener('pointerup', (e) => endScrDrag(e));
+$('deckList').addEventListener('pointercancel', (e) => endScrDrag(e, true));
+$('deckList').addEventListener('click', (e) => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+
 // ---------- ⋮ menu on a screen ----------
 $('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
   pop.appendChild(el('h3', {}, esc(board().name) + ' · screen ' + (board().page + 1)));
@@ -1182,6 +1284,26 @@ $('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
   const item = (label, run) => { const b = el('button', {}, label); b.onclick = () => run(b); list.appendChild(b); return b; };
   item('✏️ Pen (P)', () => { closePop(); penToggle(true); });
   item('🎨 Background', () => { closePop(); setTimeout(() => openBackground($('menuBtn')), 0); });
+  item('⧉ Duplicate this screen', () => {
+    const b = board(), copy = clone(page());
+    copy.widgets.forEach((w) => (w.id = uid()));
+    if (copy.name) copy.name += ' (copy)';
+    b.pages.splice(b.page + 1, 0, copy);
+    closePop(); goPage(b.page + 1);
+    toast('Copy added as screen ' + (b.page + 1) + '.');
+  });
+  item('📤 Move this screen to another deck', () => openPop($('menuBtn'), (p2) => {
+    p2.appendChild(el('h3', {}, 'Move this screen to…'));
+    const list = el('div', { class: 'menu-list' });
+    const others = sortedDecks().filter((d) => d.id !== state.deckId);
+    if (!others.length) list.appendChild(el('p', { class: 'hint' }, 'Make another deck on the Home page first.'));
+    others.forEach((d) => {
+      const b = el('button', {}, '🗂 ' + esc(d.name) + ' <span class="hint" style="margin:0">(' + d.pages.length + ')</span>');
+      b.onclick = () => { closePop(); moveScreen(state.deckId, board().page, d.id, d.pages.length); toast('Moved to "' + d.name + '".'); };
+      list.appendChild(b);
+    });
+    p2.appendChild(list);
+  }));
   item('🏷 Name this screen', () => openPop($('menuBtn'), (p2) => {
     p2.appendChild(el('h3', {}, 'Name this screen'));
     nameForm(p2, 'Screen name (e.g. Lab roles)', page().name, (v) => { page().name = v; saveBoard(); closePop(); toast('Named "' + v + '".'); });
@@ -1197,8 +1319,8 @@ $('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
   item('🧹 Clear this screen', (b) => {
     if (!armed(b, '🧹 Tap again to clear')) return;
     const p = page(), old = p.widgets;
-    p.widgets = []; clearInk(); renderBoard(); saveBoard(); closePop();
-    toast('Screen cleared.', false, { label: '↶ Undo', run: () => { p.widgets = old; renderBoard(); saveBoard(); } });
+    p.widgets = old.filter((w) => w.locked); clearInk(); renderBoard(); saveBoard(); closePop();
+    toast(p.widgets.length ? 'Screen cleared (locked things stay).' : 'Screen cleared.', false, { label: '↶ Undo', run: () => { p.widgets = old; renderBoard(); saveBoard(); } });
   });
   item('⚙ Settings', () => { closePop(); setTimeout(() => openAppSettings($('menuBtn')), 0); });
   pop.appendChild(list);
@@ -1243,6 +1365,15 @@ function renderBoard() {
 
 // ---------- Widget frame: drag, resize, select, ⚙, ✕ ----------
 const bodyObserver = new ResizeObserver((entries) => entries.forEach((en) => { const n = en.target.closest('.w'); if (n && n._fit) n._fit(); }));
+/** Locked widgets can't be moved, resized or removed (their own buttons still work). */
+function showLock(node, w) {
+  node.classList.toggle('locked', !!w.locked);
+  const b = node.querySelector('.w-bar .lock');
+  b.textContent = w.locked ? '🔒' : '🔓';
+  b.setAttribute('aria-pressed', String(!!w.locked));
+  b.title = w.locked ? 'Locked: click to unlock' : 'Lock it in place';
+  b.setAttribute('aria-label', (w.locked ? 'Unlock ' : 'Lock ') + TYPES[w.type].title);
+}
 function placeWidget(node, w) {
   node.style.left = (w.x * 100) + '%'; node.style.top = (w.y * 100) + '%';
   node.style.width = (w.w * 100) + '%'; node.style.height = (w.h * 100) + '%';
@@ -1256,10 +1387,12 @@ function buildWidget(w) {
   const T = TYPES[w.type];
   node.innerHTML = '<div class="w-bar"><button class="grip" title="Drag to move" aria-label="Move ' + T.title + '">⠿ ' + T.title + '</button>' +
     (T.settings ? '<button class="gear" title="Settings" aria-label="' + T.title + ' settings">⚙</button>' : '') +
+    '<button class="lock" aria-pressed="false"></button>' +
     '<button class="del" title="Remove" aria-label="Remove ' + T.title + '">✕</button></div>' +
     '<div class="w-body"></div><div class="w-resize" title="Drag to resize" aria-hidden="true"></div>';
   placeWidget(node, w);
   node._w = w;
+  showLock(node, w);
   mountBody(node);
   bodyObserver.observe(node.querySelector('.w-body'));
   return node;
@@ -1332,6 +1465,7 @@ $('board').addEventListener('pointerdown', (e) => {
   if (selectedId !== w.id) select(w);
   const grip = e.target.closest('.grip'), handle = e.target.closest('.w-resize');
   if (!grip && !handle) return;
+  if (w.locked) { e.preventDefault(); toast('This is locked. Click 🔒 to unlock it.'); return; }
   e.preventDefault();
   const r = $('board').getBoundingClientRect();
   gesture = { w, node, mode: grip ? 'move' : 'size', sx: e.clientX, sy: e.clientY, x: w.x, y: w.y, ww: w.w, hh: w.h, bw: r.width, bh: r.height, moved: false };
@@ -1363,7 +1497,8 @@ $('board').addEventListener('pointercancel', endGesture);
 $('board').addEventListener('click', (e) => {
   const node = e.target.closest('.w');
   if (!node) return;
-  if (e.target.closest('.del')) removeWidget(node._w);
+  if (e.target.closest('.lock')) { node._w.locked = !node._w.locked; showLock(node, node._w); saveBoard(); toast(node._w.locked ? 'Locked in place.' : 'Unlocked.'); return; }
+  if (e.target.closest('.del')) { if (node._w.locked) { toast('This is locked. Click 🔒 to unlock it first.'); return; } removeWidget(node._w); }
   else if (e.target.closest('.gear')) openSettings(node._w, e.target.closest('.gear'));
 });
 // Keyboard for a selected widget: arrow keys move it (Shift = bigger steps).
@@ -1551,6 +1686,7 @@ const TYPES = {
     mount(w, body) {
       const t = el('div', { class: 'txt', contenteditable: 'true', spellcheck: 'false', 'data-ph': 'Type here…', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Text box' });
       t.innerHTML = cleanHTML(w.d.html);
+      if (presenting()) t.contentEditable = 'false';
       if (!w.d.theme) {                               // older boxes: their own box color (a theme replaces it)
         const bg = w.d.bg || 'none';
         t.style.background = bg === 'none' ? 'transparent' : bg;
@@ -2385,6 +2521,39 @@ async function refreshGroups(quiet) {
   groupsBusy = false;
 }
 
+// ---------- Present mode ----------
+// Hides the tools bar, corner buttons and widget handles. ← → still change screens; Esc stops.
+let presentTimer = null;
+function setPresent(on) {
+  document.body.classList.toggle('present', on);
+  if (on) {
+    closePop(); penOff(); select(null); hideTextbar(); hideLinkBubble();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    document.querySelectorAll('#board .txt').forEach((t) => (t.contentEditable = 'false'));
+    try { const r = document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+    showPresentControls();
+  } else {
+    document.querySelectorAll('#board .txt').forEach((t) => (t.contentEditable = 'true'));
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  }
+  sizeBoard();
+}
+const presenting = () => document.body.classList.contains('present');
+function showPresentControls() {
+  if (!presenting()) return;
+  $('pvNum').textContent = (board().page + 1) + ' / ' + board().pages.length;
+  $('pvPrev').disabled = board().page === 0;
+  $('pvNext').disabled = board().page === board().pages.length - 1;
+  document.body.classList.add('show-controls');
+  clearTimeout(presentTimer);
+  presentTimer = setTimeout(() => document.body.classList.remove('show-controls'), 2500);
+}
+$('presentBtn').onclick = () => setPresent(true);
+$('pvExit').onclick = () => setPresent(false);
+$('pvPrev').onclick = () => { goPage(board().page - 1); showPresentControls(); };
+$('pvNext').onclick = () => { goPage(board().page + 1); showPresentControls(); };
+$('stage').addEventListener('pointermove', showPresentControls);
+
 // ---------- Pages ----------
 function goPage(i) {
   const b = board();
@@ -2643,6 +2812,7 @@ function isTyping() {
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (presenting()) { setPresent(false); return; }
     if (!$('pop').classList.contains('hidden')) { closePop(); return; }
     if (document.body.classList.contains('pen-on')) { penOff(); return; }
     if (isTyping()) { document.activeElement.blur(); return; }
@@ -2651,6 +2821,7 @@ document.addEventListener('keydown', (e) => {
   if (isTyping() || e.ctrlKey || e.metaKey || e.altKey || !state.loaded || onHome() || !board()) return;
   const k = e.key.toLowerCase();
   const sel = page().widgets.find((w) => w.id === selectedId);
+  if (sel && sel.locked && (e.key.indexOf('Arrow') === 0 || k === 'delete' || k === 'backspace')) { e.preventDefault(); toast('This is locked. Click 🔒 to unlock it.'); return; }
   if (sel && e.key.indexOf('Arrow') === 0) {
     e.preventDefault();
     const s = e.shiftKey ? .05 : .01;
@@ -2658,8 +2829,9 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (sel && (k === 'delete' || k === 'backspace')) { e.preventDefault(); removeWidget(sel); return; }
-  if (k === 'arrowright' || k === 'pagedown') { e.preventDefault(); goPage(board().page + 1); }
-  else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); goPage(board().page - 1); }
+  if (k === 'arrowright' || k === 'pagedown') { e.preventDefault(); goPage(board().page + 1); showPresentControls(); }
+  else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); goPage(board().page - 1); showPresentControls(); }
+  else if (presenting()) return;                 // while presenting, only ← → and Esc
   else if (k === 'p') penToggle();
   else if (k === 'h') showHome();
   else if (k === 'd') setDock(document.body.classList.contains('no-dock'));
