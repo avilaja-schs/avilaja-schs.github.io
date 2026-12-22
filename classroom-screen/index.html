@@ -267,8 +267,8 @@ body.no-dock #bgCredit { bottom: .3rem; }
        display: flex; flex-direction: column; align-items: center; padding: 3cqh 3cqw; }
 .themed .ord { background: var(--wbg); color: var(--wink); border-color: color-mix(in srgb, var(--wink) 16%, transparent); }
 .ord h4 { margin: 0; font: 800 max(12px, min(7cqh, 4cqw))/1.2 var(--name-font); }
-.ord-list { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 0 4cqw; width: 100%;
-            font-size: min(30cqh, 12cqw); }
+.ord-list { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 0 .35em; width: 100%;
+            font-size: min(30cqh, 12cqw); overflow: hidden; padding-bottom: calc(max(13px, min(7cqh, 3.5cqw)) * 2.4); }   /* room for the Go button */
 .ord-item { display: inline-flex; align-items: baseline; gap: .12em; white-space: nowrap; }
 .ord-item .n { font: 500 .42em/1 var(--mono); opacity: .9; }
 .ord-item .l { font: 800 1em/1.05 var(--name-font); }
@@ -1885,7 +1885,7 @@ const TYPES = {
   order: {
     title: 'Group order', size: [.5, .4],
     make: () => ({ count: 7, order: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], title: 'Group Order', theme: 1 }),
-    mount(w, body) {
+    mount(w, body, node) {
       body.innerHTML = '<div class="ord"><h4></h4><div class="ord-list" aria-live="polite"></div><button class="tbtn go">Go</button></div>';
       body.querySelector('h4').textContent = w.d.title || 'Group Order';
       const list = body.querySelector('.ord-list'), box = body.querySelector('.ord'), go = body.querySelector('.go');
@@ -1899,9 +1899,22 @@ const TYPES = {
           for (let k = 0; k < 8; k++) { draw(safeShuffle(tableLetters(w.d.count))); await new Promise((r) => setTimeout(r, 70 + k * 15)); }
           box.classList.remove('rolling'); rolling = false;
         }
-        w.d.order = final; draw(final); saveBoard();
+        w.d.order = final; draw(final); if (node._fit) node._fit(); saveBoard();
       };
       draw(w.d.order && w.d.order.length === w.d.count ? w.d.order : tableLetters(w.d.count));
+      // Letters as big as the box allows: try sizes (halving the gap each time) and keep the biggest that fits.
+      node._fit = () => {
+        const fits = () => list.scrollHeight <= list.clientHeight + 1 && list.scrollWidth <= list.clientWidth + 1 &&
+          !Array.from(list.children).some((c) => c.offsetLeft + c.offsetWidth > list.clientWidth + 1);
+        let lo = 8, hi = Math.max(16, list.clientHeight);
+        for (let k = 0; k < 14; k++) {
+          const mid = (lo + hi) / 2;
+          list.style.fontSize = mid + 'px';
+          if (fits()) lo = mid; else hi = mid;
+        }
+        list.style.fontSize = Math.floor(lo) + 'px';
+      };
+      list.dataset.fit = '1';
     },
     settings(w, pop) {
       pop.appendChild(el('h3', {}, 'Group order'));

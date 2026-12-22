@@ -30,6 +30,28 @@ async def main():
     check('5 tables setting', await w.locator('.ord-item').count()==5)
     over=await w.evaluate('n=>[...n.querySelectorAll(".ord-item")].some(i=>i.getBoundingClientRect().right>n.getBoundingClientRect().right+1)')
     check('letters fit inside the box', not over)
+    # letters grow and shrink with the box
+    await pg.evaluate("(()=>{const w=page().widgets.find(w=>w.type=='order');Object.assign(w,{x:.02,y:.05,w:.3,h:.25});renderBoard()})()"); await pg.wait_for_timeout(300)
+    w=pg.locator('#board .w', has=pg.locator('.ord'))
+    small=await w.locator('.ord-list').evaluate('e=>parseFloat(e.style.fontSize)')
+    await pg.evaluate("(()=>{const w=page().widgets.find(w=>w.type=='order');Object.assign(w,{x:.02,y:.05,w:.95,h:.85});renderBoard()})()"); await pg.wait_for_timeout(300)
+    w=pg.locator('#board .w', has=pg.locator('.ord'))
+    big=await w.locator('.ord-list').evaluate('e=>parseFloat(e.style.fontSize)')
+    check('bigger box = bigger letters', big > small*2.2, (small,big))
+    # drag the corner: letters follow
+    h=w.locator('.w-resize'); hb=await h.bounding_box()
+    await pg.mouse.move(hb['x']+5,hb['y']+5); await pg.mouse.down(); await pg.mouse.move(hb['x']-500,hb['y']-250,steps=6); await pg.mouse.up(); await pg.wait_for_timeout(300)
+    after=await w.locator('.ord-list').evaluate('e=>parseFloat(e.style.fontSize)')
+    check('dragging the corner smaller shrinks the letters', after < big*0.8, (big,after))
+    for size in [(.3,.25),(.95,.85),(.6,.3),(.25,.6)]:
+        await pg.evaluate(f"(()=>{{const w=page().widgets.find(w=>w.type=='order');Object.assign(w,{{x:.02,y:.05,w:{size[0]},h:{size[1]}}});renderBoard()}})()"); await pg.wait_for_timeout(250)
+        w=pg.locator('#board .w', has=pg.locator('.ord'))
+        r=await w.evaluate('''n=>{const b=n.getBoundingClientRect(),g=n.querySelector('.go').getBoundingClientRect();
+          const items=[...n.querySelectorAll('.ord-item')].map(i=>i.getBoundingClientRect());
+          return {out:items.some(i=>i.right>b.right+1||i.bottom>b.bottom+1||i.left<b.left-1), hitGo:items.some(i=>i.right>g.left&&i.left<g.right&&i.bottom>g.top&&i.top<g.bottom), rows:new Set(items.map(i=>Math.round(i.top))).size}}''')
+        check(f'box {size}: all letters inside, none under Go', not r['out'] and not r['hitGo'], r)
+    await pg.evaluate("(()=>{const w=page().widgets.find(w=>w.type=='order');Object.assign(w,{x:.02,y:.05,w:.95,h:.85});renderBoard()})()"); await pg.wait_for_timeout(250)
+    await pg.screenshot(path=H+'/order-big.png')
     check('no errors', not e, e)
     await pg.keyboard.press('Escape'); await pg.locator('#pop button', has_text='A–G').count()
     await w.locator('.gear').evaluate('e=>e.click()'); await pg.locator('#pop button', has_text='A–G').click(); await pg.keyboard.press('Escape')
