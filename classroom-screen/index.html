@@ -183,11 +183,11 @@ body.moving, body.moving * { user-select: none !important; }
 .tm-clock .tenth { font-size: .45em; align-self: flex-end; margin: 0 0 .12em .08em; }
 .pm { display: flex; gap: .25em; margin-top: .3em; font-size: .16em; }   /* sized from the digit above it */
 /* Timer: [ring] [+ / digit / −] [▶ ↺]. The + sits above each digit and the − below it. */
-.tm-main { display: flex; align-items: center; justify-content: center; gap: .25em; font-size: min(30cqh, 14cqw); max-width: 100%; }
+.tm-main { display: flex; align-items: center; justify-content: center; gap: .25em; font-size: min(30cqh, 16cqw); max-width: 100%; }
 .tm-main .tm-clock { font-size: 1em; align-items: center; }
 .tm-main .dc { gap: .06em; }
 .tm-main .colon { top: -.04em; }
-.pm1 { display: flex; justify-content: center; font-size: .22em; }
+.pm1 { display: flex; justify-content: center; font-size: max(10px, .22em); }   /* never smaller than 10px */
 .pm1 button { width: 2.7em; height: 1.35em; border: none; background: transparent; border-radius: .45em;
               font: 800 1.3em/1 var(--name-font); color: var(--digit); opacity: .8; padding: 0; touch-action: manipulation; user-select: none; }
 .pm1 button:hover { opacity: 1; background: rgba(255,255,255,.1); }
@@ -209,8 +209,9 @@ body.moving, body.moving * { user-select: none !important; }
 .tm-msg { font: 800 max(14px, min(9cqh, 6cqw))/1 var(--name-font); min-height: 0; }
 .tm-msg:empty { display: none; }
 @container (max-height: 190px) { .tm .pm, .tm .tm-pre { display: none; } .tm-clock { font-size: min(52cqh, 21cqw); } .tm-main { font-size: min(36cqh, 14cqw); } }
-@container (max-height: 150px) { .tm .pm1 { display: none; } .tm-main { font-size: min(50cqh, 14cqw); } }
-@container (max-width: 250px) { .tm .pm, .tm .pm1 { display: none; } .tm-main { font-size: min(44cqh, 15cqw); } }
+/* the + and − stay unless the timer is really tiny */
+@container (max-height: 130px) { .tm .pm1 { display: none; } .tm-main { font-size: min(50cqh, 16cqw); } }
+@container (max-width: 160px) { .tm .pm1 { display: none; } }
 @container (max-height: 120px) { .tm .tm-row { display: none; } .tm-clock { font-size: min(70cqh, 22cqw); } }
 
 /* Clock + date */
@@ -818,7 +819,8 @@ function select(w) {
 /** Adds a new widget in the middle of the board (a little lower each time, so they don't stack exactly). */
 function addWidget(type, extra) {
   const T = TYPES[type], p = page();
-  const [ww, hh] = T.size;
+  let [ww, hh] = T.size;
+  if ($('board').clientWidth < 600) { ww = Math.min(.92, ww * 2.4); hh = Math.min(.5, hh * 1.2); }   // phone: bigger
   const n = p.widgets.length % 6;
   const w = { id: uid(), type, w: ww, h: hh, x: clamp(.5 - ww / 2 + n * .025, 0, 1 - ww), y: clamp(.38 - hh / 2 + n * .035, 0, 1 - hh), z: topZ() + 1, d: T.make() };
   Object.assign(w, extra || {});
