@@ -37,33 +37,81 @@ button { cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .hidden { display: none !important; }
 
-/* ---------- Layout: sidebar | stage ---------- */
-.app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); height: 100vh; }
-.app.folded { grid-template-columns: 0 minmax(0, 1fr); }
-.app.folded #side { visibility: hidden; }
-
-/* ---------- Sidebar ---------- */
-#side { background: var(--bg-deep); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: .9rem;
-        padding: .8rem .7rem; overflow-y: auto; min-width: 0; }
-.side-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
-.side-head h1 { font: 800 1.05rem/1.2 var(--name-font); margin: 0; }
+/* ---------- Layout ----------
+   Two views: the Home page (folders + decks, like ClassroomScreen's dashboard) and the
+   screen itself (board + tools). body.on-home shows Home on top of the screen. */
+.app { height: 100vh; }
+#stage { position: absolute !important; inset: 0; }
 .mono-label { display: block; font: 700 .72rem/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 .35rem; }
-.cls-list, .tpl-list, .tool-list { display: flex; flex-direction: column; gap: .3rem; }
-.cls-btn { text-align: left; border: 1.5px solid transparent; background: transparent; border-radius: .6rem; padding: .5rem .7rem; font-weight: 700; }
-.cls-btn:hover { background: rgba(255,255,255,.06); }
-.cls-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.tpl-item { display: flex; align-items: center; gap: .2rem; }
-.tpl-item .tpl-use { flex: 1; text-align: left; border: 1px solid var(--line); background: transparent; border-radius: .5rem; padding: .4rem .6rem; font-weight: 700; font-size: .92rem; }
-.tpl-item .tpl-use:hover { border-color: var(--ink); }
-.tpl-item .tpl-del { border: none; background: transparent; color: var(--muted); width: 2rem; height: 2rem; border-radius: 50%; }
-.tpl-item .tpl-del:hover, .tpl-item .tpl-del.armed { color: var(--danger); background: rgba(255,180,168,.12); }
-.tool { display: flex; align-items: center; gap: .5rem; border: none; background: transparent; border-radius: .5rem; padding: .45rem .6rem; text-align: left; font-weight: 700; text-decoration: none; color: var(--ink); }
-.tool:hover { background: rgba(255,255,255,.06); }
-.tool.armed { color: var(--danger); }
 .link-btn { border: none; background: none; padding: .2rem 0; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
-.side-foot { margin-top: auto; font-size: .78rem; color: var(--muted); }
 #saveState { font-weight: 700; }
 #saveState.bad { color: var(--danger); }
+
+/* ---------- Home page ---------- */
+#home { position: fixed; inset: 0; z-index: 9700; display: none; grid-template-columns: 15rem minmax(0, 1fr); background: var(--bg-deep); }
+body.on-home #home { display: grid; }
+.home-nav { display: flex; flex-direction: column; gap: .35rem; padding: 1rem .8rem; border-right: 1px solid var(--line); overflow-y: auto; min-width: 0; }
+.home-nav h1 { font: 800 1.1rem/1.2 var(--name-font); margin: 0 0 .6rem .4rem; }
+.nav-btn { display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left; border: 1.5px solid transparent; background: transparent; border-radius: .7rem;
+           padding: .55rem .7rem; font-weight: 700; color: var(--ink); text-decoration: none; }
+.nav-btn:hover { background: rgba(255,255,255,.06); }
+.nav-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.nav-btn .dot { width: 1.1rem; height: .85rem; border-radius: .2rem; flex: none; }
+.fold-row { display: flex; align-items: center; gap: .2rem; }
+.fold-row .nav-btn { flex: 1; min-width: 0; }
+.fold-row .nav-btn span.nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-row .more { border: none; background: transparent; color: var(--muted); width: 2rem; height: 2rem; border-radius: 50%; flex: none; font-size: 1.1rem; }
+.fold-row .more:hover { background: rgba(255,255,255,.08); color: var(--ink); }
+.nav-head { display: flex; justify-content: space-between; align-items: center; margin: .9rem 0 .2rem .4rem; }
+.nav-foot { margin-top: auto; display: flex; flex-direction: column; gap: .25rem; padding-top: 1rem; font-size: .78rem; color: var(--muted); }
+.home-main { overflow-y: auto; padding: 1.2rem 1.6rem 3rem; min-width: 0; }
+.hello { position: relative; overflow: hidden; background: var(--panel); border-radius: 1.2rem; padding: 1.6rem 1.8rem; display: flex; align-items: center; gap: 1rem; }
+.hello h2 { margin: 0; font: 600 clamp(1.4rem, 3vw, 2.2rem)/1.15 var(--name-font); position: relative; }
+.hello .blob1 { position: absolute; right: 18%; top: 18%; width: 6rem; height: 8rem; border-radius: 50% 50% 45% 55%; background: #5eead4; opacity: .85; }
+.hello .blob2 { position: absolute; right: -2rem; top: -3rem; width: 14rem; height: 9rem; background: #7c3aed; transform: rotate(35deg); opacity: .75; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin: 1.6rem 0 .8rem; }
+.sec-head h2 { margin: 0; font: 800 1.35rem/1.2 var(--name-font); }
+.tpl-row { display: flex; gap: .8rem; overflow-x: auto; padding-bottom: .4rem; scroll-snap-type: x mandatory; }
+.tpl-card { position: relative; flex: 0 0 11rem; scroll-snap-align: start; border: 1.5px solid var(--line); background: var(--panel); border-radius: .9rem; padding: .5rem;
+            display: flex; flex-direction: column; gap: .45rem; text-align: left; color: var(--ink); font-weight: 700; }
+.tpl-card:hover { border-color: var(--accent); }
+.tpl-card.scratch { background: #6d5df5; border-color: #6d5df5; color: #fff; justify-content: flex-end; min-height: 8.6rem; font-size: 1.05rem; }
+.tpl-card.scratch .plus { font-size: 2.4rem; line-height: 1; margin: auto; }
+.tpl-card .x { opacity: 0; }
+.tpl-card:hover .x, .tpl-card:focus-within .x, .tpl-card .x.armed { opacity: 1; }
+.tpl-card .x { position: absolute; top: .3rem; right: .3rem; z-index: 2; border: none; background: rgba(0,0,0,.6); color: #fff; border-radius: 999px; min-width: 1.7rem; height: 1.7rem; font-size: .8rem; padding: 0 .4rem; }
+.deck { background: var(--panel); border: 1px solid var(--line); border-radius: 1.1rem; margin-bottom: 1rem; overflow: hidden; }
+.deck-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; padding: .9rem 1.1rem; border-bottom: 1px solid var(--line); }
+.deck-head h3 { margin: 0 auto 0 0; font: 800 1.15rem/1.2 var(--name-font); }
+.chip { display: inline-flex; align-items: center; gap: .35rem; background: rgba(255,255,255,.07); border-radius: .5rem; padding: .25rem .6rem; font-size: .82rem; color: var(--muted); font-weight: 700; }
+.deck-head .more { border: none; background: transparent; color: var(--ink); width: 2.2rem; height: 2.2rem; border-radius: 50%; font-size: 1.2rem; }
+.deck-head .more:hover { background: rgba(255,255,255,.08); }
+.deck-screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem; padding: 1rem 1.1rem 1.2rem; }
+.scr { border: none; background: transparent; padding: 0; text-align: center; color: var(--ink); font-weight: 700; display: flex; flex-direction: column; gap: .45rem; }
+.scr:hover .thumb, .scr:focus-visible .thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
+.scr.add .thumb { display: grid; place-items: center; background: rgba(255,255,255,.05); }
+.scr.add .thumb span { width: 2.6rem; height: 2.6rem; border-radius: 50%; background: #6d5df5; color: #fff; display: grid; place-items: center; font-size: 1.6rem; }
+.scr .cap { font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Thumbnail: a small drawing of the screen (each widget as a box with its icon / words). */
+.thumb { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: .6rem; overflow: hidden; background: var(--bg) center / cover no-repeat; container-type: inline-size; }
+.thumb i { position: absolute; display: flex; align-items: center; justify-content: center; gap: .3em; overflow: hidden; border-radius: 4cqw; font: 700 4.4cqw/1.1 var(--name-font);
+           font-style: normal; background: #120f28; color: #f1edff; border: 1px solid rgba(255,255,255,.12); padding: 0 .4em; text-align: center; white-space: nowrap; }
+.thumb i.light { background: #f6f3ff; color: #1e1b3a; }
+.thumb i.tx { justify-content: flex-start; align-items: flex-start; padding-top: .3em; white-space: normal; text-align: left; }
+.thumb i.tm { font-family: var(--clock-font); color: #5eead4; }
+.thumb i img { width: 100%; height: 100%; object-fit: cover; }
+.empty-home { color: var(--muted); padding: 2rem 0; }
+
+/* ---------- Top corners of a screen: Home, deck name, full screen, menu ---------- */
+.corner { position: absolute; top: .55rem; z-index: 8000; display: flex; gap: .35rem; align-items: center; }
+#cornerL { left: .55rem; }
+#cornerR { right: .55rem; }
+.corner .icon-btn { background: rgba(21,18,48,.9); border-color: var(--line); height: 2.6rem; min-width: 2.6rem; font-size: 1.15rem; }
+#deckName { background: rgba(21,18,48,.85); border-radius: .6rem; padding: .3rem .7rem; font-weight: 700; font-size: .9rem; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-list { display: flex; flex-direction: column; gap: .15rem; }
+.menu-list button, .menu-list a { display: flex; gap: .55rem; align-items: center; border: none; background: transparent; color: var(--ink); text-align: left; padding: .55rem .6rem; border-radius: .5rem; font-weight: 700; text-decoration: none; }
+.menu-list button:hover, .menu-list a:hover { background: rgba(255,255,255,.08); }
+.menu-list .armed { color: var(--danger); }
 .inline-form { display: flex; flex-direction: column; gap: .35rem; }
 .inline-form input { width: 100%; padding: .45rem .55rem; border-radius: .5rem; border: 1.5px solid var(--line); background: var(--panel); }
 .small-btn { border: 1.5px solid var(--line); background: transparent; border-radius: .5rem; padding: .35rem .7rem; font-weight: 700; }
@@ -76,7 +124,6 @@ button { cursor: pointer; }
 /* The board stops above the tools bar (so the bar never covers a widget); with the bar hidden it fills the screen. */
 #board { position: absolute; inset: 0 0 var(--dock-h) 0; background: var(--bg) center / cover no-repeat; --u: 10px; }
 #board.drop-hover { outline: 6px dashed var(--accent); outline-offset: -10px; }
-#unfold { position: absolute; top: .6rem; left: .6rem; z-index: 9000; }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 1.2rem; padding: 2rem; }
 
 /* ---------- Widgets ---------- */
@@ -254,7 +301,7 @@ body:not(.no-dock) #dockShow { display: none; }
 #pageDel.armed { color: var(--danger); }
 
 /* ---------- Pop-up panel (settings for a widget, background, etc.) ---------- */
-#pop { position: fixed; z-index: 9500; width: min(22rem, calc(100vw - 1rem)); max-height: calc(100vh - 1rem); overflow: auto; background: var(--panel); color: var(--ink);
+#pop { position: fixed; z-index: 9900; width: min(22rem, calc(100vw - 1rem)); max-height: calc(100vh - 1rem); overflow: auto; background: var(--panel); color: var(--ink);
        border: 1px solid var(--line); border-radius: .9rem; padding: .8rem .9rem; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
 #pop h3 { margin: 0 0 .5rem; font: 800 1.05rem/1.2 var(--name-font); }
 #pop .row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .55rem; }
@@ -285,71 +332,65 @@ body.pen-on #penbar { display: flex; }
 #penbar .size[aria-pressed="true"], #penbar .tool-on { background: rgba(255,255,255,.16); border-color: var(--ink); }
 
 /* ---------- Messages ---------- */
-#toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 9800; max-width: calc(100% - 2rem); display: flex; align-items: center; gap: .7rem;
+#toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 9950; max-width: calc(100% - 2rem); display: flex; align-items: center; gap: .7rem;
          background: var(--ink); color: var(--bg-deep); padding: .6rem 1rem; border-radius: .7rem; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.4);
          opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: 1; pointer-events: auto; }
 #toast.error { background: var(--danger); color: #2a0b06; }
 #toast button { border: 2px solid currentColor; background: transparent; border-radius: .5rem; padding: .15rem .6rem; font-weight: 800; color: inherit; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-/* Phones and narrow windows: the sidebar slides over the board, the page arrows sit above the tools bar. */
+/* Phones and narrow windows: Home's folders go on top; the page arrows sit above the tools bar. */
 @media (max-width: 700px) {
-  :root { --side-w: 13rem; --pager-w: 0rem; }
-  .app, .app.folded { grid-template-columns: 0 minmax(0, 1fr); }
-  .app:not(.folded) #side { position: fixed; top: 0; left: 0; bottom: 0; width: var(--side-w); z-index: 9600; box-shadow: 8px 0 30px rgba(0,0,0,.5); }
+  :root { --pager-w: 0rem; }
+  #home { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .home-nav { border-right: none; border-bottom: 1px solid var(--line); max-height: 40vh; }
+  .home-main { padding: 1rem; }
+  .hello .blob1, .hello .blob2 { opacity: .35; }
+  .deck-screens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #dock { left: .3rem; right: .3rem; transform: none; max-width: none !important; }
   #dock button { min-width: 3rem; }
   #pager { bottom: calc(var(--dock-h) + .4rem); }
   body.no-dock #pager { bottom: .55rem; }
+  #deckName { display: none; }
 }
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <!-- ===================== SIDEBAR ===================== -->
-  <aside id="side" aria-label="Classes and tools">
-    <div class="side-head">
+  <!-- ===================== HOME PAGE ===================== -->
+  <section id="home" aria-label="Home: folders and screen decks">
+    <nav class="home-nav" aria-label="Folders">
       <h1>📺 Classroom Screen</h1>
-      <button class="icon-btn" id="fold" title="Hide the sidebar (shortcut: S)" aria-label="Hide the sidebar">«</button>
-    </div>
-    <div>
-      <span class="mono-label">Classes</span>
-      <div class="cls-list" id="clsList" role="group" aria-label="Choose a class"></div>
-    </div>
-    <div>
-      <span class="mono-label">Templates</span>
-      <div class="tpl-list" id="tplList"></div>
-      <div id="tplSaveWrap" style="margin-top:.35rem">
-        <button class="link-btn" id="tplSaveOpen">＋ Save this page as a template</button>
-        <form class="inline-form hidden" id="tplForm">
-          <input id="tplName" maxlength="30" placeholder="Template name (e.g. Lab day)" aria-label="Template name">
-          <div style="display:flex; gap:.35rem"><button class="small-btn go" type="submit">Save</button><button class="small-btn" type="button" id="tplCancel">Cancel</button></div>
-        </form>
+      <button class="nav-btn" data-folder="" aria-pressed="true">🗂 All screen decks</button>
+      <div class="nav-head"><span class="mono-label" style="margin:0">Folders</span>
+        <button class="icon-btn" id="folderAdd" title="Add a folder" aria-label="Add a folder">＋</button></div>
+      <div id="folderList"></div>
+      <div class="nav-foot">
+        <button class="nav-btn" id="qtSettings">⚙ Settings</button>
+        <a class="nav-btn" id="qtPicker" href="#" target="_top">🎯 Class Picker</a>
+        <div id="saveState" aria-live="polite" style="margin:.4rem .4rem 0"></div>
+        <div id="versionInfo" style="margin:.3rem .4rem 0"></div>
       </div>
-    </div>
-    <div>
-      <span class="mono-label">Quick tools</span>
-      <div class="tool-list">
-        <button class="tool" id="qtPen">✏️ Pen <span class="hint" style="margin:0">(P)</span></button>
-        <button class="tool" id="qtBg">🎨 Background</button>
-        <button class="tool" id="qtFull">⛶ Full screen</button>
-        <button class="tool" id="qtClear">🧹 Clear this page</button>
-        <button class="tool" id="qtSettings">⚙ Settings</button>
-        <a class="tool" id="qtPicker" href="#" target="_top">🎯 Class Picker</a>
-      </div>
-    </div>
-    <div class="side-foot">
-      <div id="saveState" aria-live="polite"></div>
-      <div id="versionInfo" style="margin-top:.4rem"></div>
-    </div>
-  </aside>
+    </nav>
+    <main class="home-main">
+      <div class="hello"><span class="blob2" aria-hidden="true"></span><span class="blob1" aria-hidden="true"></span><h2 id="hello">Good morning</h2></div>
+      <div class="loading" id="loading" style="position:static">Loading your Classroom Screen…</div>
+      <div class="sec-head"><h2>Create something new</h2></div>
+      <div class="tpl-row" id="tplRow"></div>
+      <div class="sec-head"><h2 id="decksTitle">All screen decks</h2>
+        <button class="small-btn go" id="deckAdd">＋ New deck</button></div>
+      <div id="deckList"></div>
+    </main>
+  </section>
 
   <!-- ===================== STAGE ===================== -->
   <main id="stage">
     <div id="board" aria-label="Classroom screen board"></div>
     <canvas id="ink" aria-hidden="true"></canvas>
-    <div class="loading" id="loading">Loading your Classroom Screen…</div>
-    <button class="icon-btn hidden" id="unfold" title="Show the sidebar (shortcut: S)" aria-label="Show the sidebar">»</button>
+    <!-- Top corners: 🏠 Home + deck name (left), full screen + menu (right) -->
+    <div class="corner" id="cornerL"><button class="icon-btn" id="homeBtn" title="Home: all your folders and decks (H)" aria-label="Home">🏠</button><span id="deckName"></span></div>
+    <div class="corner" id="cornerR"><button class="icon-btn" id="fullBtn" title="Full screen" aria-label="Full screen">⛶</button>
+      <button class="icon-btn" id="menuBtn" title="More" aria-label="More options">⋮</button></div>
 
     <!-- Pen toolbar (shows while the pen is on) -->
     <div id="penbar" role="toolbar" aria-label="Pen">
@@ -384,12 +425,12 @@ body.pen-on #penbar { display: flex; }
     <button class="icon-btn" id="dockShow" title="Show the tools bar (D)">⌃ Tools</button>
 
     <!-- Pages -->
-    <div id="pager" role="group" aria-label="Pages">
-      <button class="icon-btn" id="pagePrev" aria-label="Previous page" title="Previous page (←)">‹</button>
-      <span id="pageNum" aria-live="polite">1 / 1</span>
-      <button class="icon-btn" id="pageNext" aria-label="Next page" title="Next page (→)">›</button>
-      <button class="icon-btn" id="pageAdd" aria-label="Add a page" title="Add a new page">＋</button>
-      <button class="icon-btn" id="pageDel" aria-label="Delete this page" title="Delete this page">🗑</button>
+    <div id="pager" role="group" aria-label="Screens in this deck">
+      <button class="icon-btn" id="pagePrev" aria-label="Previous screen" title="Previous screen (←)">‹</button>
+      <span id="pageNum" aria-live="polite" title="Screen number in this deck">1 / 1</span>
+      <button class="icon-btn" id="pageNext" aria-label="Next screen" title="Next screen (→)">›</button>
+      <button class="icon-btn" id="pageAdd" aria-label="Add a screen" title="Add a new screen to this deck">＋</button>
+      <button class="icon-btn" id="pageDel" aria-label="Delete this screen" title="Delete this screen">🗑</button>
     </div>
   </main>
 </div>
@@ -405,7 +446,7 @@ body.pen-on #penbar { display: flex; }
    Everything you build is saved in your Google Sheet ("_Screen" tab), so it's the
    same on any computer. Pictures are saved in the "_ScreenPics" tab.
    ========================================================================= */
-const PAGE_VERSION = 1;   // bump together with CONFIG.SCREEN_VERSION in Code.gs
+const PAGE_VERSION = 2;   // bump together with CONFIG.SCREEN_VERSION in Code.gs
 
 // ---------- Small helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -485,51 +526,64 @@ const findSymbol = (id) => allSymbols().find((s) => s.id === id) || DEFAULT_SYMB
 const symbolIcon = (s) => (s.people ? peopleSVG(s.people) : '<span>' + esc(s.icon || '⭐') + '</span>');
 
 // ---------- App state ----------
+// A DECK is a set of screens, like ClassroomScreen: { id, name, folder, pages: [screen…], page, used }.
+// A screen (page) is { name, bg, widgets: [] }. FOLDERS are kept in settings.folders: [{ id, name }].
+const TEACHER = 'Mr. Avila';            // used in the Home page greeting
 const state = {
-  today: '', classes: [], cls: null,
-  boards: {},       // class name → { pages: [ { bg, widgets: [] } ], page: 0 }
-  templates: {},    // template name → a page
-  settings: { symbols: [], voteUrl: '', hiddenTpl: [] },
+  today: '', classes: [],
+  decks: {},        // deck id → deck
+  deckId: null,     // the deck on screen
+  folder: '',       // Home page filter: '' = all decks, or a folder id
+  templates: {},    // template name → a screen
+  settings: { symbols: [], voteUrl: '', hiddenTpl: [], folders: [] },
   groups: {},       // class name → groups snapshot from Class Picker
   appUrl: '', loaded: false
 };
-const board = () => state.boards[state.cls];
+const board = () => state.decks[state.deckId];
 const page = () => board().pages[board().page];
+const folderName = (id) => ((state.settings.folders || []).find((f) => f.id === id) || {}).name || '';
 let selectedId = null;
 
-// ---------- Starting pages and built-in templates ----------
+// ---------- Starting screens and built-in templates ----------
 function W(type, x, y, w, h, d) { return { id: uid(), type, x, y, w, h, z: 1, d: Object.assign(TYPES[type].make(), d || {}) }; }
+function blankPage() { return { name: '', bg: { type: 'color', value: TW }, widgets: [] }; }
 function starterPage() {
-  return { bg: { type: 'color', value: TW }, widgets: [
+  return { name: 'Timer, text, clock', bg: { type: 'color', value: TW }, widgets: [
     W('clock', .03, .05, .24, .18), W('date', .03, .26, .24, .15),
-    W('text', .31, .05, .64, .3, { html: 'Type here. Click ⚙ above this box for colors and size.', size: 5 })
+    W('text', .31, .05, .64, .3, { html: 'Type here. Click ⚙ above this box for colors and size.', size: 5 }),
+    W('timer', .31, .4, .4, .4, { sec: 600 })
   ] };
 }
 const BUILTIN_TEMPLATES = {
-  'Lab day': () => ({ bg: { type: 'color', value: TW }, widgets: [
+  'Lab day': () => ({ name: 'Lab day', bg: { type: 'color', value: TW }, widgets: [
     W('timer', .02, .04, .34, .32, { sec: 900 }),
     W('text', .02, .4, .34, .34, { html: '1. Lead enter data → <span style="background-color: #3b1a78; color: #ffd84a;">link here</span><br>2. Clean up when the timer ends', size: 4 }),
     W('symbol', .02, .78, .16, .2, { sym: 'group' }),
     W('groups', .38, .04, .6, .8, { view: 'map' })
   ] }),
-  'Warm-up': () => ({ bg: { type: 'color', value: TW }, widgets: [
+  'Warm-up': () => ({ name: 'Warm-up', bg: { type: 'color', value: TW }, widgets: [
     W('timer', .03, .05, .32, .34, { sec: 300 }), W('date', .03, .44, .32, .16), W('clock', .03, .64, .32, .18),
     W('text', .39, .05, .58, .55, { html: 'Warm-up:<br>', size: 6 }), W('symbol', .39, .64, .18, .26, { sym: 'alone' })
   ] }),
-  'Quiet work': () => ({ bg: { type: 'color', value: '#0f0c24' }, widgets: [
+  'Quiet work': () => ({ name: 'Quiet work', bg: { type: 'color', value: '#0f0c24' }, widgets: [
     W('symbol', .03, .05, .2, .32, { sym: 'alone' }), W('timer', .26, .05, .36, .34, { sec: 1500 }), W('clock', .65, .05, .32, .2),
     W('text', .03, .45, .94, .3, { html: 'Quiet please. Phones away. Raise your hand if you need help.', size: 6, bg: '#f6f3ff' })
+  ] }),
+  'Finals': () => ({ name: 'Finals', bg: { type: 'color', value: '#0f0c24' }, widgets: [
+    W('text', .02, .04, .36, .72, { html: '<span style="color: #ff7ab8;">Finals</span><br>1. Before the test, have your notebooks under your desk.', size: 6, bg: '#f6f3ff', align: 'left' }),
+    W('timer', .4, .04, .58, .4, { sec: 2400 }), W('timer', .4, .48, .58, .4, { sec: 2100 })
   ] })
 };
-/** Template names shown in the sidebar: built-ins (unless deleted) + yours. */
+/** Template names for the "Create something new" row: built-ins (unless deleted) + yours. */
 function templateNames() {
   const hidden = state.settings.hiddenTpl || [];
   const names = Object.keys(BUILTIN_TEMPLATES).filter((n) => !hidden.includes(n) && !state.templates[n]);
-  return names.concat(Object.keys(state.templates)).sort((a, b) => a.localeCompare(b));
+  return names.concat(Object.keys(state.templates).sort((a, b) => a.localeCompare(b)));
 }
 function templatePage(name) {
   const p = state.templates[name] ? clone(state.templates[name]) : BUILTIN_TEMPLATES[name]();
-  p.widgets.forEach((w) => (w.id = uid()));   // fresh ids, so a template can be added twice
+  p.widgets.forEach((w) => (w.id = uid()));   // fresh ids, so a template can be used twice
+  if (!p.name) p.name = name;
   return p;
 }
 
@@ -540,12 +594,19 @@ function showVersions(serverVersion) {
     : 'Page version ' + PAGE_VERSION + ' · sheet code version ' + (serverVersion || 'old') + '. Paste the newest Code.gs, then Deploy → Manage deployments → Edit → New version.';
 }
 function parse(text, fallback) { try { return text ? JSON.parse(text) : fallback; } catch (e) { return fallback; } }
-/** Makes sure a saved board has the right shape (in case it was damaged). */
+/** Makes sure a saved deck has the right shape (in case it was damaged). */
 function fixBoard(b) {
-  if (!b || !Array.isArray(b.pages) || !b.pages.length) return { pages: [starterPage()], page: 0 };
-  b.pages.forEach((p) => { p.bg = p.bg || { type: 'color', value: TW }; p.widgets = (p.widgets || []).filter((w) => TYPES[w.type]); });
+  if (!b || !Array.isArray(b.pages) || !b.pages.length) b = Object.assign(b || {}, { pages: [starterPage()], page: 0 });
+  b.pages.forEach((p) => { p.bg = p.bg || { type: 'color', value: TW }; p.widgets = (p.widgets || []).filter((w) => TYPES[w.type]); p.name = p.name || ''; });
   b.page = clamp(b.page | 0, 0, b.pages.length - 1);
   return b;
+}
+const newId = (c) => c + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function makeDeck(name, folder, pages) {
+  const d = { id: newId('d'), name, folder: folder || '', pages, page: 0, used: Date.now() };
+  state.decks[d.id] = d;
+  queueSave('deck:' + d.id);
+  return d;
 }
 
 async function load() {
@@ -559,22 +620,27 @@ async function load() {
     state.classes = data.classes || [];
     state.groups = data.groups || {};
     state.appUrl = data.appUrl || '';
-    state.settings = Object.assign({ symbols: [], voteUrl: '', hiddenTpl: [] }, parse(data.settings, {}));
+    state.settings = Object.assign({ symbols: [], voteUrl: '', hiddenTpl: [], folders: [] }, parse(data.settings, {}));
     Object.keys(data.templates || {}).forEach((n) => { const p = parse(data.templates[n], null); if (p && p.widgets) state.templates[n] = p; });
-    state.classes.forEach((c) => (state.boards[c] = fixBoard(parse((data.boards || {})[c], null))));
+    Object.keys(data.decks || {}).forEach((id) => { const d = parse(data.decks[id], null); if (d) { d.id = id; state.decks[id] = fixBoard(d); } });
+    // First time: start with three folders and one deck. (Screens made in version 1, saved
+    // per class period, become one deck each.)
+    if (!Object.keys(state.decks).length) {
+      if (!state.settings.folders.length) {
+        state.settings.folders = ['Marine Bio', 'Biology', 'AVID'].map((n) => ({ id: newId('f'), name: n }));
+        saveSettings();
+      }
+      const old = Object.keys(data.boards || {});
+      if (old.length) old.forEach((c) => { const b = fixBoard(parse(data.boards[c], null)); makeDeck(c, '', b.pages); });
+      else makeDeck('Marine Bio', state.settings.folders[0].id, [starterPage(), BUILTIN_TEMPLATES['Lab day']()]);
+    }
     showVersions(data.version);
     if (state.appUrl) $('qtPicker').href = state.appUrl; else $('qtPicker').classList.add('hidden');
-    const remembered = store.get('cls', null);
-    state.cls = state.classes.includes(remembered) ? remembered : state.classes[0] || null;
     $('loading').classList.add('hidden');
     state.loaded = true;
-    if (!state.cls) {
-      $('loading').classList.remove('hidden');
-      $('loading').textContent = 'No class tabs found in your Sheet. Add classes in Class Picker first.';
-      return;
-    }
-    renderSide();
-    renderBoard();
+    state.folder = store.get('folder', '');
+    if (state.folder && !folderName(state.folder)) state.folder = '';
+    showHome();
   } catch (err) {
     $('loading').textContent = 'Could not load your Sheet: ' + (err && err.message ? err.message : err);
   }
@@ -597,7 +663,7 @@ function queueSave(key, now) {
 async function doSave(key) {
   delete pending[key];
   let data;
-  if (key.indexOf('class:') === 0) data = state.boards[key.slice(6)];
+  if (key.indexOf('deck:') === 0) data = state.decks[key.slice(5)];
   else if (key.indexOf('tpl:') === 0) data = state.templates[key.slice(4)];
   else data = state.settings;
   if (!data) { setSaveState(); return; }
@@ -608,80 +674,272 @@ async function doSave(key) {
   catch (e) { saveFailed = true; setTimeout(() => queueSave(key), 15000); }
   saving--; setSaveState();
 }
-const saveBoard = () => queueSave('class:' + state.cls);
+const saveBoard = () => { if (!board()) return; board().used = Date.now(); queueSave('deck:' + state.deckId); };
 const saveSettings = () => queueSave('settings');
 function flushSaves() { Object.keys(pending).forEach((k) => { clearTimeout(pending[k]); doSave(k); }); }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushSaves();
-  else if (state.loaded) refreshGroups(true);          // back from Class Picker: get the newest groups
+  else if (state.loaded && board()) refreshGroups(true);   // back from Class Picker: get the newest groups
 });
 window.addEventListener('beforeunload', (e) => {
   if (Object.keys(pending).length || saving) { flushSaves(); e.preventDefault(); e.returnValue = ''; }
 });
 
-// ---------- Sidebar ----------
-function renderSide() {
-  $('clsList').innerHTML = state.classes.map((c) =>
-    '<button class="cls-btn" data-cls="' + esc(c) + '" aria-pressed="' + (c === state.cls) + '">' + esc(c) + '</button>').join('');
-  $('tplList').innerHTML = templateNames().map((n) =>
-    '<div class="tpl-item"><button class="tpl-use" data-tpl="' + esc(n) + '" title="Add this template as a new page">' + esc(n) + '</button>' +
-    '<button class="tpl-del" data-tpl-del="' + esc(n) + '" aria-label="Delete template ' + esc(n) + '" title="Delete this template">✕</button></div>').join('') ||
-    '<p class="hint">No templates yet.</p>';
-}
-$('clsList').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-cls]');
-  if (b && b.dataset.cls !== state.cls) selectClass(b.dataset.cls);
-});
-function selectClass(name) {
+// =========================================================================
+//  HOME PAGE: folders (left), "Create something new" templates, screen decks
+// =========================================================================
+const onHome = () => document.body.classList.contains('on-home');
+function showHome() {
+  closePop(); penOff(); clearInk(); select(null);
   flushSaves();
-  closePop(); penOff(); clearInk();
-  state.cls = name; store.set('cls', name); selectedId = null;
-  renderSide(); renderBoard();
+  document.body.classList.add('on-home');
+  const h = new Date().getHours();
+  $('hello').textContent = (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ', ' + TEACHER;
+  renderHome();
+}
+function openDeck(id, screen) {
+  const d = state.decks[id];
+  if (!d) return;
+  state.deckId = id;
+  if (screen != null) d.page = clamp(screen, 0, d.pages.length - 1);
+  d.used = Date.now();
+  selectedId = null;
+  document.body.classList.remove('on-home');
+  $('deckName').textContent = d.name;
+  renderBoard();
+  saveBoard();
   refreshGroups(true);
 }
-$('tplList').addEventListener('click', (e) => {
-  const use = e.target.closest('[data-tpl]');
-  if (use) {
-    const b = board();
-    b.pages.splice(b.page + 1, 0, templatePage(use.dataset.tpl));
-    b.page++;
-    selectedId = null; renderBoard(); saveBoard();
-    toast('"' + use.dataset.tpl + '" added as page ' + (b.page + 1) + '.');
+function ago(t) {
+  if (!t) return '';
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'Used just now';
+  if (m < 60) return 'Used ' + m + ' min ago';
+  const h = Math.round(m / 60);
+  if (h < 24) return 'Used ' + h + ' hour' + (h > 1 ? 's' : '') + ' ago';
+  const d = Math.round(h / 24);
+  return 'Used ' + d + ' day' + (d > 1 ? 's' : '') + ' ago';
+}
+const FOLDER_COLORS = ['#22d3ee', '#4ade80', '#a78bfa', '#f472b6', '#fbbf24', '#60a5fa', '#fb923c'];
+
+/** A small drawing of one screen: each widget is a box with its icon or first words. */
+function thumbHTML(p) {
+  const bg = p.bg.type === 'color' ? 'background-color:' + p.bg.value : 'background-color:#000';
+  const label = (w) => {
+    const d = w.d || {};
+    switch (w.type) {
+      case 'text': return esc((new DOMParser().parseFromString(d.html || '', 'text/html').body.textContent || 'Aa').slice(0, 28) || 'Aa');
+      case 'timer': return pad2(Math.floor((d.sec || 0) / 60)) + ':' + pad2((d.sec || 0) % 60);
+      case 'stopwatch': return '00:00';
+      case 'clock': return '🕒';
+      case 'date': return '📅';
+      case 'symbol': return esc(findSymbol(d.sym).label);
+      case 'qr': return '🔳';
+      case 'poll': return '📊 ' + esc((d.q || '').slice(0, 20));
+      case 'groups': return '🧪 Groups';
+      case 'pic': return picCache[d.picId] ? '<img alt="" src="' + picCache[d.picId] + '">' : '🖼';
+      default: return '';
+    }
+  };
+  const cls = (w) => (w.type === 'timer' || w.type === 'stopwatch' ? 'tm' : '') + (w.type === 'text' ? ' tx' + (isLight(w.d.bg) ? ' light' : '') : '');
+  return '<span class="thumb" style="' + bg + '"' + (p.bg.type === 'pic' ? ' data-bg="' + esc(p.bg.id) + '"' : '') + '>' +
+    p.widgets.map((w) => '<i class="' + cls(w) + '" style="left:' + (w.x * 100) + '%;top:' + (w.y * 100) + '%;width:' + (w.w * 100) + '%;height:' + (w.h * 100) + '%;z-index:' + (w.z || 1) + '">' + label(w) + '</i>').join('') +
+    '</span>';
+}
+/** Background pictures in thumbnails load after the page is drawn. */
+function fillThumbPics(root) {
+  root.querySelectorAll('.thumb[data-bg]').forEach((t) => picSrc(t.dataset.bg).then((src) => { if (src) t.style.backgroundImage = 'url("' + src + '")'; }));
+}
+function renderHome() {
+  // Folders
+  const folders = state.settings.folders || [];
+  document.querySelectorAll('.home-nav [data-folder=""]').forEach((b) => b.setAttribute('aria-pressed', String(state.folder === '')));
+  $('folderList').innerHTML = folders.map((f, i) =>
+    '<div class="fold-row"><button class="nav-btn" data-folder="' + esc(f.id) + '" aria-pressed="' + (state.folder === f.id) + '">' +
+    '<span class="dot" style="background:' + FOLDER_COLORS[i % FOLDER_COLORS.length] + '"></span><span class="nm">' + esc(f.name) + '</span></button>' +
+    '<button class="more" data-folder-menu="' + esc(f.id) + '" aria-label="Folder options for ' + esc(f.name) + '" title="Rename or delete">⋮</button></div>').join('') ||
+    '<p class="hint" style="margin:.2rem .5rem">No folders yet. Press ＋.</p>';
+  // Templates
+  $('tplRow').innerHTML = '<button class="tpl-card scratch" data-new="">' + '<span class="plus" aria-hidden="true">⊕</span>Start from scratch</button>' +
+    templateNames().map((n) => '<div class="tpl-card" role="button" tabindex="0" data-new="' + esc(n) + '" title="Make a new deck from this template">' +
+      thumbHTML(state.templates[n] || BUILTIN_TEMPLATES[n]()) + '<span>' + esc(n) + '</span>' +
+      '<button class="x" data-tpl-del="' + esc(n) + '" aria-label="Delete template ' + esc(n) + '" title="Delete this template">✕</button></div>').join('');
+  // Decks (newest use first)
+  $('decksTitle').textContent = state.folder ? folderName(state.folder) : 'All screen decks';
+  const decks = Object.values(state.decks).filter((d) => !state.folder || d.folder === state.folder).sort((a, b) => (b.used || 0) - (a.used || 0));
+  $('deckList').innerHTML = decks.map((d) =>
+    '<section class="deck" aria-label="' + esc(d.name) + '"><div class="deck-head"><h3>' + esc(d.name) + '</h3>' +
+    '<span class="chip"># ' + d.pages.length + ' screen' + (d.pages.length === 1 ? '' : 's') + '</span>' +
+    (d.folder && folderName(d.folder) ? '<span class="chip">📁 ' + esc(folderName(d.folder)) + '</span>' : '') +
+    '<span class="chip">' + ago(d.used) + '</span>' +
+    '<button class="more" data-deck-menu="' + d.id + '" aria-label="Deck options for ' + esc(d.name) + '" title="Rename, move, copy or delete">⋮</button></div>' +
+    '<div class="deck-screens">' + d.pages.map((p, i) =>
+      '<button class="scr" data-open="' + d.id + '" data-screen="' + i + '" title="Open this screen">' + thumbHTML(p) +
+      '<span class="cap">' + (i + 1) + (p.name ? ' - ' + esc(p.name) : '') + '</span></button>').join('') +
+    '<button class="scr add" data-add-screen="' + d.id + '" title="Add a new screen to this deck"><span class="thumb"><span aria-hidden="true">＋</span></span><span class="cap">Add a screen</span></button>' +
+    '</div></section>').join('') ||
+    '<p class="empty-home">No decks here yet. Press <b>＋ New deck</b> or pick a template above.</p>';
+  fillThumbPics($('home'));
+}
+// Home clicks (one listener for everything on the Home page)
+$('home').addEventListener('click', (e) => {
+  const t = e.target;
+  const fb = t.closest('[data-folder]');
+  if (fb) { state.folder = fb.dataset.folder; store.set('folder', state.folder); renderHome(); return; }
+  const fm = t.closest('[data-folder-menu]');
+  if (fm) { folderMenu(fm.dataset.folderMenu, fm); return; }
+  const tdel = t.closest('[data-tpl-del]');
+  if (tdel) { deleteTemplate(tdel); return; }
+  const nw = t.closest('[data-new]');
+  if (nw) {
+    const name = nw.dataset.new;
+    const d = makeDeck(name || 'New deck', state.folder || '', [name ? templatePage(name) : blankPage()]);
+    openDeck(d.id, 0);
+    toast(name ? 'New deck from "' + name + '". Rename it from Home (⋮).' : 'New deck. Use the tools bar to add things.');
     return;
   }
-  const del = e.target.closest('[data-tpl-del]');
-  if (!del) return;
-  if (!del.classList.contains('armed')) {           // two taps, so a stray click doesn't delete
-    del.classList.add('armed'); del.textContent = 'Sure?';
-    setTimeout(() => { del.classList.remove('armed'); del.textContent = '✕'; }, 3000);
-    return;
-  }
-  const name = del.dataset.tplDel;
+  const op = t.closest('[data-open]');
+  if (op) { openDeck(op.dataset.open, +op.dataset.screen); return; }
+  const add = t.closest('[data-add-screen]');
+  if (add) { const d = state.decks[add.dataset.addScreen]; d.pages.push(blankPage()); openDeck(d.id, d.pages.length - 1); return; }
+  const dm = t.closest('[data-deck-menu]');
+  if (dm) deckMenu(dm.dataset.deckMenu, dm);
+});
+$('home').addEventListener('keydown', (e) => {
+  const c = e.target.closest('.tpl-card[role="button"]');
+  if (c && (e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); c.click(); }
+});
+$('deckAdd').onclick = (e) => { e.stopPropagation(); const d = makeDeck('New deck', state.folder || '', [blankPage()]); openDeck(d.id, 0); };
+$('homeBtn').onclick = showHome;
+
+/** A small "type a name" form inside the pop-up. done(name) runs on Save. */
+function nameForm(pop, label, value, done) {
+  const f = el('form', { class: 'inline-form' });
+  const i = el('input', { type: 'text', maxlength: '40', 'aria-label': label, placeholder: label });
+  i.value = value || '';
+  const msg = el('div', { class: 'hint', 'aria-live': 'polite' });
+  const b = el('button', { class: 'small-btn go', type: 'submit' }, 'Save');
+  f.append(i, msg, b);
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = i.value.trim().replace(/\s+/g, ' ');
+    if (!v) { msg.textContent = 'Type a name first.'; i.focus(); return; }
+    done(v);
+  });
+  pop.appendChild(f);
+}
+/** Two taps to confirm (so a stray click doesn't delete). Returns true on the second tap. */
+function armed(btn, sure) {
+  if (btn.classList.contains('armed')) return true;
+  const old = btn.innerHTML;
+  btn.classList.add('armed'); btn.innerHTML = sure;
+  setTimeout(() => { btn.classList.remove('armed'); btn.innerHTML = old; }, 3000);
+  return false;
+}
+$('folderAdd').onclick = (e) => openPop(e.currentTarget, (pop) => {
+  pop.appendChild(el('h3', {}, 'New folder'));
+  nameForm(pop, 'Folder name (e.g. Biology)', '', (v) => {
+    const f = { id: newId('f'), name: v };
+    state.settings.folders.push(f); saveSettings();
+    state.folder = f.id; store.set('folder', f.id);
+    closePop(); renderHome();
+  });
+});
+function folderMenu(id, anchor) {
+  const f = state.settings.folders.find((x) => x.id === id);
+  if (!f) return;
+  openPop(anchor, (pop) => {
+    pop.appendChild(el('h3', {}, 'Folder: ' + esc(f.name)));
+    pop.appendChild(el('label', { class: 'f' }, 'Rename'));
+    nameForm(pop, 'Folder name', f.name, (v) => { f.name = v; saveSettings(); closePop(); renderHome(); });
+    pop.appendChild(el('label', { class: 'f' }, 'Delete'));
+    const del = el('button', { class: 'small-btn' }, '🗑 Delete this folder');
+    del.onclick = () => {
+      if (!armed(del, 'Tap again: the decks stay, in "All screen decks"')) return;
+      state.settings.folders = state.settings.folders.filter((x) => x.id !== id);
+      Object.values(state.decks).filter((d) => d.folder === id).forEach((d) => { d.folder = ''; queueSave('deck:' + d.id); });
+      if (state.folder === id) state.folder = '';
+      saveSettings(); closePop(); renderHome();
+      toast('Folder deleted. Its decks are still in All screen decks.');
+    };
+    pop.appendChild(del);
+  });
+}
+function deckMenu(id, anchor) {
+  const d = state.decks[id];
+  if (!d) return;
+  openPop(anchor, (pop) => {
+    pop.appendChild(el('h3', {}, esc(d.name)));
+    pop.appendChild(el('label', { class: 'f' }, 'Rename'));
+    nameForm(pop, 'Deck name', d.name, (v) => { d.name = v; queueSave('deck:' + id); closePop(); renderHome(); });
+    pop.appendChild(el('label', { class: 'f' }, 'Move to folder'));
+    const row = el('div', { class: 'row' });
+    [{ id: '', name: 'No folder' }].concat(state.settings.folders).forEach((f) => {
+      const b = el('button', { class: 'small-btn', 'aria-pressed': String((d.folder || '') === f.id) }, esc(f.name));
+      b.onclick = () => { d.folder = f.id; queueSave('deck:' + id); closePop(); renderHome(); toast('Moved to ' + f.name + '.'); };
+      row.appendChild(b);
+    });
+    pop.appendChild(row);
+    const row2 = el('div', { class: 'row' }); row2.style.marginTop = '.6rem';
+    const copy = el('button', { class: 'small-btn' }, '⧉ Make a copy');
+    copy.onclick = () => {
+      const pages = clone(d.pages); pages.forEach((p) => p.widgets.forEach((w) => (w.id = uid())));
+      makeDeck(d.name + ' (copy)', d.folder, pages); closePop(); renderHome();
+    };
+    const del = el('button', { class: 'small-btn' }, '🗑 Delete deck');
+    del.onclick = () => {
+      if (!armed(del, 'Tap again to delete')) return;
+      d.pages.forEach((p) => p.widgets.forEach(stopRT));
+      delete state.decks[id]; clearTimeout(pending['deck:' + id]); delete pending['deck:' + id];
+      call('deleteScreenItem', 'deck:' + id).catch(() => toast('Couldn\'t delete it from your Sheet.', true));
+      closePop(); renderHome(); toast('Deck deleted.');
+    };
+    row2.append(copy, del);
+    pop.appendChild(row2);
+  });
+}
+function deleteTemplate(btn) {
+  if (!armed(btn, 'Sure?')) return;
+  const name = btn.dataset.tplDel;
   if (state.templates[name]) { delete state.templates[name]; call('deleteScreenItem', 'tpl:' + name).catch(() => toast('Couldn\'t delete it from your Sheet.', true)); }
   if (BUILTIN_TEMPLATES[name]) { state.settings.hiddenTpl = (state.settings.hiddenTpl || []).concat(name); saveSettings(); }
-  renderSide();
-  toast('Template deleted.');
-});
-$('tplSaveOpen').onclick = () => { $('tplForm').classList.remove('hidden'); $('tplSaveOpen').classList.add('hidden'); $('tplName').value = ''; $('tplName').focus(); };
-$('tplCancel').onclick = () => { $('tplForm').classList.add('hidden'); $('tplSaveOpen').classList.remove('hidden'); };
-$('tplForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const name = $('tplName').value.trim().replace(/\s+/g, ' ');
-  if (!name) { $('tplName').focus(); return; }
-  state.templates[name] = clone(page());
-  queueSave('tpl:' + name, true);
-  $('tplCancel').click();
-  renderSide();
-  toast('Saved template "' + name + '". Click it any time to add it as a new page.');
-});
-function setFold(folded) {
-  $('app').classList.toggle('folded', folded);
-  $('unfold').classList.toggle('hidden', !folded);
-  store.set('folded', folded);
-  setTimeout(sizeBoard, 30);
+  renderHome(); toast('Template deleted.');
 }
-$('fold').onclick = () => setFold(true);
-$('unfold').onclick = () => setFold(false);
+
+// ---------- ⋮ menu on a screen ----------
+$('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
+  pop.appendChild(el('h3', {}, esc(board().name) + ' · screen ' + (board().page + 1)));
+  const list = el('div', { class: 'menu-list' });
+  const item = (label, run) => { const b = el('button', {}, label); b.onclick = () => run(b); list.appendChild(b); return b; };
+  item('✏️ Pen (P)', () => { closePop(); penToggle(true); });
+  item('🎨 Background', () => { closePop(); setTimeout(() => openBackground($('menuBtn')), 0); });
+  item('🏷 Name this screen', () => openPop($('menuBtn'), (p2) => {
+    p2.appendChild(el('h3', {}, 'Name this screen'));
+    nameForm(p2, 'Screen name (e.g. Lab roles)', page().name, (v) => { page().name = v; saveBoard(); closePop(); toast('Named "' + v + '".'); });
+  }));
+  item('⭐ Save this screen as a template', () => openPop($('menuBtn'), (p2) => {
+    p2.appendChild(el('h3', {}, 'Save as a template'));
+    p2.appendChild(el('p', { class: 'hint' }, 'It shows on the Home page under "Create something new".'));
+    nameForm(p2, 'Template name (e.g. Lab day)', page().name, (v) => {
+      state.templates[v] = clone(page()); state.templates[v].name = v; queueSave('tpl:' + v, true);
+      closePop(); toast('Saved template "' + v + '".');
+    });
+  }));
+  item('🧹 Clear this screen', (b) => {
+    if (!armed(b, '🧹 Tap again to clear')) return;
+    const p = page(), old = p.widgets;
+    p.widgets = []; clearInk(); renderBoard(); saveBoard(); closePop();
+    toast('Screen cleared.', false, { label: '↶ Undo', run: () => { p.widgets = old; renderBoard(); saveBoard(); } });
+  });
+  item('⚙ Settings', () => { closePop(); setTimeout(() => openAppSettings($('menuBtn')), 0); });
+  pop.appendChild(list);
+});
+$('fullBtn').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (e) { toast('Press your full-screen key: F11 on a PC, or the ⛶ key on a Chromebook.'); }
+};
 
 // ---------- Board ----------
 /** --u = 1% of the board's width. Text sizes use it, so they grow on a bigger screen. */
@@ -1394,12 +1652,23 @@ const TYPES = {
   // ---------------- GROUPS (from Class Picker) ----------------
   groups: {
     title: 'Groups', size: [.56, .6],
-    make: () => ({ view: 'boxes' }),
+    make: () => ({ view: 'boxes', cls: '' }),
+    settings(w, pop) {
+      pop.appendChild(el('h3', {}, 'Groups'));
+      pop.appendChild(el('p', { class: 'hint' }, 'Shows the newest groups you made in Class Picker for:'));
+      const r = el('div', { class: 'row' });
+      state.classes.forEach((c) => {
+        const b = el('button', { class: 'small-btn', 'aria-pressed': String(groupsClass(w) === c) }, esc(c));
+        b.onclick = () => { w.d.cls = c; remount(w); saveBoard(); closePop(); };
+        r.appendChild(b);
+      });
+      pop.appendChild(r);
+    },
     mount(w, body, node) {
-      const snap = state.groups[state.cls];
+      const cls = groupsClass(w), snap = state.groups[cls];
       const when = snap && snap.savedAt ? new Date(snap.savedAt) : null;
       const old = snap && snap.day && state.today && snap.day !== state.today;
-      const info = !snap ? 'No groups yet' : (old ? '⚠ Groups from ' + snap.day : 'Groups made ' + (when ? when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'today'));
+      const info = (cls ? cls + ' · ' : '') + (!snap ? 'no groups yet' : (old ? '⚠ groups from ' + snap.day : 'made ' + (when ? when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'today')));
       body.innerHTML = '<div class="grp"><div class="grp-top"><span class="info">' + esc(info) + '</span>' +
         '<span class="seg" role="group" aria-label="How to show the groups"><button data-view="boxes" aria-pressed="' + (w.d.view !== 'map') + '">▦ Boxes</button>' +
         '<button data-view="map" aria-pressed="' + (w.d.view === 'map') + '">⚗ Lab map</button></span>' +
@@ -1411,7 +1680,7 @@ const TYPES = {
         if (e.target.closest('[data-refresh]')) refreshGroups(false);
       });
       if (!snap || !snap.groups || !snap.groups.length) {
-        area.innerHTML = '<div class="grp-msg">No groups for ' + esc(state.cls) + ' yet.<br>Make groups in Class Picker, then press ⟳.</div>';
+        area.innerHTML = '<div class="grp-msg">No groups for ' + esc(cls || 'this class') + ' yet.<br>Make groups in Class Picker, then press ⟳.</div>';
         return;
       }
       const roles = snap.roles || [];
@@ -1510,17 +1779,19 @@ function qrSVG(text) {
 }
 
 // ---------- Groups: get the newest copy from the Sheet ----------
+/** Which class a Groups widget shows: the one picked in its ⚙, else the first class. */
+const groupsClass = (w) => (w.d.cls && state.classes.includes(w.d.cls) ? w.d.cls : state.classes[0] || '');
 let groupsBusy = false;
 async function refreshGroups(quiet) {
   if (groupsBusy) return;
   groupsBusy = true;
   try {
     const res = await call('getGroupsSnapshots');
-    const before = JSON.stringify(state.groups[state.cls] || null);
+    const before = JSON.stringify(state.groups);
     state.groups = res.groups || {};
     state.today = res.today || state.today;
-    if (!quiet || JSON.stringify(state.groups[state.cls] || null) !== before) page().widgets.filter((w) => w.type === 'groups').forEach(remount);
-    if (!quiet) toast(state.groups[state.cls] ? 'Newest groups loaded.' : 'No groups for ' + state.cls + ' yet. Make them in Class Picker.');
+    if (board() && !onHome() && (!quiet || JSON.stringify(state.groups) !== before)) page().widgets.filter((w) => w.type === 'groups').forEach(remount);
+    if (!quiet) toast('Newest groups loaded.');
   } catch (e) { if (!quiet) toast('Couldn\'t get the groups. Check your internet.', true); }
   groupsBusy = false;
 }
@@ -1538,9 +1809,9 @@ $('pagePrev').onclick = () => goPage(board().page - 1);
 $('pageNext').onclick = () => goPage(board().page + 1);
 $('pageAdd').onclick = () => {
   const b = board();
-  b.pages.splice(b.page + 1, 0, { bg: clone(page().bg), widgets: [] });
+  b.pages.splice(b.page + 1, 0, { name: '', bg: clone(page().bg), widgets: [] });
   goPage(b.page + 1);
-  toast('New page added. Use the tools bar to add things.');
+  toast('New screen added. Use the tools bar to add things.');
 };
 $('pageDel').onclick = () => {
   const btn = $('pageDel'), b = board();
@@ -1552,17 +1823,17 @@ $('pageDel').onclick = () => {
   btn.classList.remove('armed'); btn.textContent = '🗑';
   const removed = b.pages.splice(b.page, 1)[0], at = b.page;
   removed.widgets.forEach((w) => { const r = RT[w.id]; if (r && r.tick) { clearInterval(r.tick); r.tick = null; } });
-  if (!b.pages.length) b.pages.push(starterPage());
+  if (!b.pages.length) b.pages.push(blankPage());
   b.page = clamp(b.page, 0, b.pages.length - 1);
   selectedId = null; renderBoard(); saveBoard();
-  toast('Page deleted.', false, { label: '↶ Undo', run: () => { b.pages.splice(at, 0, removed); b.page = at; renderBoard(); saveBoard(); } });
+  toast('Screen deleted.', false, { label: '↶ Undo', run: () => { b.pages.splice(at, 0, removed); b.page = at; renderBoard(); saveBoard(); } });
 };
 
 // ---------- Background ----------
 function openBackground(anchor) {
   openPop(anchor, (pop) => {
     const p = page();
-    pop.appendChild(el('h3', {}, 'Background (this page)'));
+    pop.appendChild(el('h3', {}, 'Background (this screen)'));
     pop.appendChild(el('label', { class: 'f' }, 'Colors'));
     pop.appendChild(swatches(BG_COLORS.map((c) => c[0]), p.bg.type === 'color' ? p.bg.value : null, (c) => { p.bg = { type: 'color', value: c }; renderBoard(); saveBoard(); }));
     pop.appendChild(el('label', { class: 'f' }, 'My picture'));
@@ -1573,10 +1844,9 @@ function openBackground(anchor) {
     pop.appendChild(el('p', { class: 'hint' }, 'Real ocean, kelp and tide pool photos are coming next: you\'ll pick them from a numbered contact sheet first.'));
   });
 }
-$('qtBg').onclick = (e) => openBackground(e.currentTarget);
 
-// ---------- Settings (sidebar) ----------
-$('qtSettings').onclick = (e) => openPop(e.currentTarget, (pop) => {
+// ---------- Settings (Home page, or ⋮ on a screen) ----------
+function openAppSettings(anchor) { openPop(anchor, (pop) => {
   pop.appendChild(el('h3', {}, 'Settings'));
   pop.appendChild(el('label', { class: 'f', for: 'voteUrl' }, 'Student voting link'));
   const v = el('input', { type: 'url', id: 'voteUrl', placeholder: 'https://script.google.com/…/exec?page=vote' });
@@ -1590,7 +1860,7 @@ $('qtSettings').onclick = (e) => openPop(e.currentTarget, (pop) => {
     if (url && !/^https:\/\//.test(url)) { msg.textContent = 'The link should start with https://'; v.focus(); return; }
     if (url && !/[?&]page=vote/.test(url)) url += (url.includes('?') ? '&' : '?') + 'page=vote';
     state.settings.voteUrl = url; saveSettings();
-    page().widgets.filter((w) => w.type === 'poll').forEach(remount);
+    if (board() && !onHome()) page().widgets.filter((w) => w.type === 'poll').forEach(remount);
     msg.textContent = 'Saved.';
   };
   pop.append(msg, save);
@@ -1598,29 +1868,11 @@ $('qtSettings').onclick = (e) => openPop(e.currentTarget, (pop) => {
   if (hidden.length) {
     pop.appendChild(el('label', { class: 'f' }, 'Deleted built-in templates'));
     const b = el('button', { class: 'small-btn' }, 'Bring back ' + hidden.join(', '));
-    b.onclick = () => { state.settings.hiddenTpl = []; saveSettings(); renderSide(); closePop(); };
+    b.onclick = () => { state.settings.hiddenTpl = []; saveSettings(); if (onHome()) renderHome(); closePop(); };
     pop.appendChild(b);
   }
-});
-
-// ---------- Quick tools ----------
-$('qtPen').onclick = () => penToggle();
-$('qtFull').onclick = async () => {
-  try { await document.documentElement.requestFullscreen(); setFold(true); }
-  catch (e) { toast('Press your full-screen key: F11 on a PC, or the ⛶ key on a Chromebook.'); }
-};
-$('qtClear').onclick = () => {
-  const btn = $('qtClear');
-  if (!btn.classList.contains('armed')) {
-    btn.classList.add('armed'); btn.textContent = '🧹 Tap again to clear';
-    setTimeout(() => { btn.classList.remove('armed'); btn.textContent = '🧹 Clear this page'; }, 3000);
-    return;
-  }
-  btn.classList.remove('armed'); btn.textContent = '🧹 Clear this page';
-  const p = page(), old = p.widgets;
-  p.widgets = []; clearInk(); renderBoard(); saveBoard();
-  toast('Page cleared.', false, { label: '↶ Undo', run: () => { p.widgets = old; renderBoard(); saveBoard(); } });
-};
+}); }
+$('qtSettings').onclick = (e) => openAppSettings(e.currentTarget);
 
 // ---------- Dock ----------
 $('dock').addEventListener('click', (e) => {
@@ -1770,7 +2022,7 @@ document.addEventListener('keydown', (e) => {
     if (isTyping()) { document.activeElement.blur(); return; }
     select(null); return;
   }
-  if (isTyping() || e.ctrlKey || e.metaKey || e.altKey || !state.loaded) return;
+  if (isTyping() || e.ctrlKey || e.metaKey || e.altKey || !state.loaded || onHome() || !board()) return;
   const k = e.key.toLowerCase();
   const sel = page().widgets.find((w) => w.id === selectedId);
   if (sel && e.key.indexOf('Arrow') === 0) {
@@ -1783,12 +2035,11 @@ document.addEventListener('keydown', (e) => {
   if (k === 'arrowright' || k === 'pagedown') { e.preventDefault(); goPage(board().page + 1); }
   else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); goPage(board().page - 1); }
   else if (k === 'p') penToggle();
-  else if (k === 's') setFold(!$('app').classList.contains('folded'));
+  else if (k === 'h') showHome();
   else if (k === 'd') setDock(document.body.classList.contains('no-dock'));
 });
 
 // ---------- Start ----------
-setFold(!!store.get('folded', window.innerWidth <= 700));
 setDock(store.get('dock', true));
 setSaveState();
 load();

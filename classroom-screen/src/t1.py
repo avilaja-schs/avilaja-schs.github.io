@@ -28,12 +28,16 @@ async def main():
         page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
         page.on('pageerror', lambda e: errors.append(str(e)))
         await page.goto(URL)
-        await page.wait_for_selector('.cls-btn')
+        await page.wait_for_selector('.scr')
         await page.wait_for_timeout(300)
-        check('4 classes in sidebar', await page.locator('.cls-btn').count() == 4)
-        check('starter page has 3 widgets', await page.locator('#board .w').count() == 3)
+        check('opens on Home', await page.evaluate('document.body.classList.contains("on-home")'))
+        check('3 starting folders', await page.locator('.fold-row').count() == 3)
         check('version match', 'match ✓' in await page.inner_text('#versionInfo'))
-        check('3 built-in templates', await page.locator('.tpl-use').count() == 3)
+        check('4 built-in templates + start from scratch', await page.locator('.tpl-card').count() == 5)
+        check('one starting deck with 2 screens', await page.locator('.deck').count() == 1 and await page.locator('.deck .scr:not(.add)').count() == 2)
+        await page.locator('.scr[data-screen="0"]').click(); await page.wait_for_timeout(300)
+        check('thumbnail opens that screen', await page.inner_text('#pageNum') == '1 / 2' and not await page.evaluate('document.body.classList.contains("on-home")'))
+        check('starter screen has 4 widgets', await page.locator('#board .w').count() == 4)
 
         # --- add every widget type
         for t in ['text', 'pic', 'timer', 'stopwatch', 'clock', 'date', 'symbol', 'qr', 'poll', 'groups']:
@@ -48,15 +52,15 @@ async def main():
             await page.keyboard.press('Escape')
             await page.wait_for_timeout(120)
         await page.wait_for_timeout(800)
-        check('13 widgets after adding all types', await page.locator('#board .w').count() == 13, await page.locator('#board .w').count())
+        check('14 widgets after adding all types', await page.locator('#board .w').count() == 14, await page.locator('#board .w').count())
         check('picture loaded', await page.locator('.pic img').count() == 1)
         check('no console errors after adding', not errors, errors)
 
         # --- saved to the "Sheet"
         await page.wait_for_timeout(1500)
-        db = await page.evaluate('JSON.parse(__db.items["class:Period 1"])')
+        db = await page.evaluate('JSON.parse(__db.items["deck:" + state.deckId])')
         types = sorted(w['type'] for w in db['pages'][0]['widgets'])
-        check('board saved with all types', len(types) == 13, types)
+        check('deck saved with all types', len(types) == 14, types)
         check('save state says saved', 'saved' in (await page.inner_text('#saveState')).lower())
 
         # lay the widgets out in a grid (like a teacher would arrange them)
@@ -90,7 +94,7 @@ async def main():
         await w.locator('.gear').evaluate('e=>e.click()')
         await page.locator('#pop .sw').nth(0).click()       # highlight yellow
         await page.wait_for_timeout(1500)
-        html = await page.evaluate('JSON.parse(__db.items["class:Period 1"]).pages[0].widgets.find(w=>w.type=="text" && w.d.html.includes("yellkey")).d.html')
+        html = await page.evaluate('JSON.parse(__db.items["deck:" + state.deckId]).pages[0].widgets.find(w=>w.type=="text" && w.d.html.includes("yellkey")).d.html')
         check('text saved with highlight', 'yellkey.com/love' in html and 'background-color' in html, html)
         await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
         # bigger text
@@ -216,7 +220,7 @@ async def main():
         check('Esc turns pen off', not await page.evaluate('document.body.classList.contains("pen-on")'))
 
         # --- background color
-        await page.click('#qtBg'); await page.locator('#pop .sw').nth(2).click(); await page.keyboard.press('Escape')
+        await page.click('#dock [data-tool="bg"]'); await page.locator('#pop .sw').nth(2).click(); await page.keyboard.press('Escape')
         bg = await page.evaluate('getComputedStyle(document.getElementById("board")).backgroundColor')
         check('background color changes', bg == 'rgb(11, 57, 84)', bg)
 
@@ -227,35 +231,69 @@ async def main():
         await page.click('#toast button')
         check('undo remove', await page.locator('#board .w').count() == n0)
 
-        # --- pages + templates
-        await page.locator('.tpl-use', has_text='Lab day').click()
-        check('template added as new page', (await page.inner_text('#pageNum')).startswith('2 /') and await page.locator('#board .w').count() == 4, await page.inner_text('#pageNum'))
-        await page.click('#tplSaveOpen'); await page.fill('#tplName', 'My lab'); await page.keyboard.press('Enter'); await page.wait_for_timeout(300)
-        check('saved my template', await page.locator('.tpl-use', has_text='My lab').count() == 1 and 'tpl:My lab' in await page.evaluate('Object.keys(__db.items)'))
-        d = page.locator('.tpl-item', has_text='My lab').locator('.tpl-del'); await d.click(); await d.click(); await page.wait_for_timeout(200)
-        check('delete template (2 taps)', await page.locator('.tpl-use', has_text='My lab').count() == 0)
-        pages_before = await page.inner_text('#pageNum')
+        # --- screens in a deck
+        await page.click('#pageAdd'); await page.wait_for_timeout(200)
+        before = await page.inner_text('#pageNum')
         await page.click('#pageDel'); await page.click('#pageDel')
-        check('delete page (2 taps)', (await page.inner_text('#pageNum')) != pages_before, (pages_before, await page.inner_text('#pageNum')))
+        check('delete screen (2 taps)', (await page.inner_text('#pageNum')) != before, (before, await page.inner_text('#pageNum')))
+        await page.click('#pagePrev'); await page.wait_for_timeout(100)
+        # name + save as template from the ⋮ menu
+        await page.click('#menuBtn'); await page.locator('#pop button', has_text='Name this screen').click()
+        await page.fill('#pop input', 'Timer, Text, Work'); await page.keyboard.press('Enter')
+        await page.click('#menuBtn'); await page.locator('#pop button', has_text='Save this screen as a template').click()
+        await page.fill('#pop input', 'My lab'); await page.keyboard.press('Enter'); await page.wait_for_timeout(300)
+        check('saved my template', 'tpl:My lab' in await page.evaluate('Object.keys(__db.items)'))
 
-        # --- class switch keeps separate boards
-        await page.locator('.cls-btn', has_text='Period 2').click(); await page.wait_for_timeout(200)
-        check('Period 2 has its own starter page', await page.locator('#board .w').count() == 3)
-        await page.locator('.cls-btn', has_text='Period 1').click(); await page.wait_for_timeout(200)
-        await page.click('#pagePrev'); await page.wait_for_timeout(200)
-        check('Period 1 back with its widgets', await page.locator('#board .w').count() >= 13)
+        # --- Home button, folders, decks
+        await page.click('#homeBtn'); await page.wait_for_timeout(200)
+        check('🏠 goes Home', await page.evaluate('document.body.classList.contains("on-home")'))
+        check('screen name shows under its preview', 'Timer, Text, Work' in await page.locator('.deck').first.inner_text())
+        check('my template in Create something new', await page.locator('.tpl-card', has_text='My lab').count() == 1)
+        await page.click('#folderAdd'); await page.fill('#pop input', 'AVID 1'); await page.keyboard.press('Enter'); await page.wait_for_timeout(200)
+        check('new folder added + selected', await page.locator('.fold-row').count() == 4 and await page.inner_text('#decksTitle') == 'AVID 1')
+        check('empty folder message', 'No decks here yet' in await page.inner_text('#deckList'))
+        await page.locator('.tpl-card', has_text='Finals').click(); await page.wait_for_timeout(300)
+        check('template makes a new deck (Finals: 3 widgets)', await page.locator('#board .w').count() == 3 and await page.inner_text('#pageNum') == '1 / 1' and await page.inner_text('#deckName') == 'Finals')
+        check('one-screen deck: › is turned off', await page.locator('#pageNext').is_disabled())
+        await page.click('#pageAdd'); await page.click('#pagePrev')
+        await page.keyboard.press('ArrowRight'); check('→ key moves to next screen', await page.inner_text('#pageNum') == '2 / 2')
+        await page.keyboard.press('h'); await page.wait_for_timeout(200)
+        check('H goes Home; new deck is in AVID 1', await page.locator('.deck').count() == 1 and 'Finals' in await page.inner_text('#deckList'))
+        await page.locator('.nav-btn[data-folder=""]').click()
+        check('All screen decks shows both', await page.locator('.deck').count() == 2)
+        # rename + move + copy + delete a deck
+        await page.locator('.deck', has_text='Finals').locator('[data-deck-menu]').click()
+        await page.fill('#pop input', 'Finals week'); await page.keyboard.press('Enter'); await page.wait_for_timeout(100)
+        check('rename deck', await page.locator('.deck h3', has_text='Finals week').count() == 1)
+        await page.locator('.deck', has_text='Finals week').locator('[data-deck-menu]').click()
+        await page.locator('#pop button', has_text='Biology').click()
+        check('move deck to Biology', 'Biology' in await page.locator('.deck', has_text='Finals week').inner_text())
+        await page.locator('.deck', has_text='Finals week').locator('[data-deck-menu]').click()
+        await page.locator('#pop button', has_text='Make a copy').click()
+        check('copy deck', await page.locator('.deck').count() == 3)
+        cp = page.locator('.deck', has_text='(copy)'); await cp.locator('[data-deck-menu]').click()
+        dl = page.locator('#pop button', has_text='Delete deck'); await dl.click(); await page.locator('#pop button', has_text='Tap again').click(); await page.wait_for_timeout(200)
+        check('delete deck (2 taps)', await page.locator('.deck').count() == 2)
+        # delete a folder: decks stay
+        await page.locator('.fold-row', has_text='Biology').locator('.more').click()
+        await page.locator('#pop button', has_text='Delete this folder').click(); await page.locator('#pop button', has_text='Tap again').click(); await page.wait_for_timeout(100)
+        check('delete folder, deck stays', await page.locator('.fold-row').count() == 3 and await page.locator('.deck').count() == 2)
+        # template delete (2 taps)
+        x = page.locator('.tpl-card', has_text='My lab').locator('.x'); await page.locator('.tpl-card', has_text='My lab').hover(); await x.click(); await x.click(); await page.wait_for_timeout(200)
+        check('delete template (2 taps)', await page.locator('.tpl-card', has_text='My lab').count() == 0)
 
-        # --- fold sidebar + hide dock
-        await page.keyboard.press('s'); await page.wait_for_timeout(100)
-        check('S folds sidebar', await page.locator('#unfold').is_visible())
+        # --- hide tools bar
+        await page.locator('.deck', has_text='Marine Bio').locator('.scr[data-screen="0"]').click(); await page.wait_for_timeout(300)
         await page.keyboard.press('d')
         check('D hides tools bar', not await page.locator('#dock').is_visible())
-        await page.keyboard.press('d'); await page.keyboard.press('s')
+        await page.keyboard.press('d')
 
         # --- reload: everything comes back from the Sheet
         await page.wait_for_timeout(1600)
-        await page.reload(); await page.wait_for_selector('.cls-btn'); await page.wait_for_timeout(600)
-        check('after reload, Period 1 widgets come back', await page.locator('#board .w').count() >= 13, await page.locator('#board .w').count())
+        await page.reload(); await page.wait_for_selector('.scr'); await page.wait_for_timeout(600)
+        check('after reload, folders + decks come back', await page.locator('.fold-row').count() == 3 and await page.locator('.deck').count() == 2)
+        await page.locator('.deck', has_text='Marine Bio').locator('.scr[data-screen="0"]').click(); await page.wait_for_timeout(500)
+        check('after reload, widgets come back', await page.locator('#board .w').count() >= 14, await page.locator('#board .w').count())
         check('after reload, picture comes back', await page.locator('.pic img').count() == 1)
         check('no console errors overall', not errors, errors)
 

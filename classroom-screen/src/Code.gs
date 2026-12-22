@@ -41,7 +41,7 @@
 // ---- Settings you can change ---------------------------------------------
 const CONFIG = {
   VERSION: 36,        // Class Picker version (shown at the bottom of Class Picker)
-  SCREEN_VERSION: 1,  // Classroom Screen version (shown at the bottom of its sidebar)
+  SCREEN_VERSION: 2,  // Classroom Screen version (shown at the bottom of its sidebar)
   APP_TITLE: 'Class Picker',
   HEADER_ROWS: 1,     // rows at the top that are headers, not students
   NAME_COL: 1,        // A
@@ -432,7 +432,7 @@ function deleteKeyRow_(sh, key) {
   if (row > 0) sh.deleteRow(row);
 }
 
-const SCREEN_SHEET = '_Screen';         // keys: class:<name>, tpl:<name>, settings
+const SCREEN_SHEET = '_Screen';         // keys: deck:<id> (screen decks), tpl:<name>, settings (folders…), class:<name> (version 1)
 const PICS_SHEET = '_ScreenPics';       // keys: pic ids
 const GROUPS_SHEET = '_Groups';         // one row per class: Class | Saved | Groups (JSON)
 const VOTES_SHEET = '_Votes';
@@ -444,7 +444,7 @@ function getScreenData() {
   teacherOnly_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const classes = ss.getSheets().filter(isClassSheet_).map(function (s) { return s.getName(); });
-  const boards = {}, templates = {};
+  const boards = {}, templates = {}, decks = {};
   let settings = null;
   const sh = ss.getSheetByName(SCREEN_SHEET);
   if (sh && sh.getLastRow() >= 2) {
@@ -452,7 +452,8 @@ function getScreenData() {
       const key = String(r[0]);
       if (!key) return;
       const text = readBlobRow_(r);
-      if (key.indexOf('class:') === 0) boards[key.slice(6)] = text;
+      if (key.indexOf('deck:') === 0) decks[key.slice(5)] = text;
+      else if (key.indexOf('class:') === 0) boards[key.slice(6)] = text;
       else if (key.indexOf('tpl:') === 0) templates[key.slice(4)] = text;
       else if (key === 'settings') settings = text;
     });
@@ -460,7 +461,8 @@ function getScreenData() {
   return {
     today: todayKey_(),
     classes: classes,
-    boards: boards,            // JSON text per class
+    decks: decks,              // JSON text per screen deck
+    boards: boards,            // version 1 screens (one per class); turned into decks the first time
     templates: templates,      // JSON text per template name
     settings: settings,        // JSON text (custom symbols, voting link …)
     groups: readAllGroups_(),  // today's groups from Class Picker, per class
@@ -469,11 +471,11 @@ function getScreenData() {
   };
 }
 
-/** Saves one class's pages, a template, or the settings. key = "class:Period 1", "tpl:Lab day" or "settings". */
+/** Saves one screen deck, a template, or the settings. key = "deck:<id>", "tpl:Lab day" or "settings". */
 function saveScreenItem(key, json) {
   teacherOnly_();
   key = String(key);
-  if (!/^(class:|tpl:).+|^settings$/.test(key)) throw new Error('Unknown item: ' + key);
+  if (!/^(deck:|class:|tpl:).+|^settings$/.test(key)) throw new Error('Unknown item: ' + key);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {

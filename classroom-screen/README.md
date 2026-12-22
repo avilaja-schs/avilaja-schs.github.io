@@ -1,6 +1,6 @@
 # Classroom Screen
 
-A ClassroomScreen-style projector board for Mr. Avila's classes, in the same "Twilight" colors as Class Picker. It has a sidebar of class periods, several pages per class, templates (Lab day, Warm-up, Quiet work), a pen that draws over the whole screen, and widgets you can drag and resize: text, picture, timer (same clock and alarm as Class Picker), stopwatch, clock, date, work symbols, QR code, poll, and lab groups from Class Picker.
+A ClassroomScreen-style projector board for Mr. Avila's classes, in the same "Twilight" colors as Class Picker. A Home page holds your folders and screen decks (each deck has several screens, with picture previews), plus templates to start from (Lab day, Warm-up, Quiet work, Finals). Every screen has a 🏠 Home button, and the ‹ 2 / 3 › arrows move through the deck. It also has a pen that draws over the whole screen, and widgets you can drag and resize: text, picture, timer (same clock and alarm as Class Picker), stopwatch, clock, date, work symbols, QR code, poll, and lab groups from Class Picker.
 
 ## Two versions
 
@@ -15,7 +15,7 @@ A ClassroomScreen-style projector board for Mr. Avila's classes, in the same "Tw
 3. Click **+** next to Files → **HTML**, name it `Screen`. Paste in all of `src/Screen.html`.
 4. Do the same for `ScreenSync` (`src/ScreenSync.html`) and `Vote` (`src/Vote.html`). Click **Save**.
 5. Click **Deploy → Manage deployments** → pencil (Edit) → **Version: New version** → **Deploy**. Keep **Who has access: Only myself**.
-6. Open your web app link with `?page=screen` at the end. The bottom of the sidebar should say "version 1 … match ✓".
+6. Open your web app link with `?page=screen` at the end. The bottom left of the Home page should say "version 2 … match ✓".
 
 Class Picker's own `Index.html` does not change.
 

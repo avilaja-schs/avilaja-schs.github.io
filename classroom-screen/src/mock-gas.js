@@ -14,7 +14,8 @@
   const api = {
     getScreenData: () => ({ today, classes: db.classes, boards: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('class:')).map(([k, v]) => [k.slice(6), v])),
       templates: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('tpl:')).map(([k, v]) => [k.slice(4), v])), settings: db.items.settings || null,
-      groups: db.groups, version: 1, appUrl: 'https://script.google.com/macros/s/TEST/exec' }),
+      decks: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('deck:')).map(([k, v]) => [k.slice(5), v])),
+      groups: db.groups, version: 2, appUrl: 'https://script.google.com/macros/s/TEST/exec' }),
     saveScreenItem: (k, j) => { if (j.length > 400000) throw new Error('too big'); db.items[k] = j; persist(); return true; },
     deleteScreenItem: (k) => { delete db.items[k]; return true; },
     saveScreenPic: (d) => { const id = 'p' + Object.keys(db.pics).length + Date.now(); db.pics[id] = d; persist(); return id; },
