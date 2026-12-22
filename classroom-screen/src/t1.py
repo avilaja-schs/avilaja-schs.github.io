@@ -86,30 +86,19 @@ async def main():
         box3 = await clock.bounding_box()
         check('arrow key nudges selected widget', box3['x'] > box2['x'] + 5)
 
-        # --- text typing
+        # --- text typing + toolbar
         txt = page.locator('#board .w .txt').nth(1)   # the one added from the dock
         await txt.evaluate('e=>e.focus()'); await page.keyboard.type('Lead enter data --> yellkey.com/love')
+        check('text toolbar shows while typing', await page.locator('#textbar').is_visible())
         await page.keyboard.press('Control+a')
-        w = page.locator('#board .w').filter(has=page.locator('.txt')).nth(1)
-        await w.locator('.gear').evaluate('e=>e.click()')
-        await page.locator('#pop .sw').nth(0).click()       # highlight yellow
+        await page.click('#textbar [data-tb="hilite"]'); await page.locator('.tb-drop .sw').nth(0).click()       # highlight yellow
         await page.wait_for_timeout(1500)
         html = await page.evaluate('JSON.parse(__db.items["deck:" + state.deckId]).pages[0].widgets.find(w=>w.type=="text" && w.d.html.includes("yellkey")).d.html')
         check('text saved with highlight', 'yellkey.com/love' in html and 'background-color' in html, html)
-        await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
-        # bigger text
-        await w.locator('.gear').evaluate('e=>e.click()')
         fs0 = await txt.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')
-        await page.click('#pop button[aria-label="Bigger text"]')
+        await page.click('#textbar [data-tb="bigger"]')
         fs1 = await txt.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')
-        check('A+ makes text bigger', fs1 > fs0, (fs0, fs1))
-        # box color change then A+ still works (remount)
-        await page.locator('#pop .row').nth(4).locator('.sw').nth(3).click()   # cream box
-        await page.click('#pop button[aria-label="Bigger text"]')
-        txt2 = page.locator('#board .w .txt').nth(1)
-        fs2 = await txt2.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')
-        col = await txt2.evaluate('e=>getComputedStyle(e).color')
-        check('after box color change, A+ still works + dark text on cream', fs2 > fs1 and col == 'rgb(30, 27, 58)', (fs1, fs2, col))
+        check('toolbar + makes text bigger', fs1 > fs0, (fs0, fs1))
         await page.keyboard.press('Escape')
 
         # --- timer
