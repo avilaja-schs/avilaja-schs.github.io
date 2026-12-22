@@ -205,6 +205,18 @@ body.moving, body.moving * { user-select: none !important; }
 #bgCredit { position: absolute; left: .5rem; bottom: calc(var(--dock-h) + .2rem); z-index: 5; font-size: .7rem; color: rgba(255,255,255,.8); text-shadow: 0 1px 2px #000; pointer-events: none; }
 body.no-dock #bgCredit { bottom: .3rem; }
 #bgCredit:empty { display: none; }
+/* Group order (random table order) */
+.ord { position: absolute; inset: 0; background: var(--panel); color: var(--ink); border: 1.5px solid var(--line); border-radius: 1rem;
+       display: flex; flex-direction: column; align-items: center; padding: 3cqh 3cqw; }
+.themed .ord { background: var(--wbg); color: var(--wink); border-color: color-mix(in srgb, var(--wink) 16%, transparent); }
+.ord h4 { margin: 0; font: 800 max(12px, min(7cqh, 4cqw))/1.2 var(--name-font); }
+.ord-list { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 0 4cqw; width: 100%;
+            font-size: min(30cqh, 12cqw); }
+.ord-item { display: inline-flex; align-items: baseline; gap: .12em; white-space: nowrap; }
+.ord-item .n { font: 500 .42em/1 var(--mono); opacity: .9; }
+.ord-item .l { font: 800 1em/1.05 var(--name-font); }
+.ord.rolling .l { opacity: .55; }
+.ord .go { position: absolute; right: 3cqw; bottom: 3cqh; font-size: max(13px, min(7cqh, 3.5cqw)); }
 /* YouTube video */
 .vid { position: absolute; inset: 0; border-radius: 1rem; overflow: hidden; background: #000; }
 .vid iframe { width: 100%; height: 100%; border: 0; display: block; }
@@ -481,6 +493,7 @@ body.pen-on #penbar { display: flex; }
       <button data-add="qr"><span class="i">🔳</span>QR code</button>
       <button data-add="poll"><span class="i">📊</span>Poll</button>
       <button data-add="groups"><span class="i">🧪</span>Groups</button>
+      <button data-add="order" title="Random group / table order"><span class="i">🔀</span>Order</button>
       <button data-add="video" title="YouTube video"><span class="i">▶️</span>Video</button>
       <span class="sep"></span>
       <button data-tool="hidedock" title="Hide this bar (D)"><span class="i">⌄</span>Hide</button>
@@ -823,6 +836,7 @@ function thumbHTML(p) {
       case 'poll': return '📊 ' + esc((d.q || '').slice(0, 20));
       case 'groups': return '🧪 Groups';
       case 'video': return '▶ Video';
+      case 'order': return '🔀 ' + esc((d.order || []).join(' '));
       case 'pic': return picCache[d.picId] ? '<img alt="" src="' + picCache[d.picId] + '">' : '🖼';
       default: return '';
     }
@@ -1810,6 +1824,45 @@ const TYPES = {
       };
     }
   },
+  // ---------------- GROUP ORDER (random table letters) ----------------
+  order: {
+    title: 'Group order', size: [.5, .4],
+    make: () => ({ count: 7, order: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], title: 'Group Order', theme: 1 }),
+    mount(w, body) {
+      body.innerHTML = '<div class="ord"><h4></h4><div class="ord-list" aria-live="polite"></div><button class="tbtn go">Go</button></div>';
+      body.querySelector('h4').textContent = w.d.title || 'Group Order';
+      const list = body.querySelector('.ord-list'), box = body.querySelector('.ord'), go = body.querySelector('.go');
+      const draw = (order) => { list.innerHTML = order.map((l, i) => '<span class="ord-item"><span class="n">' + (i + 1) + ')</span><span class="l">' + esc(l) + '</span></span>').join(''); };
+      let rolling = false;
+      go.onclick = async () => {
+        if (rolling) return;
+        const final = safeShuffle(tableLetters(w.d.count));
+        if (!reducedMotion()) {            // a quick "shuffling" flicker, then the real order
+          rolling = true; box.classList.add('rolling');
+          for (let k = 0; k < 8; k++) { draw(safeShuffle(tableLetters(w.d.count))); await new Promise((r) => setTimeout(r, 70 + k * 15)); }
+          box.classList.remove('rolling'); rolling = false;
+        }
+        w.d.order = final; draw(final); saveBoard();
+      };
+      draw(w.d.order && w.d.order.length === w.d.count ? w.d.order : tableLetters(w.d.count));
+    },
+    settings(w, pop) {
+      pop.appendChild(el('h3', {}, 'Group order'));
+      pop.appendChild(el('label', { class: 'f', for: 'ordTitle' }, 'Title'));
+      const t = el('input', { type: 'text', id: 'ordTitle', maxlength: '40' }); t.value = w.d.title || 'Group Order';
+      t.addEventListener('change', () => { w.d.title = t.value.trim() || 'Group Order'; remount(w); saveBoard(); });
+      pop.appendChild(t);
+      pop.appendChild(el('label', { class: 'f' }, 'How many tables'));
+      const r = el('div', { class: 'row' });
+      [4, 5, 6, 7, 8, 9, 10].forEach((n) => {
+        const b = el('button', { class: 'small-btn', 'aria-pressed': String(w.d.count === n) }, 'A–' + tableLetters(n)[n - 1]);
+        b.onclick = () => { w.d.count = n; w.d.order = tableLetters(n); remount(w); saveBoard(); r.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
+        r.appendChild(b);
+      });
+      pop.appendChild(r);
+      themeSection(w, pop);
+    }
+  },
   // ---------------- YOUTUBE VIDEO ----------------
   video: {
     title: 'Video', size: [.46, .5],
@@ -1845,6 +1898,22 @@ const TYPES = {
   }
 };
 
+// ---------- Group order helpers ----------
+/** Letter orders that must NEVER appear next to each other (read left to right). Add more here, in capitals. */
+const NEVER_SPELL = ['FAG'];
+const tableLetters = (n) => 'ABCDEFGHIJKL'.slice(0, n).split('');
+const reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const badOrder = (order) => NEVER_SPELL.some((word) => order.join('').includes(word));
+/** Shuffles the letters, and shuffles again if the result spells a blocked word. */
+function safeShuffle(letters) {
+  let order;
+  do {
+    order = letters.slice();
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  } while (badOrder(order));
+  return order;
+}
+
 /** Reads a YouTube link → { id, start (seconds) }, or null. Works with youtube.com/watch?v=, youtu.be/, /shorts/, /embed/, /live/. */
 function youTubeId(text) {
   const t = String(text || '').trim();
@@ -1873,7 +1942,7 @@ const THEMES = [
   ['#065f46', '#ffffff', '#fde68a'], ['#1e3a8a', '#ffffff', '#fb923c'], ['#111827', '#ffffff', '#fbbf24'], ['#111827', '#ffffff', '#4ade80'], ['#111827', '#ffffff', '#818cf8'],
   ['#241f45', '#f1edff', '#5eead4'], ['#120f28', '#f1edff', '#ffb03b']
 ];
-const THEMED_TYPES = ['text', 'timer', 'stopwatch', 'clock', 'date', 'poll', 'groups'];
+const THEMED_TYPES = ['text', 'timer', 'stopwatch', 'clock', 'date', 'poll', 'groups', 'order'];
 /** Puts a widget's theme colors on its body (or clears them for the normal Twilight look). */
 function applyTheme(w, body) {
   const t = THEMED_TYPES.includes(w.type) && THEMES[w.d.theme - 1];
