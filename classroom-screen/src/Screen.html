@@ -1289,8 +1289,9 @@ async function usePicture(file, target) {
       toast('Saving background…');
       const p = page(), id = await storePicture(file, 1920);
       p.bg = { type: 'pic', id };
+      state.settings.backgrounds = [id].concat(myBackgrounds().filter((v) => v !== id)); saveSettings();
       if (page() === p) renderBoard();
-      saveBoard(); toast('Background saved.');
+      saveBoard(); toast('Background saved. It\'s also in 🎨 → My backgrounds for other screens.');
       return;
     }
     const w = target && target.type === 'pic' ? target : addWidget('pic');
@@ -2172,14 +2173,20 @@ $('pageDel').onclick = () => {
 // Ocean photos: real Pacific / Northern California photos, added only after Mr. Avila approves
 // them on a numbered contact sheet. Each: { id, name, url (the photo), credit (photographer + license) }.
 const OCEAN_PHOTOS = [];
+/** Picture ids of every uploaded background (newest first). Older uploads are found in the decks. */
+function myBackgrounds() {
+  const list = (state.settings.backgrounds || []).slice();
+  Object.values(state.decks).forEach((d) => d.pages.forEach((pg) => { if (pg.bg.type === 'pic' && !list.includes(pg.bg.id) && !(state.settings.bgHidden || []).includes(pg.bg.id)) list.push(pg.bg.id); }));
+  return list;
+}
 const oceanPhoto = (id) => OCEAN_PHOTOS.find((o) => o.id === id);
 function openBackground(anchor, tab) {
   openPop(anchor, (pop) => {
     const p = page();
-    tab = tab || (p.bg.type === 'photo' ? 'photos' : 'colors');
+    tab = tab || (p.bg.type === 'color' ? 'colors' : 'photos');
     pop.appendChild(el('h3', {}, 'Background (this screen)'));
     const tabs = el('div', { class: 'bg-tabs', role: 'group', 'aria-label': 'Kind of background' });
-    [['colors', 'Solid colors'], ['photos', 'Ocean photos']].forEach(([k, label]) => {
+    [['colors', 'Solid colors'], ['photos', 'My backgrounds']].forEach(([k, label]) => {
       const b = el('button', { 'aria-pressed': String(tab === k) }, label);
       b.onclick = () => openBackground(anchor, k);
       tabs.appendChild(b);
@@ -2187,25 +2194,32 @@ function openBackground(anchor, tab) {
     pop.appendChild(tabs);
     if (tab === 'colors') {
       pop.appendChild(swatches(BG_COLORS.map((c) => c[0]), p.bg.type === 'color' ? p.bg.value : null, (c) => { p.bg = { type: 'color', value: c }; renderBoard(); saveBoard(); }));
-      pop.appendChild(el('label', { class: 'f' }, 'My picture'));
-      const up = el('button', { class: 'small-btn go' }, '🖼 Upload a picture…');
-      up.onclick = () => { closePop(); chooseFile('bg'); };
-      pop.appendChild(up);
       return;
     }
-    if (!OCEAN_PHOTOS.length) {
-      pop.appendChild(el('p', { class: 'hint' }, 'Coming soon: real kelp forest, tide pool and Pacific coast photos, picked by you from a numbered contact sheet.'));
-      return;
-    }
+    // My backgrounds: every picture uploaded as a background, ready to use on any screen.
+    const up = el('button', { class: 'small-btn go' }, '🖼 Upload a picture…');
+    up.onclick = () => { closePop(); chooseFile('bg'); };
+    pop.appendChild(up);
+    const lib = myBackgrounds();
+    if (!lib.length) { pop.appendChild(el('p', { class: 'hint' }, 'Pictures you upload as backgrounds are kept here, so you can use them on any screen.')); return; }
+    pop.appendChild(el('p', { class: 'hint' }, 'Click a picture to use it on this screen. ✕ takes it off this list.'));
     const grid = el('div', { class: 'photo-grid' });
-    OCEAN_PHOTOS.forEach((o) => {
-      const b = el('button', { 'aria-pressed': String(p.bg.type === 'photo' && p.bg.id === o.id), 'aria-label': o.name, title: o.name });
-      b.style.backgroundImage = 'url("' + o.url + '")';
-      b.onclick = () => { p.bg = { type: 'photo', id: o.id }; renderBoard(); saveBoard(); grid.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
+    lib.forEach((id) => {
+      const b = el('button', { 'aria-pressed': String(p.bg.type === 'pic' && p.bg.id === id), 'aria-label': 'Use this background' });
+      b.style.position = 'relative';
+      picSrc(id).then((src) => { if (src) b.style.backgroundImage = 'url("' + src + '")'; });
+      b.onclick = (e) => {
+        if (e.target.closest('.x')) return;
+        p.bg = { type: 'pic', id }; renderBoard(); saveBoard();
+        grid.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      };
+      const x = el('span', { class: 'x', role: 'button', tabindex: '0', 'aria-label': 'Take off this list', title: 'Take off this list' }, '✕');
+      x.style.cssText = 'position:absolute;top:.2rem;right:.2rem;width:1.5rem;height:1.5rem;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center;font-size:.75rem';
+      x.onclick = () => { state.settings.backgrounds = myBackgrounds().filter((v) => v !== id); state.settings.bgHidden = (state.settings.bgHidden || []).concat(id); saveSettings(); b.remove(); };
+      b.appendChild(x);
       grid.appendChild(b);
     });
     pop.appendChild(grid);
-    pop.appendChild(el('p', { class: 'hint' }, 'Photo credits show in the bottom-left corner of the screen.'));
   });
 }
 // ---------- Settings (Home page, or ⋮ on a screen) ----------
