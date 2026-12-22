@@ -49,6 +49,7 @@ async def main():
                 await chooser.set_files(os.path.join(HERE, 'sample.png'))
             else:
                 await page.click(f'#dock [data-add="{t}"]')
+            await page.wait_for_timeout(150)          # QR / poll / video open their settings a moment later
             await page.keyboard.press('Escape')
             await page.wait_for_timeout(120)
         await page.wait_for_timeout(800)
