@@ -111,22 +111,23 @@ async def main():
         # --- timer
         await page.evaluate("(()=>{const w=page().widgets.find(w=>w.type=='timer');Object.assign(w,{x:.6,y:.62,w:.34,h:.34,z:120});renderBoard()})()"); await page.wait_for_timeout(300)
         tw = page.locator('#board .w', has=page.locator('.tm-clock .colon')).filter(has_not=page.locator('.tenth')).first
-        await tw.locator('[data-min="1"]').click()
+        check('presets are 5, 10, 15, 20 only', await tw.locator('[data-min]').all_inner_texts() == ['5', '10', '15', '20'], await tw.locator('[data-min]').all_inner_texts())
+        await tw.locator('[data-min="5"]').click()
         digits = lambda: tw.locator('.d').all_inner_texts()
-        check('timer preset 1 min', ''.join(await digits()) == '0100', await digits())
+        check('timer preset 5 min', ''.join(await digits()) == '0500', await digits())
         await tw.locator('.go').click(); await page.wait_for_timeout(1300)
         d = ''.join(await digits())
-        check('timer counts down', d in ('0059', '0058'), d)
+        check('timer counts down', d in ('0459', '0458'), d)
         check('running = mint class', 'running' in await tw.locator('.tm').get_attribute('class'))
         # go to a new page and back: still running
         await page.click('#pageAdd'); await page.wait_for_timeout(1200); await page.click('#pagePrev'); await page.wait_for_timeout(300)
         tw = page.locator('#board .w', has=page.locator('.tm-clock .colon')).filter(has_not=page.locator('.tenth')).first
         d2 = ''.join(await tw.locator('.d').all_inner_texts())
-        check('timer keeps running across pages', d2 in ('0058', '0057', '0056') and 'running' in await tw.locator('.tm').get_attribute('class'), d2)
+        check('timer keeps running across pages', d2 in ('0458', '0457', '0456') and 'running' in await tw.locator('.tm').get_attribute('class'), d2)
         # done: pause, set to 1 second
         await tw.locator('.go').click()
-        await tw.locator('[data-min="1"]').click()
-        await tw.locator('[data-step="-60"]').click()
+        await tw.locator('[data-min="5"]').click()
+        await tw.locator('[data-step="-600"]').click()
         d3 = ''.join(await tw.locator('.d').all_inner_texts())
         check('minimum is 1 second', d3 == '0001', d3)
         await tw.locator('.go').click(); await page.wait_for_timeout(1600)

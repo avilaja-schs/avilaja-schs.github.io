@@ -1118,7 +1118,7 @@ const TYPES = {
         '<div class="tm-side"><button class="tbtn go" aria-label="Start" title="Start / pause">▶</button>' +
         '<button class="tbtn reset" aria-label="Reset timer" title="Reset">↺</button></div></div>' +
         '<div class="tm-msg" aria-live="polite"></div>' +
-        '<div class="tm-row tm-pre">' + [1, 5, 10, 15, 20, 30].map((m) => '<button class="tbtn" data-min="' + m + '" title="' + m + ' minutes">' + m + '</button>').join('') + '</div></div>';
+        '<div class="tm-row tm-pre">' + [5, 10, 15, 20].map((m) => '<button class="tbtn" data-min="' + m + '" title="' + m + ' minutes">' + m + '</button>').join('') + '</div></div>';
       const tm = body.querySelector('.tm'), digits = body.querySelectorAll('.d'), go = body.querySelector('.go'), ring = body.querySelector('.ring .left');
       // The countdown lives in RT (not in the drawing), so it keeps going on another page or class.
       const rt = RT[w.id] || (RT[w.id] = { total: w.d.sec * 1000, left: w.d.sec * 1000, endAt: 0, tick: null, done: false, view: null });
