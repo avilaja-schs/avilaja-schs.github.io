@@ -68,6 +68,7 @@ async def main():
         await page.evaluate("page().widgets.forEach((w,i)=>{w.x=(i%5)*.2;w.y=Math.floor(i/5)*.33+.01;w.w=.18;w.h=.28;}); renderBoard()")
         await page.wait_for_timeout(300)
         # --- drag + resize the first clock
+        await page.evaluate("moveLayer(page().widgets[0], 'front')")   # clicking no longer brings a widget to the front
         clock = page.locator('#board .w').nth(0)
         box0 = await clock.bounding_box()
         await clock.hover()

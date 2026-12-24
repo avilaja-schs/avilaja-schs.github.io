@@ -158,7 +158,7 @@ body.on-home #home { display: grid; }
 .scr.add .thumb span { width: 2.6rem; height: 2.6rem; border-radius: 50%; background: #6d5df5; color: #fff; display: grid; place-items: center; font-size: 1.6rem; }
 .scr .cap { font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Thumbnail: a small drawing of the screen (each widget as a box with its icon / words). */
-.thumb { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: .6rem; overflow: hidden; background: var(--bg) center / cover no-repeat; container-type: inline-size; }
+.thumb { position: relative; isolation: isolate; width: 100%; aspect-ratio: 16 / 9; border-radius: .6rem; overflow: hidden; background: var(--bg) center / cover no-repeat; container-type: inline-size; }
 .thumb i { position: absolute; display: flex; align-items: center; justify-content: center; gap: .3em; overflow: hidden; border-radius: 4cqw; font: 700 4.4cqw/1.1 var(--name-font);
            font-style: normal; background: #120f28; color: #f1edff; border: 1px solid rgba(255,255,255,.12); padding: 0 .4em; text-align: center; white-space: nowrap; }
 .thumb i.light { background: #f6f3ff; color: #1e1b3a; }
@@ -303,6 +303,20 @@ body.present.show-controls #presentBar { opacity: 1; }
 .scr.drop-before .thumb { box-shadow: -5px 0 0 var(--accent); }
 .scr.drop-after .thumb { box-shadow: 5px 0 0 var(--accent); }
 .deck.drop-into { outline: 3px dashed var(--accent); outline-offset: -3px; }
+/* Spotlight */
+#spot { position: absolute; inset: 0; z-index: 8800; display: none; overflow: hidden; touch-action: none; }
+body.spot-on #spot { display: block; }
+#spotHole { position: absolute; border-radius: 50%; box-shadow: 0 0 0 200vmax rgba(0,0,0,var(--spot-dark, .82)); cursor: grab; touch-action: none;
+            outline: 3px solid rgba(255,255,255,.55); outline-offset: -3px; }
+#spotHole.square { border-radius: 1rem; }
+#spotHole:active { cursor: grabbing; }
+#spotSize { position: absolute; right: 10%; bottom: 10%; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); border: 3px solid #0f0c24; cursor: nwse-resize; touch-action: none; }
+#spotHole.square #spotSize { right: -6px; bottom: -6px; border-radius: 6px; }
+#spotBar { position: absolute; top: .6rem; left: 50%; transform: translateX(-50%); display: flex; gap: .3rem; background: rgba(21,18,48,.92);
+           border: 1px solid var(--line); border-radius: .8rem; padding: .3rem; }
+#spotBar .icon-btn { border: none; padding: 0 .7rem; }
+body.present.spot-on #presentBar { z-index: 8900; }
+body.spot-on #textbar, body.spot-on #linkbub { display: none !important; }
 /* YouTube video */
 .vid { position: absolute; inset: 0; border-radius: 1rem; overflow: hidden; background: #000; }
 .vid iframe { width: 100%; height: 100%; border: 0; display: block; }
@@ -549,7 +563,8 @@ body.pen-on #penbar { display: flex; }
     <div id="bgCredit" aria-label="Background photo credit"></div>
     <!-- Top corners: 🏠 Home + deck name (left), full screen + menu (right) -->
     <div class="corner" id="cornerL"><button class="icon-btn" id="homeBtn" title="Home: all your folders and decks (H)" aria-label="Home">🏠</button><span id="deckName"></span></div>
-    <div class="corner" id="cornerR"><button class="icon-btn present-btn" id="presentBtn" title="Present: hide the tools so students only see your screen (Esc to stop)">▶ Present</button>
+    <div class="corner" id="cornerR"><!-- (Jaime, Dec 23: no Present button, just full screen. Present mode is still in the code: setPresent(true).) -->
+      <button class="icon-btn present-btn hidden" id="presentBtn" title="Present: hide the tools so students only see your screen (Esc to stop)">▶ Present</button>
       <button class="icon-btn" id="fullBtn" title="Full screen" aria-label="Full screen">⛶</button>
       <button class="icon-btn" id="menuBtn" title="More" aria-label="More options">⋮</button></div>
 
@@ -582,15 +597,27 @@ body.pen-on #penbar { display: flex; }
       <button data-add="groups"><span class="i">🧪</span>Groups</button>
       <button data-add="order" title="Random group / table order"><span class="i">🔀</span>Order</button>
       <button data-add="video" title="YouTube video"><span class="i">▶️</span>Video</button>
+      <button data-tool="mine" title="⭐ My widgets: ones you saved"><span class="i">⭐</span>Saved</button>
       <span class="sep"></span>
+      <button data-tool="spot" title="Spotlight: highlight one part of the screen (S)"><span class="i">🔦</span>Spotlight</button>
       <button data-tool="hidedock" title="Hide this bar (D)"><span class="i">⌄</span>Hide</button>
     </nav>
     <button class="icon-btn" id="dockShow" title="Show the tools bar (D)">⌃ Tools</button>
 
+    <!-- Spotlight: darkens everything except a circle (or square) you can drag and resize -->
+    <div id="spot" aria-hidden="true">
+      <div id="spotHole" role="img" aria-label="Spotlight"><div id="spotSize" title="Drag to resize"></div></div>
+      <div id="spotBar" role="toolbar" aria-label="Spotlight">
+        <button class="icon-btn" id="spotShape" title="Circle or square">⬜ Square</button>
+        <button class="icon-btn" id="spotDark" title="How dark the rest of the screen is">🌑 Darker</button>
+        <button class="icon-btn" id="spotClose" title="Close the spotlight (Esc)">✕ Close</button>
+      </div>
+    </div>
     <!-- Present mode: small controls that appear when you move the mouse -->
     <div id="presentBar" role="group" aria-label="Presenting">
       <button class="icon-btn" id="pvPrev" aria-label="Previous screen">‹</button><span id="pvNum"></span>
       <button class="icon-btn" id="pvNext" aria-label="Next screen">›</button>
+      <button class="icon-btn" id="pvSpot" title="Spotlight (S)">🔦</button>
       <button class="icon-btn" id="pvExit" title="Stop presenting (Esc)">✕ Stop presenting</button>
     </div>
     <!-- Pages -->
@@ -890,6 +917,7 @@ window.addEventListener('beforeunload', (e) => {
 const onHome = () => document.body.classList.contains('on-home');
 function showHome() {
   if (presenting()) setPresent(false);
+  spotToggle(false);
   closePop(); penOff(); clearInk(); select(null);
   flushSaves();
   document.body.classList.add('on-home');
@@ -1284,6 +1312,7 @@ $('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
   const item = (label, run) => { const b = el('button', {}, label); b.onclick = () => run(b); list.appendChild(b); return b; };
   item('✏️ Pen (P)', () => { closePop(); penToggle(true); });
   item('🎨 Background', () => { closePop(); setTimeout(() => openBackground($('menuBtn')), 0); });
+  if (store.get(COPY_KEY, null)) item('📋 Paste ' + ((TYPES[store.get(COPY_KEY).type] || {}).title || 'widget') + ' (Ctrl+V)', () => { closePop(); pasteWidget(); });
   item('⧉ Duplicate this screen', () => {
     const b = board(), copy = clone(page());
     copy.widgets.forEach((w) => (w.id = uid()));
@@ -1423,7 +1452,29 @@ function topZ() { return page().widgets.reduce((m, w) => Math.max(m, w.z || 1), 
 function select(w) {
   selectedId = w ? w.id : null;
   document.querySelectorAll('#board .w').forEach((n) => n.classList.toggle('sel', n.dataset.id === selectedId));
-  if (w && (w.z || 1) < topZ()) { w.z = topZ() + 1; const n = nodeOf(w); if (n) n.style.zIndex = w.z; saveBoard(); }
+}
+
+// ---------- Layers: move a widget in front of / behind the others ----------
+/** step: +1 forward, -1 back, 'front', 'back'. */
+function moveLayer(w, step) {
+  const list = page().widgets.slice().sort((a, b) => (a.z || 1) - (b.z || 1));
+  const i = list.indexOf(w);
+  list.splice(i, 1);
+  const to = step === 'front' ? list.length : step === 'back' ? 0 : clamp(i + step, 0, list.length);
+  list.splice(to, 0, w);
+  list.forEach((v, k) => { v.z = k + 1; const n = nodeOf(v); if (n) n.style.zIndex = v.z; });
+  saveBoard();
+  return to === i;   // true = it didn't move (already at the front / back)
+}
+function layerSection(w, pop) {
+  pop.appendChild(el('label', { class: 'f' }, 'In front or behind'));
+  const r = el('div', { class: 'row' });
+  [['⏫ To front', 'front', 'It\'s already in front.'], ['⬆ Forward', 1, 'It\'s already in front.'], ['⬇ Back', -1, 'It\'s already at the back.'], ['⏬ To back', 'back', 'It\'s already at the back.']].forEach(([label, step, msg]) => {
+    const b = el('button', { class: 'small-btn' }, label);
+    b.onclick = () => { if (moveLayer(w, step)) toast(msg); };
+    r.appendChild(b);
+  });
+  pop.appendChild(r);
 }
 
 /** Adds a new widget in the middle of the board (a little lower each time, so they don't stack exactly). */
@@ -1470,6 +1521,7 @@ $('board').addEventListener('pointerdown', (e) => {
   const r = $('board').getBoundingClientRect();
   gesture = { w, node, mode: grip ? 'move' : 'size', sx: e.clientX, sy: e.clientY, x: w.x, y: w.y, ww: w.w, hh: w.h, bw: r.width, bh: r.height, moved: false };
   node.setPointerCapture && (e.target.setPointerCapture(e.pointerId));
+  node.style.zIndex = 7000;            // shown above everything while you drag it (its saved layer doesn't change)
   document.body.classList.add('moving');
 });
 $('board').addEventListener('pointermove', (e) => {
@@ -1488,6 +1540,7 @@ $('board').addEventListener('pointermove', (e) => {
 });
 function endGesture() {
   if (!gesture) return;
+  gesture.node.style.zIndex = gesture.w.z || 1;
   if (gesture.moved) saveBoard();
   gesture = null;
   document.body.classList.remove('moving');
@@ -1535,7 +1588,89 @@ document.addEventListener('pointerdown', (e) => {
   if (e.target.closest('#pop') || (popAnchor && popAnchor.contains(e.target))) return;
   closePop();
 });
-function openSettings(w, anchor) { const T = TYPES[w.type]; if (T.settings) openPop(anchor, (pop) => T.settings(w, pop)); }
+function openSettings(w, anchor) { const T = TYPES[w.type]; if (T.settings) openPop(anchor, (pop) => { T.settings(w, pop); copySection(w, pop); layerSection(w, pop); }); }
+
+// ---------- Copy, paste and ⭐ My widgets ----------
+// The copied widget is kept on this computer (so it can be pasted on any screen or deck, even after a reload).
+// ⭐ My widgets are kept in your Sheet (settings.myWidgets), so they're on every computer.
+const COPY_KEY = 'clipWidget';
+/** A fresh copy of a widget (new id, not locked, no running timer, no open poll). */
+function widgetCopy(w) {
+  const c = clone({ type: w.type, x: w.x, y: w.y, w: w.w, h: w.h, d: w.d });
+  c.id = uid(); c.z = 1;
+  if (c.type === 'poll') { c.d.live = false; c.d.pollId = ''; }
+  delete c.d.busy;
+  return c;
+}
+/** Puts a copied widget on the screen showing now (a little down and to the right of where it was). */
+function placeCopy(c, offset) {
+  const w = widgetCopy(c);
+  if (offset) { w.x = clamp(w.x + .03, 0, 1 - w.w); w.y = clamp(w.y + .04, 0, 1 - w.h); }
+  w.x = clamp(w.x, 0, Math.max(0, 1 - w.w)); w.y = clamp(w.y, 0, Math.max(0, 1 - w.h));
+  w.z = topZ() + 1;
+  page().widgets.push(w);
+  $('board').appendChild(buildWidget(w));
+  select(w); saveBoard();
+  return w;
+}
+function pasteWidget() {
+  const c = store.get(COPY_KEY, null);
+  if (!c || !TYPES[c.type]) { toast('Nothing copied yet. Use ⚙ → 📋 Copy on a widget first.'); return; }
+  placeCopy(c, page().widgets.some((v) => Math.abs(v.x - c.x) < .01 && Math.abs(v.y - c.y) < .01));
+  toast(TYPES[c.type].title + ' pasted.');
+}
+function copySection(w, pop) {
+  pop.appendChild(el('label', { class: 'f' }, 'Copy'));
+  const r = el('div', { class: 'row' });
+  const here = el('button', { class: 'small-btn' }, '⧉ Make a copy here');
+  here.onclick = () => { closePop(); placeCopy(w, true); toast('Copy made.'); };
+  const cp = el('button', { class: 'small-btn' }, '📋 Copy');
+  cp.title = 'Then go to any screen and press Ctrl+V (or ⋮ → Paste)';
+  cp.onclick = () => { store.set(COPY_KEY, widgetCopy(w)); closePop(); toast('Copied. Go to any screen and press Ctrl+V (or ⋮ → Paste).'); };
+  const save = el('button', { class: 'small-btn' }, '⭐ Save to My widgets');
+  save.onclick = () => openPop(anchorOf(w), (p2) => {
+    p2.appendChild(el('h3', {}, 'Save to ⭐ My widgets'));
+    p2.appendChild(el('p', { class: 'hint' }, 'Add it to any screen later with ⭐ Saved in the tools bar.'));
+    nameForm(p2, 'Name (e.g. Mint 10-minute timer)', defaultWidgetName(w), (v) => {
+      state.settings.myWidgets = (state.settings.myWidgets || []).concat({ id: newId('m'), name: v, w: widgetCopy(w) });
+      saveSettings(); closePop(); toast('Saved "' + v + '" to ⭐ My widgets.');
+    });
+  });
+  r.append(here, cp, save);
+  pop.appendChild(r);
+}
+const anchorOf = (w) => (nodeOf(w) && (nodeOf(w).querySelector('.gear') || nodeOf(w))) || $('menuBtn');
+function defaultWidgetName(w) {
+  const d = w.d || {};
+  if (w.type === 'timer') return pad2(Math.floor(d.sec / 60)) + ':' + pad2(d.sec % 60) + ' timer';
+  if (w.type === 'text') return ((new DOMParser().parseFromString(d.html || '', 'text/html').body.textContent || '').trim().slice(0, 30)) || 'Text box';
+  if (w.type === 'poll') return d.q || 'Poll';
+  if (w.type === 'symbol') return findSymbol(d.sym).label;
+  return TYPES[w.type].title;
+}
+/** ⭐ Saved (tools bar): your saved widgets. Click one to add it to this screen. */
+function openMyWidgets(anchor) {
+  openPop(anchor, (pop) => {
+    pop.appendChild(el('h3', {}, '⭐ My widgets'));
+    const list = state.settings.myWidgets || [];
+    if (!list.length) { pop.appendChild(el('p', { class: 'hint' }, 'Nothing saved yet. On a clock, timer, text box or anything you like: ⚙ → ⭐ Save to My widgets.')); return; }
+    const box = el('div', { class: 'menu-list' });
+    list.forEach((m) => {
+      const row = el('div', { class: 'fold-row' });
+      const add = el('button', { class: 'nav-btn', title: 'Add to this screen' }, '<span>' + esc((TYPES[m.w.type] || {}).title || '') + '</span>&nbsp;·&nbsp;<span class="nm">' + esc(m.name) + '</span>');
+      add.onclick = () => { closePop(); placeCopy(m.w, true); toast('Added "' + m.name + '".'); };
+      const del = el('button', { class: 'more', 'aria-label': 'Delete ' + m.name, title: 'Delete from My widgets' }, '✕');
+      del.onclick = () => {
+        if (!armed(del, '?')) return;
+        state.settings.myWidgets = (state.settings.myWidgets || []).filter((x) => x.id !== m.id);
+        saveSettings(); row.remove(); toast('Deleted "' + m.name + '".');
+      };
+      row.append(add, del);
+      box.appendChild(row);
+    });
+    pop.appendChild(box);
+  });
+}
 /** Swatch buttons. pick(color) runs on click. keepFocus = don't take the cursor out of a text box. */
 function swatches(colors, current, pick, keepFocus) {
   const row = document.createElement('div');
@@ -1634,7 +1769,10 @@ $('board').addEventListener('drop', (e) => {
 document.addEventListener('paste', (e) => {
   if (isTyping()) return;
   const item = Array.from((e.clipboardData && e.clipboardData.items) || []).find((it) => /^image\//.test(it.type));
-  if (!item) return;
+  if (!item) {
+    if (onHome() || !board() || !store.get(COPY_KEY, null)) return;
+    e.preventDefault(); pasteWidget(); return;
+  }
   e.preventDefault();
   const sel = page().widgets.find((w) => w.id === selectedId);
   usePicture(item.getAsFile(), sel && sel.type === 'pic' ? sel : null);
@@ -2521,6 +2659,57 @@ async function refreshGroups(quiet) {
   groupsBusy = false;
 }
 
+// ---------- Spotlight ----------
+// Everything goes dark except one circle (or square). Drag it to move, drag the mint dot to resize.
+// Its place and size are remembered (as a share of the screen), so it fits any projector.
+const spot = Object.assign({ x: .5, y: .45, r: .16, square: false, dark: .82 }, store.get('spot', {}));
+function drawSpot() {
+  const st = $('stage').getBoundingClientRect(), m = Math.min(st.width, st.height);
+  const size = spot.r * 2 * m, hole = $('spotHole');
+  hole.style.width = hole.style.height = size + 'px';
+  hole.style.left = (spot.x * st.width - size / 2) + 'px';
+  hole.style.top = (spot.y * st.height - size / 2) + 'px';
+  hole.classList.toggle('square', spot.square);
+  $('spot').style.setProperty('--spot-dark', spot.dark);
+  $('spotShape').textContent = spot.square ? '⚪ Circle' : '⬜ Square';
+  $('spotDark').textContent = spot.dark > .9 ? '🌗 Lighter' : '🌑 Darker';
+}
+function spotToggle(force) {
+  const on = force === undefined ? !document.body.classList.contains('spot-on') : force;
+  document.body.classList.toggle('spot-on', on);
+  document.querySelectorAll('[data-tool="spot"]').forEach((b) => b.setAttribute('aria-pressed', String(on)));
+  if (on) { closePop(); penOff(); hideTextbar(); hideLinkBubble(); select(null); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); drawSpot(); }
+}
+const spotOn = () => document.body.classList.contains('spot-on');
+let spotDrag = null;
+$('spot').addEventListener('pointerdown', (e) => {
+  const size = e.target.closest('#spotSize'), hole = e.target.closest('#spotHole');
+  if (!size && !hole) return;
+  e.preventDefault();
+  e.target.setPointerCapture(e.pointerId);
+  spotDrag = { mode: size ? 'size' : 'move', sx: e.clientX, sy: e.clientY, x: spot.x, y: spot.y, r: spot.r };
+});
+$('spot').addEventListener('pointermove', (e) => {
+  if (!spotDrag) return;
+  const st = $('stage').getBoundingClientRect(), m = Math.min(st.width, st.height);
+  if (spotDrag.mode === 'move') {
+    spot.x = clamp(spotDrag.x + (e.clientX - spotDrag.sx) / st.width, 0, 1);
+    spot.y = clamp(spotDrag.y + (e.clientY - spotDrag.sy) / st.height, 0, 1);
+  } else {
+    const d = ((e.clientX - spotDrag.sx) + (e.clientY - spotDrag.sy)) / 2;
+    spot.r = clamp(spotDrag.r + d / m, .05, .9);
+  }
+  drawSpot();
+});
+['pointerup', 'pointercancel'].forEach((ev) => $('spot').addEventListener(ev, () => { if (spotDrag) { spotDrag = null; store.set('spot', spot); } }));
+// Mouse wheel over the spotlight also resizes it.
+$('spot').addEventListener('wheel', (e) => { e.preventDefault(); spot.r = clamp(spot.r * (e.deltaY < 0 ? 1.08 : 1 / 1.08), .05, .9); drawSpot(); store.set('spot', spot); }, { passive: false });
+$('spotShape').onclick = () => { spot.square = !spot.square; drawSpot(); store.set('spot', spot); };
+$('spotDark').onclick = () => { spot.dark = spot.dark > .9 ? .82 : .96; drawSpot(); store.set('spot', spot); };
+$('spotClose').onclick = () => spotToggle(false);
+$('pvSpot').onclick = () => spotToggle();
+window.addEventListener('resize', () => { if (spotOn()) drawSpot(); });
+
 // ---------- Present mode ----------
 // Hides the tools bar, corner buttons and widget handles. ← → still change screens; Esc stops.
 let presentTimer = null;
@@ -2676,7 +2865,9 @@ $('dock').addEventListener('click', (e) => {
   const tool = e.target.closest('[data-tool]');
   if (!tool) return;
   if (tool.dataset.tool === 'pen') penToggle();
+  if (tool.dataset.tool === 'spot') spotToggle();
   if (tool.dataset.tool === 'bg') openBackground(tool);
+  if (tool.dataset.tool === 'mine') openMyWidgets(tool);
   if (tool.dataset.tool === 'hidedock') setDock(false);
 });
 function setDock(on) { document.body.classList.toggle('no-dock', !on); store.set('dock', on); }
@@ -2812,6 +3003,7 @@ function isTyping() {
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (spotOn()) { spotToggle(false); return; }
     if (presenting()) { setPresent(false); return; }
     if (!$('pop').classList.contains('hidden')) { closePop(); return; }
     if (document.body.classList.contains('pen-on')) { penOff(); return; }
@@ -2831,7 +3023,8 @@ document.addEventListener('keydown', (e) => {
   if (sel && (k === 'delete' || k === 'backspace')) { e.preventDefault(); removeWidget(sel); return; }
   if (k === 'arrowright' || k === 'pagedown') { e.preventDefault(); goPage(board().page + 1); showPresentControls(); }
   else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); goPage(board().page - 1); showPresentControls(); }
-  else if (presenting()) return;                 // while presenting, only ← → and Esc
+  else if (k === 's') spotToggle();
+  else if (presenting()) return;                 // while presenting, only ← → S (spotlight) and Esc
   else if (k === 'p') penToggle();
   else if (k === 'h') showHome();
   else if (k === 'd') setDock(document.body.classList.contains('no-dock'));
