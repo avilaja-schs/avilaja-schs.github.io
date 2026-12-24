@@ -82,7 +82,6 @@ document.addEventListener('DOMContentLoaded', () => {
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --side-w: 13.5rem;
   --dock-h: 4.6rem;
-  --pager-w: 14.5rem;   /* room kept for the page arrows at the bottom right */
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -167,12 +166,6 @@ body.on-home #home { display: grid; }
 .thumb i img { width: 100%; height: 100%; object-fit: cover; }
 .empty-home { color: var(--muted); padding: 2rem 0; }
 
-/* ---------- Top corners of a screen: Home, deck name, full screen, menu ---------- */
-.corner { position: absolute; top: .55rem; z-index: 8000; display: flex; gap: .35rem; align-items: center; }
-#cornerL { left: .55rem; }
-#cornerR { right: .55rem; }
-.corner .icon-btn { background: rgba(21,18,48,.9); border-color: var(--line); height: 2.6rem; min-width: 2.6rem; font-size: 1.15rem; }
-#deckName { background: rgba(21,18,48,.85); border-radius: .6rem; padding: .3rem .7rem; font-weight: 700; font-size: .9rem; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-list { display: flex; flex-direction: column; gap: .15rem; }
 .menu-list button, .menu-list a { display: flex; gap: .55rem; align-items: center; border: none; background: transparent; color: var(--ink); text-align: left; padding: .55rem .6rem; border-radius: .5rem; font-weight: 700; text-decoration: none; }
 .menu-list button:hover, .menu-list a:hover { background: rgba(255,255,255,.08); }
@@ -287,7 +280,7 @@ body.no-dock #bgCredit { bottom: .3rem; }
 .w-bar .lock { min-width: 2rem; }
 /* Present mode: only the screen's content shows */
 .present-btn { font-weight: 800; padding: 0 .8rem; background: var(--accent) !important; color: var(--accent-ink); border-color: var(--accent) !important; font-size: .95rem !important; }
-body.present #dock, body.present #dockShow, body.present #cornerL, body.present #cornerR, body.present #pager,
+body.present #bottombar, body.present #dockShow,
 body.present .w-bar, body.present .w-resize, body.present #textbar { display: none !important; }
 body.present .w.sel .w-body { outline: none; }
 body.present #board { bottom: 0; }
@@ -458,26 +451,53 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 .lab-map .wall .door { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); font-size: .75em; padding: 0 .5em; border: 2px dashed rgba(255,255,255,.45); border-radius: .4em; line-height: 1.4; }
 .grp-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); font-weight: 700; padding: 1rem; font-size: max(13px, min(5cqh, 2.6cqw)); }
 
-/* ---------- Dock (bottom) ---------- */
-#dock { position: absolute; left: calc((100% - var(--pager-w)) / 2); bottom: .3rem; transform: translateX(-50%); max-width: calc(100% - var(--pager-w) - 1rem) !important; z-index: 8000; display: flex; align-items: flex-end; gap: .15rem;
-        background: rgba(21,18,48,.94); border: 1px solid var(--line); border-radius: 1rem; padding: .35rem .45rem; box-shadow: 0 6px 20px rgba(0,0,0,.4); max-width: calc(100% - 1rem); overflow-x: auto; }
-#dock button { display: flex; flex-direction: column; align-items: center; gap: .1rem; border: none; background: transparent; border-radius: .6rem;
-               padding: .3rem .35rem; min-width: 3.3rem; font-size: .7rem; white-space: nowrap; font-weight: 700; color: var(--ink); }
-#dock button .i { font-size: 1.45rem; line-height: 1.1; }
-#dock button:hover { background: rgba(255,255,255,.08); }
-#dock button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-#dock .sep { width: 1px; align-self: stretch; background: var(--line); margin: .2rem .15rem; }
-#dockShow { position: absolute; bottom: .6rem; left: 50%; transform: translateX(-50%); z-index: 8000; }
-body.no-dock #dock { display: none; }
+/* ---------- Bottom bar (Jaime, Dec 23: everything in one bar at the bottom) ----------
+   Left: where you are (🏠 Home, deck + screen name).  Middle: tools to add to the screen.
+   Right: this deck's screens (‹ n / N ›, add, delete), then Full screen and ⋮ More. */
+#bottombar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--dock-h); z-index: 8000; display: flex; align-items: center; gap: .2rem;
+             padding: .3rem .45rem; background: rgba(21,18,48,.97); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(0,0,0,.3); }
+#dock { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: safe center; gap: .05rem; overflow-x: auto; scrollbar-width: thin; }
+.bar-group { flex: none; display: flex; align-items: center; gap: .05rem; }
+#bottombar .sep { flex: none; width: 1px; align-self: stretch; background: var(--line); margin: .35rem .2rem; }
+/* Every bar button: picture on top, word underneath (same look as the tools) */
+#bottombar .tb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; border: none; background: transparent; border-radius: .6rem;
+                 padding: .3rem .18rem; min-width: 2.95rem; height: 3.7rem; font-size: .68rem; white-space: nowrap; font-weight: 700; color: var(--ink); }
+#bottombar .tb .i { font-size: 1.4rem; line-height: 1.1; }
+#bottombar .tb:hover { background: rgba(255,255,255,.08); }
+#bottombar .tb[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+#bottombar .tb:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
+/* Deck + screen name */
+#whereAmI { display: flex; flex-direction: column; justify-content: center; max-width: 8rem; min-width: 0; padding: 0 .35rem; line-height: 1.2; }
+#deckName { font-weight: 800; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#screenName { color: var(--muted); font-size: .72rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Screens in this deck */
+#pager .arrow { border: none; background: transparent; color: var(--ink); font-size: 1.7rem; font-weight: 800; width: 2.2rem; height: 3.7rem; border-radius: .6rem; padding: 0; }
+#pager .arrow:hover { background: rgba(255,255,255,.08); }
+#pager .arrow:disabled { opacity: .3; }
+#pageNumBox { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+#pageNum { font-weight: 800; font-size: 1.05rem; min-width: 3.2rem; text-align: center; white-space: nowrap; }
+#pageNumBox small { color: var(--muted); font-size: .68rem; font-weight: 700; }
+#pageDel.armed { color: var(--danger); background: rgba(255,180,168,.12); }
+/* Tools hidden (D): a small button brings the bar back */
+#dockShow { position: absolute; bottom: .5rem; right: .5rem; z-index: 8000; background: rgba(21,18,48,.9); }
+body.no-dock #bottombar { display: none; }
 body.no-dock #board { bottom: 0; }
 body:not(.no-dock) #dockShow { display: none; }
-
-/* ---------- Page arrows (bottom right) ---------- */
-#pager { position: absolute; right: .6rem; bottom: .55rem; z-index: 8000; display: flex; align-items: center; gap: .25rem;
-         background: rgba(21,18,48,.94); border: 1px solid var(--line); border-radius: .8rem; padding: .25rem; }
-#pager .icon-btn { border: none; }
-#pageNum { font-weight: 800; min-width: 3.4rem; text-align: center; }
-#pageDel.armed { color: var(--danger); }
+/* Laptop-size screens: slightly smaller bar buttons so everything fits on one line */
+@media (max-width: 1440px) {
+  #bottombar .tb { min-width: 2.6rem; font-size: .62rem; padding: .3rem .12rem; }
+  #bottombar .tb .i { font-size: 1.25rem; }
+  #pager .arrow { width: 1.8rem; }
+  #whereAmI { max-width: 6.5rem; }
+}
+@media (max-width: 1320px) {
+  #bottombar { gap: 0; padding: .3rem .25rem; }
+  #bottombar .tb { min-width: 2.3rem; font-size: .58rem; padding: .3rem .1rem; }
+  #bottombar .sep { margin: .35rem .12rem; }
+  #whereAmI { max-width: 5.8rem; padding: 0 .2rem; }
+  #pager .arrow { width: 1.5rem; }
+  #pageNum { min-width: 2.6rem; font-size: .95rem; }
+}
 
 /* ---------- Pop-up panel (settings for a widget, background, etc.) ---------- */
 #pop { position: fixed; z-index: 9900; width: min(22rem, calc(100vw - 1rem)); max-height: calc(100vh - 1rem); overflow: auto; background: var(--panel); color: var(--ink);
@@ -511,7 +531,7 @@ body.pen-on #penbar { display: flex; }
 #penbar .size[aria-pressed="true"], #penbar .tool-on { background: rgba(255,255,255,.16); border-color: var(--ink); }
 
 /* ---------- Messages ---------- */
-#toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 9950; max-width: calc(100% - 2rem); display: flex; align-items: center; gap: .7rem;
+#toast { position: fixed; left: 50%; bottom: calc(var(--dock-h) + .8rem); transform: translateX(-50%); z-index: 9950; max-width: calc(100% - 2rem); display: flex; align-items: center; gap: .7rem;
          background: var(--ink); color: var(--bg-deep); padding: .6rem 1rem; border-radius: .7rem; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,.4);
          opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: 1; pointer-events: auto; }
@@ -520,17 +540,21 @@ body.pen-on #penbar { display: flex; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 /* Phones and narrow windows: Home's folders go on top; the page arrows sit above the tools bar. */
 @media (max-width: 700px) {
-  :root { --pager-w: 0rem; }
+  :root { --dock-h: 8.1rem; }
   #home { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .home-nav { border-right: none; border-bottom: 1px solid var(--line); max-height: 40vh; }
   .home-main { padding: 1rem; }
   .hello .blob1, .hello .blob2 { opacity: .35; }
   .deck-screens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #dock { left: .3rem; right: .3rem; transform: none; max-width: none !important; }
-  #dock button { min-width: 3rem; }
-  #pager { bottom: calc(var(--dock-h) + .4rem); }
-  body.no-dock #pager { bottom: .55rem; }
-  #deckName { display: none; }
+  /* Two rows: Home + screens on top, tools underneath (scroll sideways) */
+  #bottombar { flex-wrap: wrap; align-content: center; justify-content: space-between; row-gap: .1rem; }
+  #dock { order: 5; flex-basis: 100%; justify-content: flex-start; }
+  #bottombar > .sep, #whereAmI { display: none; }
+  /* top row: pictures only (hover/long-press shows the name) */
+  #bottombar .bar-group .tb { font-size: 0; min-width: 2.25rem; height: 3.1rem; padding: .2rem .1rem; }
+  #bottombar .bar-group .tb .i { font-size: 1.3rem; }
+  #pageNumBox small { display: none; }
+  #dock .tb { min-width: 3.1rem; font-size: .62rem; }
 }
 </style>
 </head>
@@ -567,12 +591,6 @@ body.pen-on #penbar { display: flex; }
     <div id="board" aria-label="Classroom screen board"></div>
     <canvas id="ink" aria-hidden="true"></canvas>
     <div id="bgCredit" aria-label="Background photo credit"></div>
-    <!-- Top corners: 🏠 Home + deck name (left), full screen + menu (right) -->
-    <div class="corner" id="cornerL"><button class="icon-btn" id="homeBtn" title="Home: all your folders and decks (H)" aria-label="Home">🏠</button><span id="deckName"></span></div>
-    <div class="corner" id="cornerR"><!-- (Jaime, Dec 23: no Present button, just full screen. Present mode is still in the code: setPresent(true).) -->
-      <button class="icon-btn present-btn hidden" id="presentBtn" title="Present: hide the tools so students only see your screen (Esc to stop)">▶ Present</button>
-      <button class="icon-btn" id="fullBtn" title="Full screen" aria-label="Full screen">⛶</button>
-      <button class="icon-btn" id="menuBtn" title="More" aria-label="More options">⋮</button></div>
 
     <!-- Pen toolbar (shows while the pen is on) -->
     <div id="penbar" role="toolbar" aria-label="Pen">
@@ -586,29 +604,50 @@ body.pen-on #penbar { display: flex; }
       <button class="small-btn go" id="penDone">Done (Esc)</button>
     </div>
 
-    <!-- Dock: add widgets -->
-    <nav id="dock" aria-label="Add to the screen">
-      <button data-tool="pen" title="Draw on the screen (P)"><span class="i">✏️</span>Pen</button>
-      <button data-tool="bg" title="Background"><span class="i">🎨</span>Background</button>
+    <!-- ===== Bottom bar: where you are | tools | screens + show ===== -->
+    <div id="bottombar">
+      <div class="bar-group" id="barLeft" role="group" aria-label="Where you are">
+        <button class="tb" id="homeBtn" title="Home: all your folders and decks (H)"><span class="i">🏠</span>Home</button>
+        <div id="whereAmI" title="This deck (and this screen's name)"><span id="deckName"></span><span id="screenName"></span></div>
+      </div>
       <span class="sep"></span>
-      <button data-add="text"><span class="i">🅰️</span>Text</button>
-      <button data-add="pic"><span class="i">🖼️</span>Picture</button>
-      <button data-add="timer"><span class="i">⏳</span>Timer</button>
-      <button data-add="stopwatch"><span class="i">⏱️</span>Stopwatch</button>
-      <button data-add="clock"><span class="i">🕒</span>Clock</button>
-      <button data-add="date"><span class="i">📅</span>Date</button>
-      <button data-add="symbol" title="Work symbol"><span class="i">👥</span>Symbol</button>
-      <button data-add="qr"><span class="i">🔳</span>QR code</button>
-      <button data-add="poll"><span class="i">📊</span>Poll</button>
-      <button data-add="groups"><span class="i">🧪</span>Groups</button>
-      <button data-add="order" title="Random group / table order"><span class="i">🔀</span>Order</button>
-      <button data-add="video" title="YouTube video"><span class="i">▶️</span>Video</button>
-      <button data-tool="mine" title="⭐ My widgets: ones you saved"><span class="i">⭐</span>Saved</button>
+      <nav id="dock" aria-label="Add to the screen">
+        <button class="tb" data-tool="pen" title="Draw on the screen (P)"><span class="i">✏️</span>Pen</button>
+        <button class="tb" data-tool="bg" title="Background"><span class="i">🎨</span>Background</button>
+        <span class="sep"></span>
+        <button class="tb" data-add="text"><span class="i">🅰️</span>Text</button>
+        <button class="tb" data-add="pic"><span class="i">🖼️</span>Picture</button>
+        <button class="tb" data-add="timer"><span class="i">⏳</span>Timer</button>
+        <button class="tb" data-add="stopwatch"><span class="i">⏱️</span>Stopwatch</button>
+        <button class="tb" data-add="clock"><span class="i">🕒</span>Clock</button>
+        <button class="tb" data-add="date"><span class="i">📅</span>Date</button>
+        <button class="tb" data-add="symbol" title="Work symbol"><span class="i">👥</span>Symbol</button>
+        <button class="tb" data-add="qr"><span class="i">🔳</span>QR code</button>
+        <button class="tb" data-add="poll"><span class="i">📊</span>Poll</button>
+        <button class="tb" data-add="groups"><span class="i">🧪</span>Groups</button>
+        <button class="tb" data-add="order" title="Random group / table order"><span class="i">🔀</span>Order</button>
+        <button class="tb" data-add="video" title="YouTube video"><span class="i">▶️</span>Video</button>
+        <button class="tb" data-tool="mine" title="⭐ My widgets: ones you saved"><span class="i">⭐</span>Saved</button>
+      </nav>
       <span class="sep"></span>
-      <button data-tool="spot" title="Spotlight: highlight one part of the screen (S)"><span class="i">🔦</span>Spotlight</button>
-      <button data-tool="hidedock" title="Hide this bar (D)"><span class="i">⌄</span>Hide</button>
-    </nav>
-    <button class="icon-btn" id="dockShow" title="Show the tools bar (D)">⌃ Tools</button>
+      <div class="bar-group" id="pager" role="group" aria-label="Screens in this deck">
+        <button class="arrow" id="pagePrev" aria-label="Previous screen" title="Previous screen (←)">‹</button>
+        <span id="pageNumBox"><span id="pageNum" aria-live="polite" title="Screen number in this deck">1 / 1</span><small>Screen</small></span>
+        <button class="arrow" id="pageNext" aria-label="Next screen" title="Next screen (→)">›</button>
+        <button class="tb" id="pageAdd" title="Add a new screen to this deck"><span class="i">＋</span>Add</button>
+        <button class="tb" id="pageDel" title="Delete this screen (tap twice)"><span class="i">🗑</span>Delete</button>
+      </div>
+      <span class="sep"></span>
+      <div class="bar-group" id="barRight" role="group" aria-label="Show">
+        <!-- (Jaime, Dec 23: no Present button, just full screen. Present mode is still in the code: setPresent(true).) -->
+        <button class="tb present-btn hidden" id="presentBtn" title="Present: hide the tools so students only see your screen (Esc to stop)"><span class="i">▶</span>Present</button>
+        <button class="tb" data-tool="spot" title="Spotlight: highlight one part of the screen (S)"><span class="i">🔦</span>Spotlight</button>
+        <button class="tb" id="fullBtn" title="Full screen"><span class="i">⛶</span>Full screen</button>
+        <button class="tb" data-tool="hidedock" title="Hide this bar (D). Bring it back with D or the ⌃ button."><span class="i">⌄</span>Hide</button>
+        <button class="tb" id="menuBtn" title="More: pen, background, name / copy / move this screen, settings"><span class="i">⋮</span>More</button>
+      </div>
+    </div>
+    <button class="icon-btn" id="dockShow" title="Show the bottom bar (D)">⌃ Show bar</button>
 
     <!-- Spotlight: darkens everything except a circle (or square) you can drag and resize -->
     <div id="spot" aria-hidden="true">
@@ -627,13 +666,6 @@ body.pen-on #penbar { display: flex; }
       <button class="icon-btn" id="pvExit" title="Stop presenting (Esc)">✕ Stop presenting</button>
     </div>
     <!-- Pages -->
-    <div id="pager" role="group" aria-label="Screens in this deck">
-      <button class="icon-btn" id="pagePrev" aria-label="Previous screen" title="Previous screen (←)">‹</button>
-      <span id="pageNum" aria-live="polite" title="Screen number in this deck">1 / 1</span>
-      <button class="icon-btn" id="pageNext" aria-label="Next screen" title="Next screen (→)">›</button>
-      <button class="icon-btn" id="pageAdd" aria-label="Add a screen" title="Add a new screen to this deck">＋</button>
-      <button class="icon-btn" id="pageDel" aria-label="Delete this screen" title="Delete this screen">🗑</button>
-    </div>
   </main>
 </div>
 
@@ -1342,7 +1374,7 @@ $('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
   }));
   item('🏷 Name this screen', () => openPop($('menuBtn'), (p2) => {
     p2.appendChild(el('h3', {}, 'Name this screen'));
-    nameForm(p2, 'Screen name (e.g. Lab roles)', page().name, (v) => { page().name = v; saveBoard(); closePop(); toast('Named "' + v + '".'); });
+    nameForm(p2, 'Screen name (e.g. Lab roles)', page().name, (v) => { page().name = v; $('screenName').textContent = v !== board().name ? v : ''; saveBoard(); closePop(); toast('Named "' + v + '".'); });
   }));
   item('⭐ Save this screen as a template', () => openPop($('menuBtn'), (p2) => {
     p2.appendChild(el('h3', {}, 'Save as a template'));
@@ -1395,6 +1427,7 @@ function renderBoard() {
   $('pageNum').textContent = (b.page + 1) + ' / ' + b.pages.length;
   $('pagePrev').disabled = b.page === 0;
   $('pageNext').disabled = b.page === b.pages.length - 1;
+  $('screenName').textContent = p.name && p.name !== b.name ? p.name : '';   // only when it's not the same as the deck's name
   sizeBoard();
   drawInk();
 }
@@ -2817,11 +2850,12 @@ $('pageAdd').onclick = () => {
 $('pageDel').onclick = () => {
   const btn = $('pageDel'), b = board();
   if (!btn.classList.contains('armed')) {
-    btn.classList.add('armed'); btn.textContent = 'Delete?';
-    setTimeout(() => { btn.classList.remove('armed'); btn.textContent = '🗑'; }, 3000);
+    const DEL = '<span class="i">🗑</span>Delete';
+    btn.classList.add('armed'); btn.innerHTML = '<span class="i">🗑</span>Sure?';
+    setTimeout(() => { btn.classList.remove('armed'); btn.innerHTML = DEL; }, 3000);
     return;
   }
-  btn.classList.remove('armed'); btn.textContent = '🗑';
+  btn.classList.remove('armed'); btn.innerHTML = '<span class="i">🗑</span>Delete';
   const removed = b.pages.splice(b.page, 1)[0], at = b.page;
   removed.widgets.forEach((w) => { const r = RT[w.id]; if (r && r.tick) { clearInterval(r.tick); r.tick = null; } });
   if (!b.pages.length) b.pages.push(blankPage());
@@ -2913,7 +2947,7 @@ function openAppSettings(anchor) { openPop(anchor, (pop) => {
 $('qtSettings').onclick = (e) => openAppSettings(e.currentTarget);
 
 // ---------- Dock ----------
-$('dock').addEventListener('click', (e) => {
+$('bottombar').addEventListener('click', (e) => {
   const add = e.target.closest('[data-add]');
   if (add) { const w = addWidget(add.dataset.add); if (w.type === 'pic') chooseFile(w); if (w.type === 'qr' || w.type === 'poll' || w.type === 'video') setTimeout(() => { const g = nodeOf(w).querySelector('.gear'); if (g) openSettings(w, g); }, 50); return; }
   const tool = e.target.closest('[data-tool]');

@@ -56,7 +56,7 @@ async def main():
     zs=await pg.evaluate("[...document.querySelectorAll('#board .w')].map(n=>getComputedStyle(n).zIndex)")
     check('screen shows the new order', sorted(zs)==['1','2','3'], zs)
     # spotlight
-    await pg.click('#dock [data-tool="spot"]'); await pg.wait_for_timeout(150)
+    await pg.click('#bottombar [data-tool="spot"]'); await pg.wait_for_timeout(150)
     check('🔦 spotlight on', await pg.locator('#spotHole').is_visible())
     hb=await pg.locator('#spotHole').bounding_box()
     await pg.mouse.move(hb['x']+hb['width']/2, hb['y']+hb['height']/2); await pg.mouse.down(); await pg.mouse.move(hb['x']+hb['width']/2-300, hb['y']+hb['height']/2-100, steps=6); await pg.mouse.up()

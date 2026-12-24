@@ -35,7 +35,7 @@ async def main():
     check('copy has its own widget ids', ids==0)
     # ---- present mode
     await pg.evaluate('setPresent(true)'); await pg.wait_for_timeout(150)
-    hidden=[await pg.locator(x).is_hidden() for x in ['#dock','#cornerL','#cornerR','#pager']]
+    hidden=[await pg.locator(x).is_hidden() for x in ['#bottombar','#dock','#pager','#homeBtn']]
     check('present hides tools bar, corners, pager', all(hidden), hidden)
     bh=await pg.evaluate('document.getElementById("board").getBoundingClientRect().height'); check('board fills the screen', bh>=1395, bh)
     await pg.mouse.move(700,700); await pg.wait_for_timeout(450)
