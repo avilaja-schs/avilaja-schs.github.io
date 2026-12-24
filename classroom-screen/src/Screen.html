@@ -1973,8 +1973,7 @@ const TYPES = {
         '<div class="tm-clock" role="timer">' + col(0) + col(1) + '<span class="colon">:</span>' + col(2) + col(3) + '</div>' +
         '<div class="tm-side"><button class="tbtn go" aria-label="Start" title="Start / pause">▶</button>' +
         '<button class="tbtn reset" aria-label="Reset timer" title="Reset">↺</button></div></div>' +
-        '<div class="tm-msg" aria-live="polite"></div>' +
-        '<div class="tm-row tm-pre">' + [5, 10, 15, 20].map((m) => '<button class="tbtn" data-min="' + m + '" title="' + m + ' minutes">' + m + '</button>').join('') + '</div></div>';
+        '<div class="tm-msg" aria-live="polite"></div></div>';   // (5/10/15/20 buttons removed, Jaime Dec 24: they got in the way of + and −)
       const tm = body.querySelector('.tm'), digits = body.querySelectorAll('.d'), go = body.querySelector('.go'), ring = body.querySelector('.ring .left');
       // The countdown lives in RT (not in the drawing), so it keeps going on another page or class.
       const rt = RT[w.id] || (RT[w.id] = { total: w.d.sec * 1000, left: w.d.sec * 1000, endAt: 0, tick: null, done: false, view: null });
@@ -2020,7 +2019,6 @@ const TYPES = {
       function reset() { stopAlarm(); if (rt.tick) clearInterval(rt.tick); rt.tick = null; rt.left = rt.total; rt.done = false; show(); }
       go.onclick = startPause;
       body.querySelector('.reset').onclick = reset;
-      body.querySelectorAll('[data-min]').forEach((b) => (b.onclick = () => { reset(); setSec(+b.dataset.min * 60); }));
       // − / + : press and hold to keep going (like Class Picker)
       body.querySelectorAll('[data-step]').forEach((btn) => {
         const step = +btn.dataset.step;

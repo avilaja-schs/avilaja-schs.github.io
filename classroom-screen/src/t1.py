@@ -106,8 +106,15 @@ async def main():
         # --- timer
         await page.evaluate("(()=>{const w=page().widgets.find(w=>w.type=='timer');Object.assign(w,{x:.6,y:.62,w:.34,h:.34,z:120});renderBoard()})()"); await page.wait_for_timeout(300)
         tw = page.locator('#board .w', has=page.locator('.tm-clock .colon')).filter(has_not=page.locator('.tenth')).first
-        check('presets are 5, 10, 15, 20 only', await tw.locator('[data-min]').all_inner_texts() == ['5', '10', '15', '20'], await tw.locator('[data-min]').all_inner_texts())
-        await tw.hover(); await tw.locator('[data-min="5"]').click()
+        async def set5(tw):
+            # set the timer to 5:00 with its + / − buttons (the 5/10/15/20 buttons were removed)
+            for _ in range(40):
+                d=''.join(await tw.locator('.d').all_inner_texts()); s=int(d[:2])*60+int(d[2:])
+                if s==300: return
+                diff=300-s; step=next(st for st in (600,60,10,1) if abs(diff)>=st)
+                await tw.locator(f'[data-step="{step if diff>0 else -step}"]').click()
+        check('no 5/10/15/20 buttons (removed)', await tw.locator('[data-min]').count() == 0)
+        await tw.hover(); await set5(tw)
         digits = lambda: tw.locator('.d').all_inner_texts()
         check('timer preset 5 min', ''.join(await digits()) == '0500', await digits())
         await tw.locator('.go').click(); await page.wait_for_timeout(1300)
@@ -121,7 +128,7 @@ async def main():
         check('timer keeps running across pages', d2 in ('0458', '0457', '0456') and 'running' in await tw.locator('.tm').get_attribute('class'), d2)
         # done: pause, set to 1 second
         await tw.locator('.go').click()
-        await tw.hover(); await tw.locator('[data-min="5"]').click()
+        await tw.hover(); await set5(tw)
         await tw.locator('[data-step="-600"]').click()
         d3 = ''.join(await tw.locator('.d').all_inner_texts())
         check('minimum is 1 second', d3 == '0001', d3)
