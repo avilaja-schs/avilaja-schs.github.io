@@ -1524,7 +1524,7 @@ $('board').addEventListener('pointerdown', (e) => {
   if (w.locked) { e.preventDefault(); toast('This is locked. Click 🔒 to unlock it.'); return; }
   e.preventDefault();
   const r = $('board').getBoundingClientRect();
-  gesture = { w, node, mode: grip ? 'move' : 'size', sx: e.clientX, sy: e.clientY, x: w.x, y: w.y, ww: w.w, hh: w.h, bw: r.width, bh: r.height, moved: false };
+  gesture = { w, node, mode: grip ? 'move' : 'size', sx: e.clientX, sy: e.clientY, x: w.x, y: w.y, ww: w.w, hh: w.h, bw: r.width, bh: r.height, moved: false, size: w.d.size };
   node.setPointerCapture && (e.target.setPointerCapture(e.pointerId));
   node.style.zIndex = 7000;            // shown above everything while you drag it (its saved layer doesn't change)
   document.body.classList.add('moving');
@@ -1539,6 +1539,13 @@ $('board').addEventListener('pointermove', (e) => {
   } else {
     g.w.w = clamp(g.ww + dx, .06, 1 - g.w.x);
     g.w.h = clamp(g.hh + dy, .06, 1 - g.w.y);
+    // Text boxes: the words grow and shrink with the box (by how much its area changed).
+    if (g.w.type === 'text' && g.size) {
+      g.w.d.size = Math.round(clamp(g.size * Math.sqrt((g.w.w * g.w.h) / (g.ww * g.hh)), 1, 60) * 10) / 10;
+      const t = g.node.querySelector('.txt');
+      if (t) t.style.fontSize = 'calc(var(--u) * ' + (g.w.d.size * TEXT_STEP) + ')';
+      if (tbW === g.w) $('tbSize').textContent = Math.round(g.w.d.size);
+    }
   }
   placeWidget(g.node, g.w);
   placeTextbar();
@@ -2452,7 +2459,7 @@ function showTextbar(w) {
   tbW = w;
   $('textbar').classList.add('show');
   $('textbar').querySelector('[data-tb="font"]').textContent = (w.d.font || 'Lexend') + ' ▾';
-  $('tbSize').textContent = w.d.size;
+  $('tbSize').textContent = Math.round(w.d.size);
   const t = tbTxt();
   $('tbInk').style.background = t ? getComputedStyle(t).color : '#1e1b3a';
   placeTextbar();
@@ -2511,9 +2518,9 @@ $('textbar').addEventListener('click', (e) => {
   if (a !== 'color' && a !== 'hilite' && a !== 'font') closeDrop();
   if (['bold', 'italic', 'underline', 'strikeThrough', 'superscript', 'subscript', 'insertUnorderedList', 'undo', 'redo'].includes(a)) { tbExec(a); return; }
   if (a === 'smaller' || a === 'bigger') {
-    w.d.size = clamp(w.d.size + (a === 'bigger' ? 1 : -1), 1, 30);
+    w.d.size = clamp(Math.round(w.d.size) + (a === 'bigger' ? 1 : -1), 1, 60);
     t.style.fontSize = 'calc(var(--u) * ' + (w.d.size * TEXT_STEP) + ')';
-    $('tbSize').textContent = w.d.size; saveBoard(); placeTextbar(); return;
+    $('tbSize').textContent = Math.round(w.d.size); saveBoard(); placeTextbar(); return;
   }
   if (a === 'align') {
     w.d.align = { left: 'center', center: 'right', right: 'left' }[w.d.align || 'left'];
