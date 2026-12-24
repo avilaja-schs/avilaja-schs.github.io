@@ -372,6 +372,14 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 .tm .tm-pre .tbtn { background: rgba(15,12,36,.85); }
 .themed .tm .tm-pre .tbtn { background: var(--wbg); }
 .tm-msg:empty { display: none; }
+/* Tall or squarish timer boxes (Jaime, Dec 23: "as I make the box larger the numbers get larger"):
+   the digits get the whole width, and the ring + ▶ ↺ move to a row underneath, so the numbers can be much bigger. */
+@container (max-aspect-ratio: 7/4) and (min-height: 191px) {
+  .tm-main { flex-wrap: wrap; justify-content: space-between; align-content: center; width: 100%; column-gap: 0; row-gap: .04em; font-size: min(37cqh, 36cqw); }
+  .tm-main .tm-clock { order: -1; flex: 0 0 100%; justify-content: center; }
+  .tm-main .ring { width: .42em; height: .42em; }
+  .tm-main .tm-side { flex-direction: row; font-size: .155em; }
+}
 @container (max-height: 190px) { .tm .pm, .tm .tm-pre { display: none; } .tm-clock { font-size: min(52cqh, 21cqw); } }
 /* the + and − stay unless the timer is really tiny */
 @container (max-height: 130px) { .tm .pm1 { display: none; } .tm-main { font-size: min(80cqh, 18.5cqw); } }
