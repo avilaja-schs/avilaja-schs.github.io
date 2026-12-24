@@ -331,6 +331,7 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 /* Picture */
 .pic { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.15); border-radius: 1rem; }
 .pic img { width: 100%; height: 100%; display: block; }
+.pic:has(img) { background: transparent; }   /* see-through pictures show the screen behind them */
 .pic-drop { position: absolute; inset: 0; border: 3px dashed var(--line); border-radius: 1rem; background: var(--panel); color: var(--muted);
             font-weight: 700; font-size: max(13px, min(6cqh, 5cqw)); padding: .5rem; }
 .pic-drop:hover { border-color: var(--accent); color: var(--ink); }
@@ -1710,7 +1711,11 @@ function picSrc(id) {
   if (!picLoading[id]) picLoading[id] = call('getScreenPic', id).then((d) => (picCache[id] = d || '')).catch(() => '').finally(() => delete picLoading[id]);
   return picLoading[id];
 }
-/** Shrinks a picture (longest side `max` px), turns it into JPEG text. */
+/**
+ * Shrinks a picture (longest side `max` px) and turns it into text the Sheet can keep.
+ * Pictures with see-through parts (like many PNGs) stay see-through: they're saved as WebP
+ * (or PNG if the browser can't make WebP). Other pictures are saved as JPEG (smaller).
+ */
 function shrinkPicture(file, max) {
   return new Promise((resolve, reject) => {
     if (!file || !/^image\//.test(file.type)) { reject(new Error('That file isn\'t a picture.')); return; }
@@ -1718,19 +1723,40 @@ function shrinkPicture(file, max) {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const s = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-        const g = c.getContext('2d');
-        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);   // see-through parts become white
-        g.drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', 0.82));
+        const draw = (s) => {
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          return c;
+        };
+        let s = Math.min(1, max / Math.max(img.width, img.height));
+        let c = draw(s);
+        if (!hasSeeThrough(c)) {
+          // No see-through parts: JPEG on a white base (smaller files).
+          const j = document.createElement('canvas'); j.width = c.width; j.height = c.height;
+          const g = j.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, j.width, j.height); g.drawImage(c, 0, 0);
+          resolve(j.toDataURL('image/jpeg', 0.82));
+          return;
+        }
+        // See-through: keep it that way. Shrink more if it would be too big for the Sheet (limit 2.5 million letters).
+        for (let k = 0; k < 6; k++) {
+          let url = c.toDataURL('image/webp', 0.9);
+          if (!/^data:image\/webp/.test(url)) url = c.toDataURL('image/png');
+          if (url.length < 2300000 || k === 5) { resolve(url); return; }
+          s *= 0.75; c = draw(s);
+        }
       };
       img.onerror = () => reject(new Error('Couldn\'t open that picture.'));
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
   });
+}
+/** True if any pixel of the canvas is even a little see-through. */
+function hasSeeThrough(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return true;
+  return false;
 }
 /** Saves a picture file to the Sheet. Returns its id. Shows it right away while saving. */
 async function storePicture(file, max) {
