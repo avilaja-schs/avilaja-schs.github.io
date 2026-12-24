@@ -640,7 +640,8 @@ body.pen-on #penbar { display: flex; }
 <!-- Text toolbar: appears under a text box while you type in it -->
 <div id="textbar" role="toolbar" aria-label="Text formatting">
   <button class="font" data-tb="font" aria-haspopup="true" title="Font">Lexend ▾</button><span class="sep"></span>
-  <button data-tb="smaller" aria-label="Smaller text" title="Smaller">−</button><span class="num" id="tbSize">5</span><button data-tb="bigger" aria-label="Bigger text" title="Bigger">+</button><span class="sep"></span>
+  <button data-tb="smaller" aria-label="Smaller text" title="Smaller">−</button><span class="num" id="tbSize">5</span><button data-tb="bigger" aria-label="Bigger text" title="Bigger">+</button>
+  <button data-tb="fit" aria-label="Fit the words to the box" title="Fit: make the words fill the box">⤢ Fit</button><span class="sep"></span>
   <button data-tb="bold" aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></button>
   <button data-tb="italic" aria-label="Italic" title="Italic (Ctrl+I)"><i style="font-family:serif">I</i></button>
   <button data-tb="underline" aria-label="Underline" title="Underline (Ctrl+U)"><u>U</u></button>
@@ -1539,13 +1540,8 @@ $('board').addEventListener('pointermove', (e) => {
   } else {
     g.w.w = clamp(g.ww + dx, .06, 1 - g.w.x);
     g.w.h = clamp(g.hh + dy, .06, 1 - g.w.y);
-    // Text boxes: the words grow and shrink with the box (by how much its area changed).
-    if (g.w.type === 'text' && g.size) {
-      g.w.d.size = Math.round(clamp(g.size * Math.sqrt((g.w.w * g.w.h) / (g.ww * g.hh)), 1, 60) * 10) / 10;
-      const t = g.node.querySelector('.txt');
-      if (t) t.style.fontSize = 'calc(var(--u) * ' + (g.w.d.size * TEXT_STEP) + ')';
-      if (tbW === g.w) $('tbSize').textContent = Math.round(g.w.d.size);
-    }
+    // Text boxes: the words fill the box as you resize it (no empty gap at the bottom).
+    if (g.w.type === 'text') { placeWidget(g.node, g.w); fitText(g.w, g.node); }
   }
   placeWidget(g.node, g.w);
   placeTextbar();
@@ -2476,6 +2472,22 @@ function placeTextbar() {
 }
 function hideTextbar() { $('textbar').classList.remove('show'); closeDrop(); tbW = null; }
 window.addEventListener('resize', placeTextbar);
+/**
+ * Makes a text box's words as big as they can be while all of them still fit inside the box
+ * (tries sizes, halving the difference each time). An empty box keeps its size.
+ */
+function fitText(w, node) {
+  node = node || nodeOf(w);
+  const t = node && node.querySelector('.txt');
+  if (!t || !t.textContent.trim()) return;
+  const set = (size) => { t.style.fontSize = 'calc(var(--u) * ' + (size * TEXT_STEP) + ')'; };
+  const fits = () => t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1;
+  let lo = 1, hi = 60;
+  for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; set(mid); if (fits()) lo = mid; else hi = mid; }
+  w.d.size = Math.floor(lo * 10) / 10;
+  set(w.d.size);
+  if (tbW === w) $('tbSize').textContent = Math.round(w.d.size);
+}
 /** Saves the text box after a toolbar change. */
 function syncText() { const t = tbTxt(); if (!t || !tbW) return; tbW.d.html = cleanHTML(t.innerHTML); saveBoard(); }
 function tbExec(cmd, val) {
@@ -2522,6 +2534,7 @@ $('textbar').addEventListener('click', (e) => {
     t.style.fontSize = 'calc(var(--u) * ' + (w.d.size * TEXT_STEP) + ')';
     $('tbSize').textContent = Math.round(w.d.size); saveBoard(); placeTextbar(); return;
   }
+  if (a === 'fit') { fitText(w); saveBoard(); placeTextbar(); return; }
   if (a === 'align') {
     w.d.align = { left: 'center', center: 'right', right: 'left' }[w.d.align || 'left'];
     t.style.textAlign = w.d.align; saveBoard(); toast('Text: ' + w.d.align); return;
