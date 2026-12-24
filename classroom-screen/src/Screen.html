@@ -70,15 +70,15 @@ body.on-home #home { display: grid; }
 .hello .blob2 { position: absolute; right: -2rem; top: -3rem; width: 14rem; height: 9rem; background: #7c3aed; transform: rotate(35deg); opacity: .75; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin: 1.6rem 0 .8rem; }
 .sec-head h2 { margin: 0; font: 800 1.35rem/1.2 var(--name-font); }
-.tpl-row { display: flex; gap: .8rem; overflow-x: auto; padding-bottom: .4rem; scroll-snap-type: x mandatory; }
-.tpl-card { position: relative; flex: 0 0 11rem; scroll-snap-align: start; border: 1.5px solid var(--line); background: var(--panel); border-radius: .9rem; padding: .5rem;
-            display: flex; flex-direction: column; gap: .45rem; text-align: left; color: var(--ink); font-weight: 700; }
+.tpl-row { display: flex; gap: .6rem; overflow-x: auto; padding-bottom: .4rem; scroll-snap-type: x mandatory; }
+.tpl-card { position: relative; flex: 0 0 8rem; scroll-snap-align: start; border: 1.5px solid var(--line); background: var(--panel); border-radius: .75rem; padding: .35rem;
+            display: flex; flex-direction: column; gap: .3rem; text-align: left; color: var(--ink); font-weight: 700; font-size: .85rem; }   /* smaller (Jaime, Dec 24) */
 .tpl-card:hover { border-color: var(--accent); }
-.tpl-card.scratch { background: #6d5df5; border-color: #6d5df5; color: #fff; justify-content: flex-end; min-height: 8.6rem; font-size: 1.05rem; }
-.tpl-card.scratch .plus { font-size: 2.4rem; line-height: 1; margin: auto; }
+.tpl-card.scratch { background: #6d5df5; border-color: #6d5df5; color: #fff; justify-content: flex-end; min-height: 6rem; font-size: .9rem; }
+.tpl-card.scratch .plus { font-size: 1.8rem; line-height: 1; margin: auto; }
 .tpl-card .x { opacity: 0; }
 .tpl-card:hover .x, .tpl-card:focus-within .x, .tpl-card .x.armed { opacity: 1; }
-.tpl-card .x { position: absolute; top: .3rem; right: .3rem; z-index: 2; border: none; background: rgba(0,0,0,.6); color: #fff; border-radius: 999px; min-width: 1.7rem; height: 1.7rem; font-size: .8rem; padding: 0 .4rem; }
+.tpl-card .x { position: absolute; top: .2rem; right: .2rem; z-index: 2; border: none; background: rgba(0,0,0,.6); color: #fff; border-radius: 999px; min-width: 1.5rem; height: 1.5rem; font-size: .72rem; padding: 0 .4rem; }
 .deck { background: var(--panel); border: 1px solid var(--line); border-radius: 1.1rem; margin-bottom: 1rem; overflow: hidden; }
 .deck-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; padding: .9rem 1.1rem; border-bottom: 1px solid var(--line); }
 .deck-grip { border: none; background: transparent; color: var(--muted); font-size: 1.35rem; width: 2.3rem; height: 2.3rem; border-radius: .5rem; cursor: grab; touch-action: none; flex: none; }
@@ -108,6 +108,27 @@ body.on-home #home { display: grid; }
 .thumb i.tm { font-family: var(--clock-font); color: #5eead4; }
 .thumb i img { width: 100%; height: 100%; object-fit: cover; }
 .empty-home { color: var(--muted); padding: 2rem 0; }
+/* Dark / Light switch in the Home page's top-right corner */
+#lookSwitch { position: absolute; top: .9rem; right: 1.1rem; z-index: 5; display: flex; background: var(--panel); border: 1.5px solid var(--line); border-radius: 999px; padding: .2rem; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+#lookSwitch button { border: none; background: transparent; color: var(--ink); border-radius: 999px; padding: .35rem .8rem; font-weight: 800; font-size: .88rem; }
+#lookSwitch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.home-main { position: relative; }
+.home-main .hello { margin-top: 2.6rem; }
+/* Light look (Jaime, Dec 24). Only the app's own parts change: Home, the bottom bar and pop-ups.
+   Widgets and screen backgrounds keep their own colors, so a screen looks the same to students. */
+body.light :is(#home, #bottombar, #pop, #dockShow, #presentBar, #toast, #dragGhost) {
+  --bg-deep: #f4f2fb; --panel: #ffffff; --ink: #1e1b3a; --muted: #5d5880; --line: rgba(30,27,58,.18);
+  --accent: #0f766e; --accent-ink: #ffffff; --accent-soft: rgba(15,118,110,.12); --focus: #7c3aed; --danger: #b42318;
+  color: var(--ink);
+}
+body.light #home { background: var(--bg-deep); }
+body.light .hello { background: #e9e5fb; }
+body.light #bottombar { background: rgba(255,255,255,.97); box-shadow: 0 -4px 16px rgba(30,27,58,.12); }
+body.light #dockShow, body.light #presentBar { background: rgba(255,255,255,.95); }
+body.light :is(.icon-btn, .nav-btn, .fold-row .more, .deck-head .more, .deck-grip, #bottombar .tb, #pager .arrow):hover { background: rgba(30,27,58,.07); }
+body.light .chip, body.light .scr.add .thumb { background: rgba(30,27,58,.06); }
+body.light #pop { box-shadow: 0 10px 30px rgba(30,27,58,.25); }
+body.light #toast { background: #1e1b3a; color: #fff; }
 
 .menu-list { display: flex; flex-direction: column; gap: .15rem; }
 .menu-list button, .menu-list a { display: flex; gap: .55rem; align-items: center; border: none; background: transparent; color: var(--ink); text-align: left; padding: .55rem .6rem; border-radius: .5rem; font-weight: 700; text-decoration: none; }
@@ -528,6 +549,9 @@ body.pen-on #penbar { display: flex; }
       </div>
     </nav>
     <main class="home-main">
+      <div id="lookSwitch" role="group" aria-label="Dark or light look">
+        <button data-look="dark" aria-pressed="true" title="Dark look">🌙 Dark</button><button data-look="light" aria-pressed="false" title="Light look">☀️ Light</button>
+      </div>
       <div class="hello"><span class="blob2" aria-hidden="true"></span><span class="blob1" aria-hidden="true"></span><h2 id="hello">Good morning</h2></div>
       <div class="loading" id="loading" style="position:static">Loading your Classroom Screen…</div>
       <div class="sec-head"><h2>Create something new</h2></div>
@@ -838,6 +862,7 @@ async function load() {
     state.groups = data.groups || {};
     state.appUrl = data.appUrl || '';
     state.settings = Object.assign({ symbols: [], voteUrl: '', hiddenTpl: [], folders: [] }, parse(data.settings, {}));
+    if (state.settings.look) applyLook(state.settings.look);
     Object.keys(data.templates || {}).forEach((n) => { const p = parse(data.templates[n], null); if (p && p.widgets) state.templates[n] = p; });
     Object.keys(data.decks || {}).forEach((id) => { const d = parse(data.decks[id], null); if (d) { d.id = id; state.decks[id] = fixBoard(d); } });
     // First time: start with three folders and one deck. (Screens made in version 1, saved
@@ -893,6 +918,20 @@ async function doSave(key) {
 }
 const saveBoard = () => { if (!board()) return; board().used = Date.now(); queueSave('deck:' + state.deckId); };
 const saveSettings = () => queueSave('settings');
+
+/* ---------- Dark / Light look (Home corner). Kept in the Sheet (settings.look) and in this browser so it shows right away. ---------- */
+function applyLook(look) {
+  look = look === 'light' ? 'light' : 'dark';
+  document.body.classList.toggle('light', look === 'light');
+  document.querySelectorAll('#lookSwitch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === look)));
+  try { localStorage.setItem('cs:look', look); } catch (e) { /* browser storage off: fine */ }
+}
+try { applyLook(localStorage.getItem('cs:look')); } catch (e) { applyLook('dark'); }
+document.getElementById('lookSwitch').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-look]'); if (!b) return;
+  applyLook(b.dataset.look);
+  if (state.settings) { state.settings.look = b.dataset.look; saveSettings(); }
+});
 function flushSaves() { Object.keys(pending).forEach((k) => { clearTimeout(pending[k]); doSave(k); }); }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushSaves();
