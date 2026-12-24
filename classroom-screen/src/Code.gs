@@ -41,7 +41,7 @@
 // ---- Settings you can change ---------------------------------------------
 const CONFIG = {
   VERSION: 36,        // Class Picker version (shown at the bottom of Class Picker)
-  SCREEN_VERSION: 2,  // Classroom Screen version (shown at the bottom of its sidebar)
+  SCREEN_VERSION: 3,  // Classroom Screen version (shown at the bottom of its sidebar)
   APP_TITLE: 'Class Picker',
   HEADER_ROWS: 1,     // rows at the top that are headers, not students
   NAME_COL: 1,        // A
@@ -600,6 +600,50 @@ function closePoll() {
   return true;
 }
 /** Vote counts for one poll: [n0, n1, …]. */
+/* ===================== Classroom Screen: live timers (version 3) =====================
+   Jaime (Dec 24): "if I open this on my laptop and add time I want it to also adjust on my desktop".
+   Each timer / stopwatch press is stored here for its deck: { widgetId: { seq, at, st } }.
+   seq = change number (goes up by 1 each press), at = this server's clock when it was stored,
+   st = the timer's state at that moment. Every open copy of the deck asks getLiveTimers every
+   2 seconds and copies any newer change. Kept in the script cache (fast, no Sheet rows),
+   which forgets after 6 hours of no presses: that's fine for a class period. */
+const LIVE_TTL = 21600;   // seconds (6 hours, the most the cache allows)
+
+function liveKey_(deckId) {
+  if (!/^[\w-]{1,60}$/.test(String(deckId || ''))) throw new Error('Bad deck id');
+  return 'live:' + deckId;
+}
+
+/** Returns the server's clock and the newest state of every timer in the deck. */
+function getLiveTimers(deckId) {
+  teacherOnly_();
+  const raw = CacheService.getScriptCache().get(liveKey_(deckId));
+  return { now: Date.now(), timers: raw ? JSON.parse(raw) : {} };
+}
+
+/** Stores one timer's new state (st = small object from the page). Returns { now, seq }. */
+function setLiveTimer(deckId, widgetId, st) {
+  teacherOnly_();
+  if (!/^[\w-]{1,60}$/.test(String(widgetId || ''))) throw new Error('Bad widget id');
+  const json = JSON.stringify(st || {});
+  if (json.length > 2000) throw new Error('Timer state too big');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const cache = CacheService.getScriptCache(), key = liveKey_(deckId);
+    const raw = cache.get(key), all = raw ? JSON.parse(raw) : {};
+    const now = Date.now();
+    const seq = (all[widgetId] ? all[widgetId].seq : 0) + 1;
+    all[widgetId] = { seq: seq, at: now, st: JSON.parse(json) };
+    // keep the list short: drop timers nobody has pressed for 6 hours
+    Object.keys(all).forEach(function (k) { if (now - all[k].at > LIVE_TTL * 1000) delete all[k]; });
+    cache.put(key, JSON.stringify(all), LIVE_TTL);
+    return { now: now, seq: seq };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function getPollResults(id, howMany) {
   teacherOnly_();
   const counts = [];

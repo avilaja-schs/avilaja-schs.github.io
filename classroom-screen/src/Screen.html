@@ -678,7 +678,7 @@ body.pen-on #penbar { display: flex; }
    Everything you build is saved in your Google Sheet ("_Screen" tab), so it's the
    same on any computer. Pictures are saved in the "_ScreenPics" tab.
    ========================================================================= */
-const PAGE_VERSION = 2;   // bump together with CONFIG.SCREEN_VERSION in Code.gs
+const PAGE_VERSION = 3;   // bump together with CONFIG.SCREEN_VERSION in Code.gs
 
 // ---------- Small helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -1868,6 +1868,111 @@ function cleanHTML(html) {
 //  timers), settings(w, pop) fills the ⚙ pop-up.
 // =========================================================================
 const RT = {};                 // running timers / stopwatches, by widget id
+
+/** A timer's running state (made the first time it's needed). */
+function timerRT(w) {
+  return RT[w.id] || (RT[w.id] = { total: w.d.sec * 1000, left: w.d.sec * 1000, endAt: 0, tick: null, done: false, view: null });
+}
+/** Starts the countdown ticking (rt.endAt must be set). Rings when it reaches 0. */
+function timerRun(rt) {
+  if (rt.tick) clearInterval(rt.tick);
+  rt.tick = setInterval(() => {
+    if (rt.endAt - Date.now() <= 0) {
+      clearInterval(rt.tick); rt.tick = null; rt.left = 0; rt.done = true; playAlarm();
+      if (!rt.view) toast('⏰ Time\'s up! (a timer on another page)');
+    }
+    if (rt.view) rt.view();
+  }, 200);
+}
+/** A stopwatch's running state. */
+function swRT(w) { return RT[w.id] || (RT[w.id] = { bank: 0, start: 0, tick: null, view: null }); }
+
+/* ---------- Live timers: the same deck open on two computers stays in step (Jaime, Dec 24) ----------
+   Press a timer / stopwatch button → its new state goes to the Sheet's script (setLiveTimer).
+   Every 2 seconds each open copy asks for changes (getLiveTimers) and copies newer ones.
+   Times use the script's clock (LIVE.offset), so the computers' own clocks don't need to match. */
+const LIVE = { offset: 0, seen: {}, wait: {}, busy: {}, asking: false, every: 2000 };
+
+/** What to send for one timer or stopwatch. */
+function liveState(w) {
+  const r = RT[w.id];
+  if (!r) return null;
+  if (w.type === 'timer') return { k: 't', total: r.total, left: r.tick ? Math.max(0, r.endAt - Date.now()) : r.left, run: !!r.tick, done: !!r.done, sec: w.d.sec };
+  return { k: 's', ms: r.bank + (r.tick ? Date.now() - r.start : 0), run: !!r.tick };
+}
+/** Call after any press on a timer or stopwatch. Sends its state ¼ second later (so holding + sends once). */
+function liveSend(w) {
+  if (!state.deckId || typeof google === 'undefined' || !google.script) return;
+  const deck = state.deckId;
+  LIVE.busy[w.id] = true;                              // don't copy older changes while ours is on its way
+  clearTimeout(LIVE.wait[w.id]);
+  LIVE.wait[w.id] = setTimeout(() => {
+    const st = liveState(w); if (!st) { LIVE.busy[w.id] = false; return; }
+    const t0 = Date.now();
+    google.script.run
+      .withSuccessHandler((r) => {
+        if (r) { liveClock(r.now, t0); LIVE.seen[deck + '/' + w.id] = Math.max(LIVE.seen[deck + '/' + w.id] || 0, r.seq); }
+        if (!LIVE.wait[w.id] || LIVE.wait[w.id] === 'sent') LIVE.busy[w.id] = false;
+      })
+      .withFailureHandler(() => { LIVE.busy[w.id] = false; })
+      .setLiveTimer(deck, w.id, st);
+    LIVE.wait[w.id] = 'sent';
+  }, 250);
+}
+/** Works out how far the script's clock is from this computer's clock. */
+function liveClock(serverNow, t0) { if (serverNow) LIVE.offset = serverNow - (t0 + Date.now()) / 2; }
+/** Every 2 seconds: get changes made on another computer (only when a deck with a timer or stopwatch is open). */
+function livePoll() {
+  if (LIVE.asking || onHome() || document.hidden || !board()) return;
+  const deck = state.deckId;
+  const has = board().pages.some((p) => p.widgets.some((w) => w.type === 'timer' || w.type === 'stopwatch'));
+  if (!has) return;
+  LIVE.asking = true;
+  const t0 = Date.now();
+  google.script.run
+    .withSuccessHandler((r) => {
+      LIVE.asking = false;
+      if (!r || deck !== state.deckId) return;
+      liveClock(r.now, t0);
+      Object.keys(r.timers || {}).forEach((wid) => {
+        const e = r.timers[wid], key = deck + '/' + wid;
+        if (!e || e.seq <= (LIVE.seen[key] || 0) || LIVE.busy[wid]) return;
+        LIVE.seen[key] = e.seq;
+        liveApply(wid, e);
+      });
+    })
+    .withFailureHandler(() => { LIVE.asking = false; })
+    .getLiveTimers(deck);
+}
+/** Copies a timer / stopwatch change from another computer. */
+function liveApply(wid, e) {
+  let w = null;
+  board().pages.forEach((p) => p.widgets.forEach((x) => { if (x.id === wid) w = x; }));
+  if (!w || !e.st) return;
+  const st = e.st, since = Math.max(0, Date.now() + LIVE.offset - e.at);   // time since it was pressed
+  if (w.type === 'timer' && st.k === 't') {
+    const rt = timerRT(w);
+    if (rt.tick) { clearInterval(rt.tick); rt.tick = null; }
+    if (st.sec) w.d.sec = st.sec;
+    rt.total = st.total || rt.total;
+    if (st.run) {
+      const left = st.left - since;
+      if (left > 0) { rt.done = false; rt.endAt = Date.now() + left; stopAlarm(); timerRun(rt); }
+      else { rt.left = 0; rt.done = true; }
+    } else {
+      rt.left = st.left; rt.done = !!st.done;
+      if (!rt.done) stopAlarm();
+    }
+    if (rt.view) rt.view();
+  } else if (w.type === 'stopwatch' && st.k === 's') {
+    const sw = swRT(w);
+    if (sw.tick) { clearInterval(sw.tick); sw.tick = null; }
+    sw.bank = st.ms + (st.run ? since : 0); sw.start = Date.now();
+    if (st.run) sw.tick = setInterval(() => sw.view && sw.view(), 100);
+    if (sw.view) sw.view();
+  }
+}
+setInterval(livePoll, LIVE.every);
 const liveVotes = {};          // live poll counts from Chromebooks, by widget id (not saved)
 /** Stops a widget's timer for good (when the widget or its page is deleted). */
 function stopRT(w) { const r = RT[w.id]; if (r) { if (r.tick) clearInterval(r.tick); if (r.done) stopAlarm(); delete RT[w.id]; } }
@@ -1976,7 +2081,7 @@ const TYPES = {
         '<div class="tm-msg" aria-live="polite"></div></div>';   // (5/10/15/20 buttons removed, Jaime Dec 24: they got in the way of + and −)
       const tm = body.querySelector('.tm'), digits = body.querySelectorAll('.d'), go = body.querySelector('.go'), ring = body.querySelector('.ring .left');
       // The countdown lives in RT (not in the drawing), so it keeps going on another page or class.
-      const rt = RT[w.id] || (RT[w.id] = { total: w.d.sec * 1000, left: w.d.sec * 1000, endAt: 0, tick: null, done: false, view: null });
+      const rt = timerRT(w);
       const leftMs = () => (rt.tick ? rt.endAt - Date.now() : rt.left);
       function show() {
         const s = Math.max(0, Math.ceil(leftMs() / 1000)), txt = pad2(Math.min(99, Math.floor(s / 60))) + pad2(s % 60);
@@ -1994,29 +2099,20 @@ const TYPES = {
       function setSec(sec) {
         sec = clamp(Math.round(sec), 1, 99 * 60 + 59);
         w.d.sec = sec; rt.total = rt.left = sec * 1000; rt.done = false;
-        stopAlarm(); saveBoard(); show();
+        stopAlarm(); saveBoard(); show(); liveSend(w);
       }
       function adjust(delta) {
-        if (rt.tick) { rt.endAt = Math.max(Date.now() + 1000, rt.endAt + delta * 1000); show(); }
+        if (rt.tick) { rt.endAt = Math.max(Date.now() + 1000, rt.endAt + delta * 1000); show(); liveSend(w); }
         else setSec(Math.round((rt.done ? rt.total : rt.left) / 1000) + delta);
       }
       function startPause() {
         getAudio();                                   // sound needs a click first (browser rule)
         if (rt.done) { rt.done = false; rt.left = rt.total; stopAlarm(); }
         if (rt.tick) { rt.left = Math.max(0, rt.endAt - Date.now()); clearInterval(rt.tick); rt.tick = null; }
-        else {
-          rt.endAt = Date.now() + rt.left;
-          rt.tick = setInterval(() => {
-            if (rt.endAt - Date.now() <= 0) {
-              clearInterval(rt.tick); rt.tick = null; rt.left = 0; rt.done = true; playAlarm();
-              if (!rt.view) toast('⏰ Time\'s up! (a timer on another page)');
-            }
-            if (rt.view) rt.view();
-          }, 200);
-        }
-        show();
+        else { rt.endAt = Date.now() + rt.left; timerRun(rt); }
+        show(); liveSend(w);
       }
-      function reset() { stopAlarm(); if (rt.tick) clearInterval(rt.tick); rt.tick = null; rt.left = rt.total; rt.done = false; show(); }
+      function reset() { stopAlarm(); if (rt.tick) clearInterval(rt.tick); rt.tick = null; rt.left = rt.total; rt.done = false; show(); liveSend(w); }
       go.onclick = startPause;
       body.querySelector('.reset').onclick = reset;
       // − / + : press and hold to keep going (like Class Picker)
@@ -2050,7 +2146,7 @@ const TYPES = {
         '<span class="colon">:</span><span class="dc"><span class="d">0</span></span><span class="dc"><span class="d">0</span></span><span class="tenth">.0</span></div>' +
         '<div class="tm-row"><button class="tbtn go">▶ Start</button><button class="tbtn reset" aria-label="Reset stopwatch" title="Reset">↺</button></div></div>';
       const tm = body.querySelector('.tm'), digits = body.querySelectorAll('.d'), go = body.querySelector('.go');
-      const sw = RT[w.id] || (RT[w.id] = { bank: 0, start: 0, tick: null, view: null });
+      const sw = swRT(w);
       const ms = () => sw.bank + (sw.tick ? Date.now() - sw.start : 0);
       function show() {
         const t = ms(), s = Math.floor(t / 1000), txt = pad2(Math.floor(s / 60) % 100) + pad2(s % 60);
@@ -2062,9 +2158,9 @@ const TYPES = {
       go.onclick = () => {
         if (sw.tick) { sw.bank = ms(); clearInterval(sw.tick); sw.tick = null; }
         else { sw.start = Date.now(); sw.tick = setInterval(() => sw.view && sw.view(), 100); }
-        show();
+        show(); liveSend(w);
       };
-      body.querySelector('.reset').onclick = () => { sw.bank = 0; sw.start = Date.now(); show(); };
+      body.querySelector('.reset').onclick = () => { sw.bank = 0; sw.start = Date.now(); show(); liveSend(w); };
       sw.view = show;
       show();
       return () => { sw.view = null; };
