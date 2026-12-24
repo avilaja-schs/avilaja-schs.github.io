@@ -358,6 +358,7 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 .tm.done .ring .track { stroke: rgba(0,0,0,.15); }
 .tm-side { display: flex; flex-direction: column; gap: .35em; font-size: .19em; }
 .tm-side .tbtn { width: 2.7em; height: 2.7em; min-width: 0; padding: 0; border-radius: 50%; font-size: 1.1em; display: grid; place-items: center; }
+.tm-side .tbtn.go { padding: 0; }   /* round ▶/⏸: no side padding, so the icon sits in the middle */
 .pm button { width: 1.68em; height: 1.55em; border: 1.5px solid var(--line); background: rgba(255,255,255,.04); border-radius: .45em;
              font: 800 1em/1 var(--name-font); color: var(--ink); padding: 0; touch-action: manipulation; user-select: none; }
 .tm.done .pm1 button { color: var(--done-ink); }

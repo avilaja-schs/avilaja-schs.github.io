@@ -24,6 +24,10 @@ async def main():
       if i in (1,2): check(f'box {w}x{h}: taller box = bigger digits', info['fs']>prev*1.1, (prev, info['fs']))
       prev=info['fs']; print('   font', w, h, info['fs'])
       await pg.screenshot(path=f'tt{i}.png', clip={'x':0,'y':0,'width':1366,'height':700})
+    for st in ('play','pause'):
+      d=await pg.evaluate("(()=>{const bt=document.querySelector('#board .tm-side .go'),a=bt.getBoundingClientRect(),c=bt.firstElementChild.getBoundingClientRect();return Math.abs((c.x+c.width/2)-(a.x+a.width/2))+Math.abs((c.y+c.height/2)-(a.y+a.height/2))})()")
+      check(st+' icon is centered in its button', d<1.5, d)
+      await pg.click('#board .tm-side .go'); await pg.wait_for_timeout(200)
     check('no page errors', not errs, errs)
     await b.close()
 asyncio.run(main()); print(f'{sum(res)}/{len(res)} passed')
