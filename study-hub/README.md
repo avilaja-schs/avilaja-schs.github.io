@@ -28,13 +28,15 @@ Version 7:
 - **Live game participation:** right/wrong per student on the projector and in the "Live players" tab.
 - **A− / A+** text size buttons (remembered on each device).
 
+Version 8: the ⏸ 36-hour close button is now on each class (dashboard row and class page). Tick more classes in the pop-up to close several at once; ▶ Open now on the row opens it again.
+
 ## Set up the real version (about 10 minutes)
 1. Go to sheets.new and name the Sheet "Study Hub".
 2. Click **Extensions → Apps Script**.
 3. Delete everything in `Code.gs`. Paste in all of `src/Code.gs`.
 4. Click **+** next to Files → **HTML**, name it `Index`. Delete what's there and paste in all of `src/Index.html`. Click Save.
 5. Click **Deploy → New deployment** → gear → **Web app**. **Execute as: Me**. **Who has access: Anyone within** your district. Click **Deploy**, then **Authorize**.
-6. Open the web app link. The bottom of the page should say "version 7 … match ✓".
+6. Open the web app link. The bottom of the page should say "version 8 … match ✓".
 7. In Apps Script, click ⚙️ **Project Settings** and check the **Time zone** is "(GMT-08:00) Pacific Time - Los Angeles". Open and close dates use this time zone.
 8. Optional: on the dashboard's Classes tab, click **Turn on** under "Automatic report snapshots" (Google asks you to allow it once).
 

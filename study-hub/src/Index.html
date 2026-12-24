@@ -284,7 +284,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 7;              // must match VERSION in Code.gs
+var VERSION = 8;              // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -1319,6 +1319,13 @@ function prepLeave() {
  * ================================================================= */
 function tData() { return S.boot.teacher; }
 function className(id) { var c = tData().classes.filter(function (x) { return x.classId === id; })[0]; return c ? c.name : 'Class'; }
+// ⏸ Close button for one class (or ▶ Open now if it is closed)
+function closeBtn(classId) {
+  var p = tData().pauses || {};
+  if (p[classId]) return '<button class="btn small" data-act="endPause" data-v="' + esc(classId) + '">▶ Open now</button>';
+  if (p.ALL) return '';
+  return '<button class="btn danger small" data-act="pauseAsk" data-id="' + esc(classId) + '">⏸ Close 36 h…</button>';
+}
 // Red bar listing classes that are closed right now, with "Open now" buttons
 function pauseBarHTML(onlyClass) {
   var p = tData().pauses || {}, keys = Object.keys(p).filter(function (k) { return !onlyClass || k === 'ALL' || k === onlyClass; });
@@ -1329,8 +1336,7 @@ function pauseBarHTML(onlyClass) {
 }
 function viewTeacher() {
   var td = tData(), tab = S.tTab;
-  var h = '<main class="wrap"><div class="row"><h1 style="flex:1">Teacher dashboard</h1>' +
-    '<button class="btn danger" data-act="pauseAsk">⏸ Close Study Hub for 36 hours…</button></div>' + pauseBarHTML() +
+  var h = '<main class="wrap"><div class="row"><h1 style="flex:1">Teacher dashboard</h1></div>' + pauseBarHTML() +
     '<div class="tabs" role="tablist">' +
     '<button role="tab" data-act="tTab" data-v="classes" aria-selected="' + (tab === 'classes') + '">Classes</button>' +
     '<button role="tab" data-act="tTab" data-v="sets" aria-selected="' + (tab === 'sets') + '">Study sets</button></div>';
@@ -1342,9 +1348,9 @@ function viewTeacher() {
     live.forEach(function (c) {
       var n = td.assign.filter(function (a) { return a.classId === c.classId && setById(a.setId) && !setById(a.setId).archived; }).length;
       var paused = td.pauses && (td.pauses[c.classId] || td.pauses.ALL);
-      h += '<div class="list-row"><div class="grow"><strong>' + esc(c.name) + '</strong>' + (paused ? ' <span class="st closed">⏸ closed</span>' : '') +
+      h += '<div class="list-row"><div class="grow"><strong>' + esc(c.name) + '</strong>' + (paused ? ' <span class="st closed">⏸ closed until ' + esc(fmtDate(paused)) + '</span>' : '') +
         '<br><span class="muted">Code <strong style="letter-spacing:.1em">' + esc(c.code) + '</strong> · ' + (c.periods ? 'Periods ' + esc(c.periods) + ' · ' : '') + c.students + ' students · ' + n + ' sets</span></div>' +
-        '<button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
+        closeBtn(c.classId) + '<button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
     });
     if (old.length) h += '<details class="panel"><summary>Archived classes (' + old.length + ')</summary>' + old.map(function (c) {
       return '<div class="list-row"><div class="grow">' + esc(c.name) + '</div><button class="btn ghost small" data-act="classArchive" data-id="' + esc(c.classId) + '" data-v="0">Restore</button></div>';
@@ -1397,7 +1403,7 @@ function viewClass() {
   if (!c) return '<main class="wrap"><p>Class not found.</p></main>';
   var r = S.report, url = S.boot.appUrl || '';
   var h = '<main class="wrap"><button class="btn ghost small" data-act="toTeacher">← Dashboard</button>' +
-    '<div class="row" style="margin-top:10px"><h1 style="flex:1;margin:0">' + esc(c.name) + '</h1><button class="btn small" data-act="liveSetup">🎮 ' + (S.liveOn ? 'Live game is open: show it' : 'Start live game') + '</button><button class="btn ghost small" data-act="renameClass">✎ Rename</button></div>' +
+    '<div class="row" style="margin-top:10px"><h1 style="flex:1;margin:0">' + esc(c.name) + '</h1><button class="btn small" data-act="liveSetup">🎮 ' + (S.liveOn ? 'Live game is open: show it' : 'Start live game') + '</button><button class="btn ghost small" data-act="renameClass">✎ Rename</button>' + closeBtn(c.classId) + '</div>' +
     '<div class="panel"><div class="row"><div style="flex:1"><div class="muted">Class code</div><div class="code-show">' + esc(c.code) + '</div></div>' +
     '<button class="btn" data-act="projectCode">⛶ Show code on projector</button><button class="btn ghost small" data-act="newCode">New code</button></div>' +
     '<p>Students: open the link below, sign in with their school Google account, tap <strong>Join a class</strong> and type the code.</p>' +
@@ -2012,11 +2018,13 @@ var ACT = {
   },
   repPeriod: function (el) { S.repPeriod = el.getAttribute('data-v'); render(); },
   // v2: pause, folders, reports, quiz ticks
-  pauseAsk: function () {
-    var opts = tData().classes.filter(function (c) { return !c.archived; }).map(function (c) {
-      return '<option value="' + esc(c.classId) + '"' + (S.view === 'klass' && S.classId === c.classId ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
-    modal('<h2>⏸ Close Study Hub</h2><p>Students in that class see "Closed until …" and cannot study. You can still use everything. It opens again by itself, or click <strong>Open now</strong>.</p>' +
-      '<form data-form="pause"><label class="field"><span>Which class?</span><select name="target"><option value="ALL">All classes</option>' + opts + '</select></label>' +
+  pauseAsk: function (el) {
+    var pick = el.getAttribute('data-id') || S.classId, p = tData().pauses || {};
+    var boxes = tData().classes.filter(function (c) { return !c.archived && !p[c.classId]; }).map(function (c) {
+      return '<label class="choice"><input type="checkbox" name="target" value="' + esc(c.classId) + '"' + (c.classId === pick ? ' checked' : '') + '> ' + esc(c.name) +
+        (c.periods ? ' <span class="muted small">(Periods ' + esc(c.periods) + ')</span>' : '') + '</label>'; }).join('');
+    modal('<h2>⏸ Close ' + esc(className(pick)) + '</h2><p>Students in the ticked classes see "Closed until …" and cannot study or join live games. You can still use everything. It opens again by itself, or click <strong>▶ Open now</strong>.</p>' +
+      '<form data-form="pause"><fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:500">Classes to close (tick more to close several at once)</legend>' + boxes + '</fieldset>' +
       '<label class="field"><span>For how many hours?</span><input name="hours" type="number" min="1" max="240" value="36"></label>' +
       '<p class="muted" id="pauseEnd">Opens again: ' + esc(fmtDate(new Date(Date.now() + 36 * 3600000).toISOString())) + '</p>' +
       '<div class="row"><button class="btn danger" type="submit">⏸ Close now</button><button class="btn ghost" type="button" data-act="closeModal">Cancel</button></div></form>', { tone: 'bad' });
@@ -2115,7 +2123,9 @@ document.addEventListener('submit', function (e) {
   } else if (kind === 'pause') {
     var hrs = Number(get('hours'));
     if (!(hrs >= 1 && hrs <= 240)) { toast('Please pick between 1 and 240 hours.'); return; }
-    closeModal(); tCall('setPause', [get('target'), hrs], function () { render(); toast('⏸ Closed for ' + hrs + ' hours'); });
+    var targets = []; form.querySelectorAll('[name=target]:checked').forEach(function (x) { targets.push(x.value); });
+    if (!targets.length) { toast('Please tick at least one class.'); return; }
+    closeModal(); tCall('setPause', [targets, hrs], function () { render(); toast('⏸ ' + targets.map(className).join(', ') + ' closed for ' + hrs + ' hours'); });
   } else if (kind === 'renameFolder') {
     var oldF = form.getAttribute('data-old'), newF = get('name').trim();
     closeModal(); tCall('renameFolder', [oldF, newF]);

@@ -39,6 +39,10 @@
  *  - Live game "Students pick teams": students tap a team on their Chromebook;
  *    each team holds up to the team size; a new team is added when all are full.
  *
+ * v8 CHANGED
+ *  - The 36-hour close button is now on each class (dashboard row + class page);
+ *    setPause takes one class id or a list of class ids.
+ *
  * v7 ADDED
  *  - Cards.es / Cards.vi: optional Spanish / Vietnamese definition (teacher-written).
  *  - Missed cards: Progress data.miss = {cardId: count}; the page sends changes
@@ -57,7 +61,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 7;
+var VERSION = 8;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -735,13 +739,17 @@ function setAutoReports(on) {
   return teacherData_();
 }
 
-// Close Study Hub for students: target = 'ALL' or a classId; hours = 1..240.
-function setPause(target, hours) {
+// Close classes for students: targets = a classId, a list of classIds (or 'ALL'); hours = 1..240.
+function setPause(targets, hours) {
   needTeacher_();
   hours = Number(hours);
   if (!(hours > 0 && hours <= 240)) throw new Error('Please pick between 1 and 240 hours.');
-  if (target !== 'ALL' && !rows_('Classes').some(function (c) { return c.classId === target; })) throw new Error('Class not found.');
-  savePauses_(function (p) { p[target] = new Date(Date.now() + hours * 3600000).toISOString(); });
+  targets = [].concat(targets || []).map(String);
+  if (!targets.length) throw new Error('Please tick at least one class.');
+  var ids = rows_('Classes').map(function (c) { return c.classId; });
+  targets.forEach(function (t) { if (t !== 'ALL' && ids.indexOf(t) < 0) throw new Error('Class not found.'); });
+  var until = new Date(Date.now() + hours * 3600000).toISOString();
+  savePauses_(function (p) { targets.forEach(function (t) { p[t] = until; }); });
   return teacherData_();
 }
 function endPause(target) {

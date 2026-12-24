@@ -19,7 +19,7 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   const call = (fn, ...args) => page.evaluate(([fn, args]) => new Promise(r => google.script.run.withSuccessHandler(x => r({ ok: x })).withFailureHandler(e => r({ err: e.message }))[fn](...args)), [fn, args]);
 
   await page.goto(URL); await page.evaluate(() => window.__demoReset()); await go('teacher');
-  ok(/version 7 · server v7 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 7 match ✓');
+  ok(/version 8 · server v8 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 8 match ✓');
 
   // ---- folders ----
   await page.click('[data-act=tTab][data-v=sets]');
@@ -148,11 +148,15 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
 
   // ---- pause ----
   await go('teacher');
-  await page.click('[data-act=pauseAsk]');
-  await page.selectOption('[data-form=pause] select', { label: 'Marine Biology' });
+  ok((await page.locator('.list-row [data-act=pauseAsk]').count()) === 2 && !(await page.locator('h1 + [data-act=pauseAsk]').count()), 'each class has its own ⏸ Close button (no site-wide button)');
+  await page.click('.list-row:has-text("Marine Biology") [data-act=pauseAsk]');
+  ok(/Close Marine Biology/.test(await page.locator('.modal h2').innerText()) && await page.locator('[data-form=pause] .choice:has-text("Marine Biology") input').isChecked()
+    && !(await page.locator('[data-form=pause] .choice:not(:has-text("Marine")):has-text("Biology") input').isChecked()), 'pop-up: Marine Biology ticked, Biology not');
   ok(/Opens again/.test(await page.locator('#pauseEnd').innerText()), 'pause pop-up shows when it opens again');
   await page.click('[data-form=pause] button[type=submit]');
   await page.waitForSelector('.pause-bar:has-text("Marine Biology closed until")');
+  ok(await page.locator('.list-row:has-text("Marine Biology") [data-act=endPause]').isVisible() && /closed until/.test(await page.locator('.list-row:has-text("Marine Biology")').innerText()), 'class row now says "closed until …" with ▶ Open now');
+  ok(await page.locator('.list-row:not(:has-text("Marine")):has-text("Biology") [data-act=pauseAsk]').isVisible(), 'the other class is still open (its Close button is still there)');
   ok(true, 'teacher sees red "closed until" bar');
   const pause = JSON.parse((await db()).sheets._Settings.find(r => r[0] === 'pause')[1]);
   const hrs = (Date.parse(Object.values(pause)[0]) - Date.now()) / 3600000;
@@ -166,7 +170,22 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   await page.click('[data-act=endPause]'); await page.waitForSelector('#toast:has-text("open again")');
   await go('maria');
   ok(await page.locator('.set-tile:has-text("Kelp")').isVisible(), '"Open now" ends the pause early');
+  // close two classes at once
+  await go('teacher');
+  await page.click('.list-row:not(:has-text("Marine")):has-text("Biology") [data-act=pauseAsk]');
+  await page.check('[data-form=pause] .choice:has-text("Marine Biology") input');
+  await page.click('[data-form=pause] button[type=submit]');
+  await page.waitForFunction(() => document.querySelectorAll('.pause-bar').length === 2);
+  ok((await page.locator('.list-row [data-act=endPause]').count()) === 2, 'tick two classes → both closed at once');
+  await page.locator('.list-row:has-text("Marine Biology") [data-act=endPause]').click(); await page.waitForFunction(() => document.querySelectorAll('.pause-bar').length === 1);
+  await page.locator('.list-row [data-act=endPause]').click(); await page.waitForFunction(() => document.querySelectorAll('.pause-bar').length === 0);
+  ok(true, '▶ Open now on each row opens them again');
+  // class page has the button too
+  await page.click('.list-row:has-text("Marine Biology") >> text=Open'); await page.waitForSelector('table.report');
+  ok(await page.locator('.row:has(h1) [data-act=pauseAsk]').isVisible(), 'class page has its own ⏸ Close button');
+  await page.click('text=← Dashboard');
   // pause ALL
+  await go('maria');
   const asStudent = await call('setPause', 'ALL', 36);
   ok(/Teacher only/.test(asStudent.err || ''), 'students cannot use the pause button');
 
