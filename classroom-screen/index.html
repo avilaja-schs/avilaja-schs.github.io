@@ -216,7 +216,7 @@ body.moving, body.moving * { user-select: none !important; }
 
 /* Text */
 .txt { position: absolute; inset: 0; padding: .4em .6em; overflow: auto; outline: none; border-radius: 1rem;
-       font-family: var(--name-font); font-weight: 500; line-height: 1.25; white-space: pre-wrap; word-break: break-word; }
+       font-family: var(--name-font); font-weight: 500; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
 .txt:empty::before { content: attr(data-ph); opacity: .45; }
 .txt b, .txt strong { font-weight: 800; }
 
@@ -348,7 +348,7 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 .tm-clock .tenth { font-size: .45em; align-self: flex-end; margin: 0 0 .12em .08em; }
 .pm { display: flex; gap: .25em; margin-top: .3em; font-size: .16em; }   /* sized from the digit above it */
 /* Timer: [ring] [+ / digit / −] [▶ ↺]. The + sits above each digit and the − below it. */
-.tm-main { display: flex; align-items: center; justify-content: center; gap: .25em; font-size: min(30cqh, 16cqw); max-width: 100%; }
+.tm-main { display: flex; align-items: center; justify-content: center; gap: .25em; font-size: min(50cqh, 18.5cqw); max-width: 100%; }
 .tm-main .tm-clock { font-size: 1em; align-items: center; }
 .tm-main .dc { gap: .06em; }
 .tm-main .colon { top: -.04em; }
@@ -371,11 +371,16 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 .tm-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4em; font-size: max(12px, min(6.5cqh, 3.4cqw)); }
 .tbtn { border: 1.5px solid var(--line); background: transparent; border-radius: .5em; min-width: 2.2em; height: 2.2em; font-weight: 700; padding: 0 .5em; color: var(--ink); }
 .tbtn.go { background: var(--accent); color: var(--accent-ink); border: none; font-weight: 800; padding: 0 1em; }
-.tm-msg { font: 800 max(14px, min(9cqh, 6cqw))/1 var(--name-font); min-height: 0; }
+.tm-msg { position: absolute; top: 3cqh; left: 0; right: 0; text-align: center; font: 800 max(14px, min(9cqh, 6cqw))/1 var(--name-font); min-height: 0; }
+/* 5 / 10 / 15 / 20 float at the bottom of the timer and only show when you point at it or select it */
+.tm .tm-pre { position: absolute; left: 0; right: 0; bottom: 2cqh; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.w:hover .tm .tm-pre, .w.sel .tm .tm-pre, .w:focus-within .tm .tm-pre { opacity: 1; pointer-events: auto; }
+.tm .tm-pre .tbtn { background: rgba(15,12,36,.85); }
+.themed .tm .tm-pre .tbtn { background: var(--wbg); }
 .tm-msg:empty { display: none; }
-@container (max-height: 190px) { .tm .pm, .tm .tm-pre { display: none; } .tm-clock { font-size: min(52cqh, 21cqw); } .tm-main { font-size: min(36cqh, 14cqw); } }
+@container (max-height: 190px) { .tm .pm, .tm .tm-pre { display: none; } .tm-clock { font-size: min(52cqh, 21cqw); } }
 /* the + and − stay unless the timer is really tiny */
-@container (max-height: 130px) { .tm .pm1 { display: none; } .tm-main { font-size: min(50cqh, 16cqw); } }
+@container (max-height: 130px) { .tm .pm1 { display: none; } .tm-main { font-size: min(80cqh, 18.5cqw); } }
 @container (max-width: 160px) { .tm .pm1 { display: none; } }
 @container (max-height: 120px) { .tm .tm-row { display: none; } .tm-clock { font-size: min(70cqh, 22cqw); } }
 
@@ -1816,10 +1821,13 @@ function stopRT(w) { const r = RT[w.id]; if (r) { if (r.tick) clearInterval(r.ti
 const liveTicks = new Set();   // clocks / dates that update every second
 setInterval(() => liveTicks.forEach((f) => f()), 1000);
 
+/** How big one text-size step is (in % of the screen width ÷ 1). Was 0.5 before Dec 23; Jaime wanted bigger text. */
+const TEXT_STEP = 0.55;
+
 const TYPES = {
   // ---------------- TEXT ----------------
   text: {
-    title: 'Text', size: [.36, .22],
+    title: 'Text', size: [.4, .26],
     make: () => ({ html: '', size: 5, bg: '#241f45', color: '', align: 'left', font: '' }),
     mount(w, body) {
       const t = el('div', { class: 'txt', contenteditable: 'true', spellcheck: 'false', 'data-ph': 'Type here…', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Text box' });
@@ -1831,7 +1839,7 @@ const TYPES = {
         t.style.color = w.d.color || (isLight(bg) ? '#1e1b3a' : '#f1edff');
       }
       if (w.d.font) t.style.fontFamily = '"' + w.d.font + '", var(--name-font)';
-      t.style.fontSize = 'calc(var(--u) * ' + (w.d.size * 0.5) + ')';
+      t.style.fontSize = 'calc(var(--u) * ' + (w.d.size * TEXT_STEP) + ')';
       t.style.textAlign = w.d.align || 'left';
       t.addEventListener('input', () => { w.d.html = cleanHTML(t.innerHTML); saveBoard(); });
       t.addEventListener('focus', () => showTextbar(w));
@@ -1893,7 +1901,7 @@ const TYPES = {
 
   // ---------------- TIMER (same look as the Class Picker clock) ----------------
   timer: {
-    title: 'Timer', size: [.34, .32],
+    title: 'Timer', size: [.42, .3],
     make: () => ({ sec: 300 }),
     settings(w, pop) { pop.appendChild(el('h3', {}, 'Timer')); themeSection(w, pop); },
     mount(w, body) {
@@ -2504,7 +2512,7 @@ $('textbar').addEventListener('click', (e) => {
   if (['bold', 'italic', 'underline', 'strikeThrough', 'superscript', 'subscript', 'insertUnorderedList', 'undo', 'redo'].includes(a)) { tbExec(a); return; }
   if (a === 'smaller' || a === 'bigger') {
     w.d.size = clamp(w.d.size + (a === 'bigger' ? 1 : -1), 1, 30);
-    t.style.fontSize = 'calc(var(--u) * ' + (w.d.size * 0.5) + ')';
+    t.style.fontSize = 'calc(var(--u) * ' + (w.d.size * TEXT_STEP) + ')';
     $('tbSize').textContent = w.d.size; saveBoard(); placeTextbar(); return;
   }
   if (a === 'align') {

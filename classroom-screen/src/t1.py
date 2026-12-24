@@ -107,7 +107,7 @@ async def main():
         await page.evaluate("(()=>{const w=page().widgets.find(w=>w.type=='timer');Object.assign(w,{x:.6,y:.62,w:.34,h:.34,z:120});renderBoard()})()"); await page.wait_for_timeout(300)
         tw = page.locator('#board .w', has=page.locator('.tm-clock .colon')).filter(has_not=page.locator('.tenth')).first
         check('presets are 5, 10, 15, 20 only', await tw.locator('[data-min]').all_inner_texts() == ['5', '10', '15', '20'], await tw.locator('[data-min]').all_inner_texts())
-        await tw.locator('[data-min="5"]').click()
+        await tw.hover(); await tw.locator('[data-min="5"]').click()
         digits = lambda: tw.locator('.d').all_inner_texts()
         check('timer preset 5 min', ''.join(await digits()) == '0500', await digits())
         await tw.locator('.go').click(); await page.wait_for_timeout(1300)
@@ -121,7 +121,7 @@ async def main():
         check('timer keeps running across pages', d2 in ('0458', '0457', '0456') and 'running' in await tw.locator('.tm').get_attribute('class'), d2)
         # done: pause, set to 1 second
         await tw.locator('.go').click()
-        await tw.locator('[data-min="5"]').click()
+        await tw.hover(); await tw.locator('[data-min="5"]').click()
         await tw.locator('[data-step="-600"]').click()
         d3 = ''.join(await tw.locator('.d').all_inner_texts())
         check('minimum is 1 second', d3 == '0001', d3)

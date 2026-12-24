@@ -73,6 +73,13 @@ async def main():
     await pg.keyboard.press('Escape'); check('Esc closes the spotlight', await pg.locator('#spotHole').is_hidden())
     await pg.keyboard.press('s'); check('S opens it again (same place)', await pg.locator('#spotHole').is_visible() and abs((await pg.locator('#spotHole').bounding_box())['x']-hb3['x'])<3)
     await pg.keyboard.press('s'); check('S closes it', await pg.locator('#spotHole').is_hidden())
+    await pg.click('#dock [data-add="timer"]'); await pg.wait_for_timeout(150); await pg.mouse.move(5, 300); await pg.evaluate('select(null)'); await pg.wait_for_timeout(250)
+    tw=pg.locator('#board .w', has=pg.locator('.tm')).last
+    op=lambda: tw.locator('.tm-pre').evaluate('e=>getComputedStyle(e).opacity')
+    check('timer presets hidden until you point at it', await op()=='0')
+    await tw.hover(); await pg.wait_for_timeout(250); check('pointing shows 5/10/15/20', await op()=='1')
+    big=await tw.locator('.d').first.evaluate('e=>e.getBoundingClientRect().height/e.closest(".w").getBoundingClientRect().height')
+    check('timer digits fill much of the box (≥ 35% of its height)', big>=0.35, big)
     check('no errors', not e, e)
     await b.close()
   print(f'{sum(R)}/{len(R)} passed')
