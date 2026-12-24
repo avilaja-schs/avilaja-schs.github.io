@@ -11,11 +11,12 @@
   try { Object.assign(db.items, JSON.parse(sessionStorage.getItem('mockItems') || '{}')); Object.assign(db.pics, JSON.parse(sessionStorage.getItem('mockPics') || '{}')); } catch (e) {}
   const persist = () => { try { sessionStorage.setItem('mockItems', JSON.stringify(db.items)); sessionStorage.setItem('mockPics', JSON.stringify(db.pics)); } catch (e) {} };
   const today = '2026-12-21';
+  const realNow = () => Date.now() - (window.__skew || 0);
   const api = {
     getScreenData: () => ({ today, classes: db.classes, boards: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('class:')).map(([k, v]) => [k.slice(6), v])),
       templates: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('tpl:')).map(([k, v]) => [k.slice(4), v])), settings: db.items.settings || null,
       decks: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('deck:')).map(([k, v]) => [k.slice(5), v])),
-      groups: db.groups, version: 2, appUrl: 'https://script.google.com/macros/s/TEST/exec' }),
+      groups: db.groups, version: 3, appUrl: 'https://script.google.com/macros/s/TEST/exec' }),
     saveScreenItem: (k, j) => { if (j.length > 400000) throw new Error('too big'); db.items[k] = j; persist(); return true; },
     deleteScreenItem: (k) => { delete db.items[k]; return true; },
     saveScreenPic: (d) => { const id = 'p' + Object.keys(db.pics).length + Date.now(); db.pics[id] = d; persist(); return id; },
@@ -26,6 +27,13 @@
     getPollResults: (id, n) => { const c = Array(n || 6).fill(0); db.votes.filter((v) => v.id === id).forEach((v) => c[v.c]++); return c; },
     getVotePoll: () => (db.poll && db.poll.open ? { id: db.poll.id, q: db.poll.q, opts: db.poll.opts } : null),
     castVote: (id, dev, c) => { if (!db.poll || !db.poll.open || db.poll.id !== id) throw new Error('closed'); db.votes = db.votes.filter((v) => !(v.id === id && v.dev === dev)); db.votes.push({ id, dev, c }); return true; },
+    // live timers: kept in localStorage so two test pages share them; "server clock" = real time (pages may fake their own clock with __skew)
+    getLiveTimers: (deck) => ({ now: realNow(), timers: JSON.parse(localStorage.getItem('mockLive:' + deck) || '{}') }),
+    setLiveTimer: (deck, wid, st) => {
+      const all = JSON.parse(localStorage.getItem('mockLive:' + deck) || '{}'), now = realNow();
+      all[wid] = { seq: (all[wid] ? all[wid].seq : 0) + 1, at: now, st }; localStorage.setItem('mockLive:' + deck, JSON.stringify(all)); db.liveSets = (db.liveSets || 0) + 1;
+      return { now, seq: all[wid].seq };
+    },
     getAppUrl: () => 'https://script.google.com/macros/s/TEST/exec',
     saveGroupsSnapshot: (s) => { db.groups[s.cls] = Object.assign({ savedAt: new Date().toISOString() }, s); return true; }
   };
