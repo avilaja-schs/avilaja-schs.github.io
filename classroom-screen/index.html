@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <meta name="claude:search" content="A preview of a classroom projector screen like ClassroomScreen: a dark indigo board with a Home page of folders and screen decks with picture previews and templates, a tools bar of draggable widgets (text, pictures, countdown timer, stopwatch, clock, date, work symbols, QR codes, polls, lab groups, random group order, YouTube videos) with color themes and a text toolbar and several screens per deck. Uses made-up sample names.">
 <!-- Same fonts as Class Picker: Fredoka for the clocks, Lexend for big words, Atkinson Hyperlegible for the rest. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@500;700;800&family=Fredoka:wght@500;600&family=Roboto:wght@400;700&family=Comic+Neue:wght@400;700&family=Merriweather:wght@400;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@500;700;800&family=Fredoka:wght@500;600&family=Quicksand:wght@500;600&family=Roboto:wght@400;700&family=Comic+Neue:wght@400;700&family=Merriweather:wght@400;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
 <!-- QR codes (if this can't load, the QR widget shows the link as big text instead) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
@@ -78,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
   --digit-run: #5eead4;  --digit-last: #ffb03b;  --done: #f97316;  --done-ink: #1f0a00;
   --focus: #fde68a;  --danger: #ffb4a8;
   --name-font: "Lexend", "Atkinson Hyperlegible", Arial, sans-serif;
-  --clock-font: "Fredoka", "Lexend", system-ui, sans-serif;
+  --clock-font: "Quicksand", "Fredoka", "Lexend", system-ui, sans-serif;   /* thin, tall digits like ClassroomScreen (Jaime, Dec 23) */
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --side-w: 13.5rem;
   --dock-h: 4.6rem;
@@ -342,13 +342,13 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 .tm.running { --digit: var(--digit-run); }
 .tm.last-min { --digit: var(--digit-last); }
 .tm.done { background: var(--done); border-color: var(--done); --digit: var(--done-ink); color: var(--done-ink); }
-.tm-clock { display: flex; align-items: flex-start; font: 600 min(42cqh, 21cqw)/1 var(--clock-font); color: var(--digit); white-space: nowrap; }
-.tm-clock .dc { display: flex; flex-direction: column; align-items: center; width: .62em; }
-.tm-clock .colon { width: .32em; text-align: center; position: relative; top: -.06em; }
+.tm-clock { display: flex; align-items: flex-start; font: 500 min(42cqh, 21cqw)/1 var(--clock-font); color: var(--digit); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tm-clock .dc { display: flex; flex-direction: column; align-items: center; width: .56em; }
+.tm-clock .colon { width: .24em; text-align: center; position: relative; top: -.06em; }
 .tm-clock .tenth { font-size: .45em; align-self: flex-end; margin: 0 0 .12em .08em; }
 .pm { display: flex; gap: .25em; margin-top: .3em; font-size: .16em; }   /* sized from the digit above it */
 /* Timer: [ring] [+ / digit / −] [▶ ↺]. The + sits above each digit and the − below it. */
-.tm-main { display: flex; align-items: center; justify-content: center; gap: .25em; font-size: min(50cqh, 18.5cqw); max-width: 100%; }
+.tm-main { display: flex; align-items: center; justify-content: center; gap: .25em; font-size: min(54cqh, 20cqw); max-width: 100%; }
 .tm-main .tm-clock { font-size: 1em; align-items: center; }
 .tm-main .dc { gap: .06em; }
 .tm-main .colon { top: -.04em; }
@@ -387,7 +387,7 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 /* Clock + date */
 .clk { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--clock-bg);
        border: 1.5px solid var(--line); border-radius: 1rem; color: var(--ink); text-align: center; }
-.clk .t { font: 600 min(62cqh, 26cqw)/1 var(--clock-font); white-space: nowrap; }
+.clk .t { font: 500 min(62cqh, 26cqw)/1 var(--clock-font); white-space: nowrap; }
 .clk .t .ap { font-size: .32em; margin-left: .15em; color: var(--muted); }
 .clk.with-sec .t { font-size: min(55cqh, 19cqw); }
 .clk .wd { font: 700 min(22cqh, 11cqw)/1.1 var(--name-font); color: var(--muted); }
