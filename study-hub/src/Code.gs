@@ -39,6 +39,9 @@
  *  - Live game "Students pick teams": students tap a team on their Chromebook;
  *    each team holds up to the team size; a new team is added when all are full.
  *
+ * v11 ADDED
+ *  - moveSetFolder(setId, from, to): drag a set from one folder to another.
+ *
  * v10 ADDED
  *  - Hide / show classes in the teacher's own lists (_Settings "hiddenClasses").
  *    Students are not affected.
@@ -73,7 +76,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 10;
+var VERSION = 11;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -545,6 +548,22 @@ function allFolders_() {
   var list = savedFolders_();
   rows_('Sets').forEach(function (r) { if (!r.archived) list = list.concat(folderList_(r.folder)); });
   return folderList_(list).sort(function (a, b) { return a.localeCompare(b); });
+}
+// Drag and drop on the Study sets tab: take the set out of <from> (if given) and put it in <to>.
+// to = '' or '~none' means "No folder" (just take it out of <from>).
+function moveSetFolder(setId, from, to) {
+  needTeacher_();
+  to = to === '~none' ? '' : String(to || '').replace(/,/g, ' ').trim().slice(0, 60);
+  locked_(function () {
+    var row = rows_('Sets').filter(function (r) { return r.setId === setId; })[0];
+    if (!row) throw new Error('Set not found.');
+    var list = folderList_(row.folder).filter(function (f) { return f !== from; });
+    if (!to && from === '~none') list = []; // dragged from "No folder" to "No folder": nothing changes
+    if (to && list.indexOf(to) < 0) list.push(to);
+    row.folder = list.join(', '); update_('Sets', row);
+    if (to) saveFolders_(savedFolders_().concat([to]));
+  });
+  return teacherData_();
 }
 // "+ New folder" button in the set editor
 function addFolder(name) {

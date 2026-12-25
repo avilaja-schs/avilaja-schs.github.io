@@ -34,13 +34,15 @@ Version 9: in the set editor, tap **📁 folder buttons** (a set can be in sever
 
 Version 10: **left-side list** of your classes (tap to open; **Hide** tidies your own list, students still see the class) and folders (tap to see only that folder's sets). **📥 Bulk import**: bring in many sets at once from a .json file or pasted text (`### Set title | Folder` + one `term<Tab>definition` per line), with folders and classes set for each.
 
+Version 11: **drag a set** onto another folder (on the Study sets tab or the left side), or use **📁 Move**. In the set editor, **drag cards** by their ⠿ handle, use **⤒ top / ↑ / ↓ / ⤓ bottom**, and click **+** between cards to add one there.
+
 ## Set up the real version (about 10 minutes)
 1. Go to sheets.new and name the Sheet "Study Hub".
 2. Click **Extensions → Apps Script**.
 3. Delete everything in `Code.gs`. Paste in all of `src/Code.gs`.
 4. Click **+** next to Files → **HTML**, name it `Index`. Delete what's there and paste in all of `src/Index.html`. Click Save.
 5. Click **Deploy → New deployment** → gear → **Web app**. **Execute as: Me**. **Who has access: Anyone within** your district. Click **Deploy**, then **Authorize**.
-6. Open the web app link. The bottom of the page should say "version 10 … match ✓".
+6. Open the web app link. The bottom of the page should say "version 11 … match ✓".
 7. In Apps Script, click ⚙️ **Project Settings** and check the **Time zone** is "(GMT-08:00) Pacific Time - Los Angeles". Open and close dates use this time zone.
 8. Optional: on the dashboard's Classes tab, click **Turn on** under "Automatic report snapshots" (Google asks you to allow it once).
 

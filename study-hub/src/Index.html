@@ -268,6 +268,20 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
   .side-h, .side-hid, .side-add { grid-column: 1 / -1; } }
 .small-tog { min-height: 36px; padding: 4px 10px; font-size: .85rem; }
 code { background: var(--teal-soft); padding: 1px 5px; border-radius: 4px; }
+.drag-handle { cursor: grab; color: var(--muted); font-size: 1.2rem; padding: 0 4px; user-select: none; }
+.set-row[draggable="true"]:active { cursor: grabbing; }
+.dragging { opacity: .45; }
+.drop-zone.drop-on { outline: 3px dashed var(--teal); outline-offset: 2px; background: var(--teal-soft); }
+.ed-insert { display: flex; justify-content: center; height: 14px; margin: 2px 0; position: relative; }
+.ed-insert::before { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; border-top: 1px dashed transparent; }
+.ed-insert:hover::before, .ed-insert:focus-within::before { border-top-color: var(--teal); }
+.ed-insert button { position: relative; z-index: 1; width: 30px; height: 30px; margin-top: -8px; border-radius: 50%; border: 2px solid var(--teal); background: #fff; color: var(--teal-dark); font-weight: 700; font-size: 1.1rem; line-height: 1; opacity: .55; }
+.ed-insert button:hover, .ed-insert button:focus-visible { opacity: 1; background: var(--teal); color: #fff; }
+.ed-moves { display: grid; grid-template-columns: repeat(2, 44px); gap: 4px; }
+.ed-handle { display: block; font-size: 1.4rem; margin-bottom: 4px; }
+.ed-card.drop-before { box-shadow: 0 -4px 0 var(--teal); } .ed-card.drop-after { box-shadow: 0 4px 0 var(--teal); }
+.flash { animation: flashbg .9s; } @keyframes flashbg { 0% { background: #fff4c2; } 100% { background: var(--card); } }
+@media (max-width: 760px) { .ed-moves { grid-template-columns: repeat(4, 44px); } }
 .lbl-b { display: block; font-weight: 500; margin-bottom: 6px; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .tog { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line); background: #fff; font-weight: 500; }
@@ -309,7 +323,7 @@ code { background: var(--teal-soft); padding: 1px 5px; border-radius: 4px; }
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 10;             // must match VERSION in Code.gs
+var VERSION = 11;             // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -1404,16 +1418,18 @@ function viewTeacher() {
     var ff = S.folderFilter || '';
     if (ff) h += '<div class="pool"><strong>📁 ' + esc(ff === '~none' ? 'No folder' : ff) + '</strong><button class="btn ghost small" data-act="sideFolder" data-v="">Show all folders</button></div>';
     groupByFolder(sl, true).filter(function (g) { return !ff || (ff === '~none' ? !g.folder : g.folder === ff); }).forEach(function (g) {
-      h += '<details class="panel" open><summary class="folder-sum"><strong>📁 ' + esc(g.folder || 'No folder') + '</strong> <span class="muted">(' + g.items.length + ')</span>' +
+      h += '<details class="panel drop-zone" open data-drop-folder="' + esc(g.folder || '~none') + '"><summary class="folder-sum"><strong>📁 ' + esc(g.folder || 'No folder') + '</strong> <span class="muted">(' + g.items.length + ')</span>' +
         (g.folder ? ' <button class="btn ghost small" data-act="renameFolder" data-v="' + esc(g.folder) + '">✎ Rename folder</button>' : '') + '</summary>';
       g.items.forEach(function (s) {
         var chips = td.assign.filter(function (a) { return a.setId === s.setId; }).map(function (a) {
           var c = td.classes.filter(function (x) { return x.classId === a.classId && !x.archived; })[0];
           return c ? '<span class="chip">' + esc(c.name) + (a.closes ? ' · closes ' + esc(fmtDate(a.closes, true)) : '') + '</span>' : '';
         }).join('');
-        h += '<div class="list-row"><div class="grow"><strong>' + esc(s.title) + '</strong> <span class="muted">· ' + s.count + ' cards' + (s.quiz ? ' · 📝 ' + s.quiz + ' on quiz' : '') + '</span><br>' +
+        h += '<div class="list-row set-row" draggable="true" data-drag-set="' + esc(s.setId) + '" data-from="' + esc(g.folder || '~none') + '" title="Drag to another folder">' +
+          '<span class="drag-handle" aria-hidden="true">⠿</span><div class="grow"><strong>' + esc(s.title) + '</strong> <span class="muted">· ' + s.count + ' cards' + (s.quiz ? ' · 📝 ' + s.quiz + ' on quiz' : '') + '</span><br>' +
           (chips || '<span class="muted">Not assigned to a class yet</span>') + '</div>' +
           '<button class="btn small" data-act="editSet" data-id="' + esc(s.setId) + '">Edit</button>' +
+          '<button class="btn ghost small" data-act="moveSetAsk" data-id="' + esc(s.setId) + '" data-from="' + esc(g.folder || '~none') + '" title="Move to another folder">📁 Move</button>' +
           '<button class="btn ghost small" data-act="dupSet" data-id="' + esc(s.setId) + '" title="Make a copy (cards, pictures, quiz ticks)">⧉ Duplicate</button>' +
           '<button class="btn ghost small" data-act="openSet" data-id="' + esc(s.setId) + '">Study</button>' +
           '<button class="btn ghost small" data-act="setArchive" data-id="' + esc(s.setId) + '" data-v="1">Archive</button></div>';
@@ -1559,22 +1575,30 @@ function viewEditor() {
     '<div class="pool"><strong>📝 Quiz cards: <span id="edQuizN">' + quizCount() + '</span></strong><span class="muted small">Tick "Quiz" on the cards that are on the quiz. Test and TEST PREP will use only those (none ticked = all cards).</span>' +
     '<button class="btn ghost small" data-act="edQuizAll" data-v="1">Tick all</button><button class="btn ghost small" data-act="edQuizAll" data-v="0">Clear all</button></div>';
   if (e.imp) h += importHTML();
-  h += '<div id="edCards">' + e.cards.map(edCardHTML).join('') + '</div>' +
+  h += '<p class="muted small">Drag a card by its ⠿ handle to move it, or use ⤒ ↑ ↓ ⤓. Click <strong>+</strong> between cards to add one there.</p>' +
+    '<div id="edCards">' + insertBtn(0) + e.cards.map(function (c, i) { return edCardHTML(c, i) + insertBtn(i + 1); }).join('') + '</div>' +
     '<button class="btn ghost" data-act="edAdd">+ Add card</button>' +
     '<div class="savebar"><button class="btn" data-act="edSave">💾 Save set</button><button class="btn ghost" data-act="edCancel">Cancel</button>' +
     '<span id="edMsg" class="muted" role="status">' + e.cards.length + ' cards' + (e.dirty ? ' · unsaved changes' : '') + '</span></div></main>';
   return h;
 }
+// "+" line between cards: adds a blank card at that spot
+function insertBtn(at) {
+  return '<div class="ed-insert"><button type="button" data-act="edInsert" data-i="' + at + '" aria-label="Add a card here (position ' + (at + 1) + ')" title="Add a card here">+</button></div>';
+}
 function edCardHTML(c, i) {
   var img = c.imageId && S.images[c.imageId];
   var bad = S.edBad && S.edBad.indexOf(i) >= 0;
-  return '<div class="ed-card' + (bad ? ' bad' : '') + '" data-row="' + i + '"><div class="ed-num">' + (i + 1) + '</div>' +
+  return '<div class="ed-card' + (bad ? ' bad' : '') + '" data-row="' + i + '"><div class="ed-num"><span class="drag-handle ed-handle" draggable="true" data-drag-card="' + i + '" title="Drag to move" aria-hidden="true">⠿</span>' + (i + 1) + '</div>' +
     '<label class="field" style="margin:0"><span>Term</span><textarea data-ed="term" data-i="' + i + '" rows="2" maxlength="2000">' + esc(c.term) + '</textarea></label>' +
     '<label class="field" style="margin:0"><span>Definition</span><textarea data-ed="definition" data-i="' + i + '" rows="2" maxlength="2000">' + esc(c.definition) + '</textarea></label>' +
     '<div class="ed-img">' + (S.edUploading === i ? '<span class="muted">Uploading…</span>' : img ? '<img src="' + esc(img) + '" alt="Card picture"><button class="btn ghost small" data-act="edImgDel" data-i="' + i + '">✕ Remove</button>'
       : '<button class="btn ghost small" data-act="edImg" data-i="' + i + '">🖼 Picture</button>') + '</div>' +
-    '<div class="ed-tools"><button class="icon-btn" data-act="edMove" data-i="' + i + '" data-d="-1" aria-label="Move card ' + (i + 1) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-    '<button class="icon-btn" data-act="edMove" data-i="' + i + '" data-d="1" aria-label="Move card ' + (i + 1) + ' down"' + (i === S.ed.cards.length - 1 ? ' disabled' : '') + '>↓</button>' +
+    '<div class="ed-tools"><div class="ed-moves">' +
+    '<button class="icon-btn" data-act="edEnd" data-i="' + i + '" data-v="top" aria-label="Move card ' + (i + 1) + ' to the top" title="Move to top"' + (i === 0 ? ' disabled' : '') + '>⤒</button>' +
+    '<button class="icon-btn" data-act="edMove" data-i="' + i + '" data-d="-1" aria-label="Move card ' + (i + 1) + ' up" title="Up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+    '<button class="icon-btn" data-act="edMove" data-i="' + i + '" data-d="1" aria-label="Move card ' + (i + 1) + ' down" title="Down"' + (i === S.ed.cards.length - 1 ? ' disabled' : '') + '>↓</button>' +
+    '<button class="icon-btn" data-act="edEnd" data-i="' + i + '" data-v="bottom" aria-label="Move card ' + (i + 1) + ' to the bottom" title="Move to bottom"' + (i === S.ed.cards.length - 1 ? ' disabled' : '') + '>⤓</button></div>' +
     '<button class="icon-btn" data-act="edDel" data-i="' + i + '" aria-label="Delete card ' + (i + 1) + '">🗑</button>' +
     '<label class="quizchk"><input type="checkbox" data-ed="quiz" data-i="' + i + '"' + (c.quiz ? ' checked' : '') + '> 📝 Quiz</label></div>' +
     '<details class="ed-trans"' + (c.es || c.vi ? ' open' : '') + '><summary>🌐 Definition in Spanish / Vietnamese (optional)' + (c.es || c.vi ? ' ✓' : '') + '</summary><div class="row">' +
@@ -1839,6 +1863,12 @@ function lobbyNames(players) {
     (players.length > 12 ? '<details><summary>Show all ' + players.length + ' names</summary><p class="all-names">' +
       players.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (p) { return '<span class="' + (p.here ? '' : 'away') + '">' + esc(p.name) + '</span>'; }).join(', ') + '</p></details>' : '');
 }
+// Move a set to another folder (drag and drop or the Move button)
+function moveSet(id, from, to) {
+  if (from === to) return;
+  tCall('moveSetFolder', [id, from, to], function () { render(); toast('Moved to ' + (to === '~none' ? 'No folder' : to) + ' ✓'); });
+}
+function flash(el) { el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 900); }
 function goLiveTeacher() {
   S.view = 'liveT'; S.ltKey = ''; render();
   startPoll(function () { return call('liveTeacher', [S.classId]).then(showLiveT); }, function () { return 2000; });
@@ -1917,7 +1947,7 @@ function sidebarHTML() {
   var noF = sets.filter(function (s) { return !foldersOf(s).length; }).length;
   var fItem = function (v, label, n) {
     var on = S.view === 'teacher' && S.tTab === 'sets' && (S.folderFilter || '') === v && (v !== '' || !S.folderFilter);
-    return '<div class="side-item' + (on ? ' on' : '') + '"><button class="side-link" data-act="sideFolder" data-v="' + esc(v) + '">' + label + ' <small>' + n + '</small></button></div>';
+    return '<div class="side-item' + (on ? ' on' : '') + (v ? ' drop-zone' : '') + '"' + (v ? ' data-drop-folder="' + esc(v) + '"' : '') + '><button class="side-link" data-act="sideFolder" data-v="' + esc(v) + '">' + label + ' <small>' + n + '</small></button></div>';
   };
   return '<nav class="side" aria-label="Classes and folders">' +
     '<div class="side-h">🏫 Classes</div>' + (shown.length ? shown.map(function (c) { return item(c, false); }).join('') : '<p class="muted small">No classes shown.</p>') +
@@ -2144,6 +2174,25 @@ var ACT = {
     askConfirm('Delete "' + s.title + '" forever? Its cards, pictures and all student progress for it will be erased. This cannot be undone.', 'Delete forever', 'Cancel', function () {
       closeModal(); tCall('deleteSet', [id]);
     }, 'bad');
+  },
+  // v11: move sets between folders, card order tools
+  moveSetAsk: function (el) {
+    var id = el.getAttribute('data-id'), from = el.getAttribute('data-from'), s = setById(id);
+    modal('<h2>📁 Move "' + esc(s.title) + '"</h2><p class="muted">From: ' + esc(from === '~none' ? 'No folder' : from) + '</p><div class="chip-row">' +
+      folderNames().filter(function (f) { return f !== from; }).map(function (f) { return '<button class="tog" data-act="moveSet" data-id="' + esc(id) + '" data-from="' + esc(from) + '" data-v="' + esc(f) + '">' + esc(f) + '</button>'; }).join('') +
+      (from !== '~none' ? '<button class="tog" data-act="moveSet" data-id="' + esc(id) + '" data-from="' + esc(from) + '" data-v="~none">No folder</button>' : '') +
+      '</div><p class="muted small">Tip: you can also drag a set onto a folder (on this page or on the left).</p><div class="row"><button class="btn ghost" data-act="closeModal">Cancel</button></div>');
+  },
+  moveSet: function (el) { closeModal(); moveSet(el.getAttribute('data-id'), el.getAttribute('data-from'), el.getAttribute('data-v')); },
+  edInsert: function (el) {
+    var at = Number(el.getAttribute('data-i')); S.ed.cards.splice(at, 0, blankCard()); S.edBad = null; edDirty(); render();
+    var t = document.querySelector('[data-ed=term][data-i="' + at + '"]'); if (t) t.focus();
+  },
+  edEnd: function (el) {
+    var i = Number(el.getAttribute('data-i')), a = S.ed.cards, c = a.splice(i, 1)[0], top = el.getAttribute('data-v') === 'top';
+    if (top) a.unshift(c); else a.push(c);
+    S.edBad = null; edDirty(); render();
+    var j = top ? 0 : a.length - 1, row = document.querySelector('[data-row="' + j + '"]'); if (row) { row.scrollIntoView({ block: 'center' }); flash(row); }
   },
   // v10: left side, hide classes, bulk import
   hideClass: function (el) { var v = el.getAttribute('data-v') === '1'; tCall('setClassHidden', [el.getAttribute('data-id'), v], function () { render(); toast(v ? 'Hidden from your list (students still see it)' : 'Shown again ✓'); }); },
@@ -2420,6 +2469,57 @@ document.addEventListener('keydown', function (e) {
     e.preventDefault(); qcPick(num - 1);
   }
 });
+
+/* =================================================================
+ * 13. DRAG AND DROP: sets onto folders (Study sets tab + left side), cards to a new spot (editor)
+ *  Buttons do the same things for anyone who can't drag (📁 Move, ⤒ ↑ ↓ ⤓, +).
+ * ================================================================= */
+var DRAG = null;
+// cards: only the ⠿ handle can be dragged, so typing and selecting text in the boxes still works
+document.addEventListener('dragstart', function (e) {
+  var set = e.target.closest && e.target.closest('[data-drag-set]');
+  var handle = e.target.closest && e.target.closest('.ed-handle'), card = handle && handle.closest('.ed-card');
+  if (set) { DRAG = { type: 'set', id: set.getAttribute('data-drag-set'), from: set.getAttribute('data-from') }; set.classList.add('dragging'); }
+  else if (card) { DRAG = { type: 'card', i: Number(card.getAttribute('data-row')) }; card.classList.add('dragging'); try { e.dataTransfer.setDragImage(card, 20, 20); } catch (x) {} }
+  else return;
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', DRAG.type); } catch (x) {}
+});
+function clearDrop() { document.querySelectorAll('.drop-on, .drop-before, .drop-after').forEach(function (x) { x.classList.remove('drop-on', 'drop-before', 'drop-after'); }); }
+function cardDropIndex(c, e) { var r = c.getBoundingClientRect(); return Number(c.getAttribute('data-row')) + (e.clientY < r.top + r.height / 2 ? 0 : 1); }
+document.addEventListener('dragover', function (e) {
+  if (!DRAG) return;
+  clearDrop();
+  if (DRAG.type === 'set') {
+    var z = e.target.closest('[data-drop-folder]');
+    if (z) { e.preventDefault(); z.classList.add('drop-on'); }
+  } else {
+    var c = e.target.closest('.ed-card');
+    if (c) { e.preventDefault(); var r = c.getBoundingClientRect(); c.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after'); }
+  }
+});
+document.addEventListener('drop', function (e) {
+  if (!DRAG) return;
+  e.preventDefault();
+  var d = DRAG; endDrag();
+  if (d.type === 'set') {
+    var z = e.target.closest('[data-drop-folder]');
+    if (z) moveSet(d.id, d.from, z.getAttribute('data-drop-folder'));
+  } else {
+    var c = e.target.closest('.ed-card'); if (!c || !S.ed) return;
+    var to = cardDropIndex(c, e), a = S.ed.cards, card = a.splice(d.i, 1)[0];
+    if (to > d.i) to--;
+    a.splice(to, 0, card); S.edBad = null; edDirty(); render();
+    var row = document.querySelector('[data-row="' + to + '"]'); if (row) flash(row);
+  }
+});
+function endDrag() {
+  clearDrop();
+  document.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); });
+  DRAG = null;
+}
+document.addEventListener('dragend', endDrag);
+
 
 applySize();
 start();
