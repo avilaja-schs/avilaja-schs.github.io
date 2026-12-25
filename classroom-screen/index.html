@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <meta name="claude:search" content="A preview of a classroom projector screen like ClassroomScreen: a dark indigo board with a Home page of folders and screen decks with picture previews and templates, a tools bar of draggable widgets (text, pictures, countdown timer, stopwatch, clock, date, work symbols, QR codes, polls, lab groups, random group order, YouTube videos) with color themes and a text toolbar and several screens per deck. Uses made-up sample names.">
 <!-- Same fonts as Class Picker: Fredoka for the clocks, Lexend for big words, Atkinson Hyperlegible for the rest. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@500;700;800&family=Fredoka:wght@500;600&family=Quicksand:wght@500;600&family=Roboto:wght@400;700&family=Comic+Neue:wght@400;700&family=Merriweather:wght@400;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@500;700;800&family=Fredoka:wght@500;600&family=Quicksand:wght@500;600&family=Roboto:wght@400;700&family=Comic+Neue:wght@400;700&family=Merriweather:wght@400;700&family=IBM+Plex+Mono:wght@500;700&family=Andika:wght@400;700&family=Nunito:wght@400;700&family=Poppins:wght@400;700&family=Montserrat:wght@400;700&family=Open+Sans:wght@400;700&family=Lora:wght@400;700&family=Playfair+Display:wght@400;700&family=Oswald:wght@400;700&family=Bebas+Neue&family=Patrick+Hand&family=Caveat:wght@400;700&family=Permanent+Marker&family=Pacifico&family=Shantell+Sans:wght@400;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
 <!-- QR codes (if this can't load, the QR widget shows the link as big text instead) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <style>
@@ -251,7 +251,11 @@ body.moving, body.moving * { user-select: none !important; }
 #textbar .mark { border-bottom: 4px solid #ffd84a; line-height: 1; padding: 0 .1rem; }
 .tb-drop { position: fixed; z-index: 9450; background: #fff; color: #1e1b3a; border-radius: .7rem; padding: .45rem; box-shadow: 0 8px 24px rgba(0,0,0,.4);
            display: grid; grid-template-columns: repeat(6, 1.9rem); gap: .3rem; }
-.tb-drop.list { grid-template-columns: 1fr; min-width: 11rem; }
+.tb-drop.list { grid-template-columns: 1fr; min-width: 12rem; max-height: min(70vh, 30rem); overflow-y: auto; }
+.tb-drop .fgroup { font-size: .72rem; font-weight: 800; color: #6b6690; text-transform: uppercase; letter-spacing: .04em; padding: .5rem .6rem .15rem; }
+#textbar input.num { width: 3.2rem; height: 2rem; border: 1.5px solid #d9d5ee; border-radius: .4rem; text-align: center; font: inherit; font-weight: 700; color: inherit; background: #fff; -moz-appearance: textfield; }
+#textbar input.num::-webkit-inner-spin-button { display: none; }
+#textbar.sel-mode input.num { border-color: #7c3aed; background: #f3efff; }
 .tb-drop .sw { width: 1.9rem; height: 1.9rem; border-color: #ccc; }
 .tb-drop .fopt { border: none; background: transparent; text-align: left; padding: .45rem .6rem; border-radius: .4rem; font-size: 1.05rem; color: #1e1b3a; }
 .tb-drop .fopt:hover, .tb-drop .fopt[aria-pressed="true"] { background: #ece9fb; }
@@ -710,7 +714,7 @@ body.pen-on #penbar { display: flex; }
 <!-- Text toolbar: appears under a text box while you type in it -->
 <div id="textbar" role="toolbar" aria-label="Text formatting">
   <button class="font" data-tb="font" aria-haspopup="true" title="Font">Lexend ▾</button><span class="sep"></span>
-  <button data-tb="smaller" aria-label="Smaller text" title="Smaller">−</button><span class="num" id="tbSize">5</span><button data-tb="bigger" aria-label="Bigger text" title="Bigger">+</button>
+  <button data-tb="smaller" aria-label="Smaller text" title="Smaller (only the highlighted words, if you highlighted some)">−</button><input class="num" id="tbSize" type="number" min="1" max="99" step="1" value="5" aria-label="Text size" title="Text size: type a number, then Enter"><button data-tb="bigger" aria-label="Bigger text" title="Bigger (only the highlighted words, if you highlighted some)">+</button>
   <button data-tb="fit" aria-label="Fit the words to the box" title="Fit: make the words fill the box">⤢ Fit</button><span class="sep"></span>
   <button data-tb="bold" aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></button>
   <button data-tb="italic" aria-label="Italic" title="Italic (Ctrl+I)"><i style="font-family:serif">I</i></button>
@@ -720,6 +724,7 @@ body.pen-on #penbar { display: flex; }
   <button data-tb="subscript" aria-label="Subscript" title="Subscript, like H₂O">x₂</button><span class="sep"></span>
   <button data-tb="align" aria-label="Align" title="Left / center / right">≡</button>
   <button data-tb="insertUnorderedList" aria-label="Bullet list" title="Bullet list">•≡</button>
+  <button data-tb="insertOrderedList" aria-label="Numbered list" title="Numbered list 1. 2. 3.">1≡</button>
   <button data-tb="link" aria-label="Insert link" title="Link: select words first">🔗</button><span class="sep"></span>
   <button data-tb="color" aria-haspopup="true" aria-label="Word color" title="Word color"><span class="ink" id="tbInk"></span></button>
   <button data-tb="hilite" aria-haspopup="true" aria-label="Highlight" title="Highlight"><span class="mark">ab</span></button><span class="sep"></span>
@@ -1909,7 +1914,10 @@ function cleanHTML(html) {
       if (n.nodeType !== 1) { n.remove(); return; }
       walk(n);
       if (!OK_TAGS.has(n.tagName)) { n.replaceWith(...n.childNodes); return; }
-      const keep = OK_STYLE.map((p) => (n.style && n.style.getPropertyValue(p) ? p + ': ' + n.style.getPropertyValue(p) : '')).filter(Boolean).join('; ');
+      const fs = n.style ? n.style.getPropertyValue('font-size') : '';
+      const keep = OK_STYLE.map((p) => (n.style && n.style.getPropertyValue(p) ? p + ': ' + n.style.getPropertyValue(p) : ''))
+        .concat(/^\d*\.?\d+em$/.test(fs) ? ['font-size: ' + fs] : [])   // sizes of highlighted words (only "em", never pasted px sizes)
+        .filter(Boolean).join('; ');
       const href = n.tagName === 'A' ? String(n.getAttribute('href') || '') : '';
       Array.from(n.attributes).forEach((a) => n.removeAttribute(a.name));
       if (keep) n.setAttribute('style', keep);
@@ -2668,7 +2676,15 @@ function themeSection(w, pop) {
 // =========================================================================
 //  TEXT TOOLBAR (shows under a text box while you type in it)
 // =========================================================================
-const FONTS = ['Lexend', 'Atkinson Hyperlegible', 'Fredoka', 'Roboto', 'Comic Neue', 'Merriweather'];
+// Fonts for text boxes, in groups for the font menu (Jaime, Dec 24: "more font options").
+const FONT_GROUPS = [
+  ['Easy to read', ['Lexend', 'Atkinson Hyperlegible', 'Andika', 'Nunito', 'Comic Neue', 'Shantell Sans']],
+  ['Clean', ['Roboto', 'Open Sans', 'Poppins', 'Montserrat', 'Fredoka']],
+  ['Classic', ['Merriweather', 'Lora', 'Playfair Display', 'Courier Prime']],
+  ['Headlines', ['Oswald', 'Bebas Neue']],
+  ['Handwritten / fun', ['Patrick Hand', 'Caveat', 'Permanent Marker', 'Pacifico']]
+];
+const FONTS = FONT_GROUPS.flatMap((g) => g[1]);
 const TB_INK = ['#1e1b3a', '#ffffff', '#ef4444', '#f97316', '#eab308', '#22c55e', '#0ea5e9', '#2563eb', '#7c3aed', '#db2777', '#ffd84a', '#5eead4'];
 const TB_HI = ['#ffd84a', '#fde68a', '#5eead4', '#bbf7d0', '#bfdbfe', '#ff4fa3', '#fbcfe8', '#c4b5fd', '#fdba74', '#3b1a78', '#ffffff', 'none'];
 let tbW = null, savedRange = null, drop = null;
@@ -2677,7 +2693,7 @@ function showTextbar(w) {
   tbW = w;
   $('textbar').classList.add('show');
   $('textbar').querySelector('[data-tb="font"]').textContent = (w.d.font || 'Lexend') + ' ▾';
-  $('tbSize').textContent = Math.round(w.d.size);
+  $('tbSize').value = Math.round(w.d.size);
   const t = tbTxt();
   $('tbInk').style.background = t ? getComputedStyle(t).color : '#1e1b3a';
   placeTextbar();
@@ -2708,8 +2724,95 @@ function fitText(w, node) {
   for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; set(mid); if (fits()) lo = mid; else hi = mid; }
   w.d.size = Math.floor(lo * 10) / 10;
   set(w.d.size);
-  if (tbW === w) $('tbSize').textContent = Math.round(w.d.size);
+  if (tbW === w) $('tbSize').value = Math.round(w.d.size);
 }
+/* ---------- Size of just the highlighted words (Jaime, Dec 24) ----------
+   Sizes use the same numbers as the box (5, 6, 7 …) but are saved as "em" (a share of the box's size),
+   so the highlighted words still grow and shrink when the box is resized or fitted. */
+/** The highlighted words inside the text box being edited (null if nothing is highlighted). */
+function selRange() {
+  const t = tbTxt(), sel = getSelection();
+  let r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  if ((!r || r.collapsed || !t || !t.contains(r.commonAncestorContainer)) && savedRange && t && t.contains(savedRange.commonAncestorContainer) && !savedRange.collapsed) r = savedRange;
+  if (!r || r.collapsed || !t || !t.contains(r.commonAncestorContainer)) return null;
+  if (r.toString().replace(/\s+/g, '') === t.textContent.replace(/\s+/g, '')) return null;   // every word highlighted = the whole box
+  return r;
+}
+/** Everything in the box highlighted? Then a size change is for the whole box (and clears sizes given to single words). */
+function allSelected() {
+  const t = tbTxt(), sel = getSelection(), r = sel.rangeCount ? sel.getRangeAt(0) : savedRange;
+  return !!(t && r && !r.collapsed && t.contains(r.commonAncestorContainer) && t.textContent.trim() && r.toString().replace(/\s+/g, '') === t.textContent.replace(/\s+/g, ''));
+}
+function clearWordSizes() {
+  const t = tbTxt(); if (!t) return;
+  t.querySelectorAll('[style*="font-size"]').forEach((x) => { x.style.removeProperty('font-size'); if (!x.getAttribute('style')) x.removeAttribute('style'); });
+  syncText();
+}
+/** One size step (box size 1) in pixels right now. */
+const sizeUnit = () => { const t = tbTxt(); return t && tbW ? parseFloat(getComputedStyle(t).fontSize) / tbW.d.size : 1; };
+/** The size number of the highlighted words (of where they start). */
+function selSize() {
+  const r = selRange(); if (!r) return tbW ? tbW.d.size : 5;
+  // the first piece of text inside the highlight decides
+  const walker = document.createTreeWalker(r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentNode : r.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+  let n = null, x;
+  while ((x = walker.nextNode())) { if (x.textContent.trim() && r.intersectsNode(x)) { n = x.parentElement; break; } }
+  if (!n) { n = r.startContainer; if (n.nodeType !== 1) n = n.parentElement; }
+  return parseFloat(getComputedStyle(n).fontSize) / sizeUnit();
+}
+/** Gives only the highlighted words this size number (1–99). */
+function setSelSize(size) {
+  const t = tbTxt(), r = selRange(); if (!t || !r || !tbW) return;
+  size = clamp(Math.round(size), 1, 99);
+  t.focus();
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); savedRange = null;
+  document.execCommand('styleWithCSS', false, false);
+  document.execCommand('fontSize', false, '7');                       // marks the words with <font size="7">
+  const unit = sizeUnit(), made = [];
+  t.querySelectorAll('font[size="7"]').forEach((f) => {
+    const parentPx = parseFloat(getComputedStyle(f.parentElement).fontSize);
+    const sp = document.createElement('span');
+    sp.style.fontSize = Math.round((size * unit / parentPx) * 1000) / 1000 + 'em';
+    while (f.firstChild) sp.appendChild(f.firstChild);
+    sp.querySelectorAll('[style*="font-size"]').forEach((x) => x.style.removeProperty('font-size'));   // inner sizes would win otherwise
+    f.replaceWith(sp); made.push(sp);
+  });
+  if (made.length) {                                                // keep the same words highlighted
+    const nr = document.createRange(); nr.setStartBefore(made[0]); nr.setEndAfter(made[made.length - 1]);
+    sel.removeAllRanges(); sel.addRange(nr);
+  }
+  $('tbSize').value = size;
+  syncText(); placeTextbar();
+}
+/** Shows the size of the highlighted words (or of the box) in the toolbar's number box. */
+function showSelSize() {
+  if (!tbW || document.activeElement === $('tbSize')) return;
+  const r = selRange();
+  $('textbar').classList.toggle('sel-mode', !!r);
+  $('tbSize').value = Math.round(r ? selSize() : tbW.d.size);
+  $('tbSize').title = r ? 'Size of the highlighted words: type a number, then Enter' : 'Text size of the whole box: type a number, then Enter';
+}
+document.addEventListener('selectionchange', () => { if (tbW && $('textbar').classList.contains('show')) showSelSize(); });
+// Typing a size number: remember the highlighted words first (clicking the number box takes the cursor away from them).
+$('tbSize').addEventListener('mousedown', () => { const r = selRange(); savedRange = r ? r.cloneRange() : null; });
+$('tbSize').addEventListener('focus', () => { if (!savedRange) { const r = selRange(); savedRange = r ? r.cloneRange() : null; } });
+function applySizeBox() {
+  const v = parseFloat($('tbSize').value); if (!tbW || !isFinite(v)) return;
+  if (savedRange && !savedRange.collapsed) { setSelSize(v); return; }
+  if (allSelected()) clearWordSizes();
+  const t = tbTxt(); tbW.d.size = clamp(Math.round(v), 1, 60);
+  if (t) t.style.fontSize = 'calc(var(--u) * ' + (tbW.d.size * TEXT_STEP) + ')';
+  $('tbSize').value = tbW.d.size; saveBoard(); placeTextbar();
+  if (t) t.focus();
+}
+let sizeTyped = false;   // a number was typed and not used yet
+$('tbSize').addEventListener('input', () => { sizeTyped = true; });
+$('tbSize').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); sizeTyped = false; applySizeBox(); }
+  if (e.key === 'Escape') { sizeTyped = false; const t = tbTxt(); if (t) t.focus(); }
+});
+$('tbSize').addEventListener('blur', () => setTimeout(() => {
+  if (sizeTyped) { sizeTyped = false; applySizeBox(); } const a = document.activeElement; if (tbW && (!a || !a.closest || !a.closest('#textbar, .tb-drop, #pop, .txt'))) hideTextbar(); }, 0));
 /** Saves the text box after a toolbar change. */
 function syncText() { const t = tbTxt(); if (!t || !tbW) return; tbW.d.html = cleanHTML(t.innerHTML); saveBoard(); }
 function tbExec(cmd, val) {
@@ -2721,7 +2824,7 @@ function tbExec(cmd, val) {
   syncText();
 }
 // Buttons don't take the cursor out of the text box (so the words you selected stay selected).
-$('textbar').addEventListener('mousedown', (e) => e.preventDefault());
+$('textbar').addEventListener('mousedown', (e) => { if (e.target.id !== 'tbSize') e.preventDefault(); });
 function closeDrop() { if (drop) { drop.remove(); drop = null; } $('textbar').querySelectorAll('[aria-expanded]').forEach((b) => b.removeAttribute('aria-expanded')); }
 /** A small drop-down under a toolbar button. fill(box) adds its buttons. */
 function openDrop(btn, fill, list) {
@@ -2735,7 +2838,8 @@ function openDrop(btn, fill, list) {
   btn.setAttribute('aria-expanded', 'true');
   const r = btn.getBoundingClientRect();
   drop.style.left = clamp(r.left, 8, innerWidth - drop.offsetWidth - 8) + 'px';
-  drop.style.top = (r.bottom + 6 + drop.offsetHeight > innerHeight ? r.top - drop.offsetHeight - 6 : r.bottom + 6) + 'px';
+  const below = r.bottom + 6, above = r.top - drop.offsetHeight - 6;
+  drop.style.top = clamp(below + drop.offsetHeight > innerHeight - 8 && above >= 8 ? above : below, 8, Math.max(8, innerHeight - drop.offsetHeight - 8)) + 'px';
 }
 function colorDrop(btn, colors, cmd) {
   openDrop(btn, (box) => colors.forEach((c) => {
@@ -2750,11 +2854,15 @@ $('textbar').addEventListener('click', (e) => {
   if (!b || !tbW) return;
   const w = tbW, t = tbTxt(), a = b.dataset.tb;
   if (a !== 'color' && a !== 'hilite' && a !== 'font') closeDrop();
-  if (['bold', 'italic', 'underline', 'strikeThrough', 'superscript', 'subscript', 'insertUnorderedList', 'undo', 'redo'].includes(a)) { tbExec(a); return; }
+  if (['bold', 'italic', 'underline', 'strikeThrough', 'superscript', 'subscript', 'insertUnorderedList', 'insertOrderedList', 'undo', 'redo'].includes(a)) { tbExec(a); return; }
+  if ((a === 'smaller' || a === 'bigger') && selRange()) {      // words highlighted: change only them
+    setSelSize(Math.round(selSize()) + (a === 'bigger' ? 1 : -1)); return;
+  }
   if (a === 'smaller' || a === 'bigger') {
+    if (allSelected()) clearWordSizes();
     w.d.size = clamp(Math.round(w.d.size) + (a === 'bigger' ? 1 : -1), 1, 60);
     t.style.fontSize = 'calc(var(--u) * ' + (w.d.size * TEXT_STEP) + ')';
-    $('tbSize').textContent = Math.round(w.d.size); saveBoard(); placeTextbar(); return;
+    $('tbSize').value = Math.round(w.d.size); saveBoard(); placeTextbar(); return;
   }
   if (a === 'fit') { fitText(w); saveBoard(); placeTextbar(); return; }
   if (a === 'align') {
@@ -2764,11 +2872,14 @@ $('textbar').addEventListener('click', (e) => {
   if (a === 'color') { colorDrop(b, TB_INK, 'foreColor'); return; }
   if (a === 'hilite') { colorDrop(b, TB_HI, 'hiliteColor'); return; }
   if (a === 'font') {
-    openDrop(b, (box) => FONTS.forEach((f) => {
-      const o = el('button', { class: 'fopt', 'aria-pressed': String((w.d.font || 'Lexend') === f) }, esc(f));
-      o.style.fontFamily = '"' + f + '", sans-serif';
-      o.onclick = () => { w.d.font = f === 'Lexend' ? '' : f; t.style.fontFamily = '"' + f + '", var(--name-font)'; b.textContent = f + ' ▾'; closeDrop(); saveBoard(); };
-      box.appendChild(o);
+    openDrop(b, (box) => FONT_GROUPS.forEach(([name, list]) => {
+      box.appendChild(el('div', { class: 'fgroup' }, esc(name)));
+      list.forEach((f) => {
+        const o = el('button', { class: 'fopt', 'aria-pressed': String((w.d.font || 'Lexend') === f) }, esc(f));
+        o.style.fontFamily = '"' + f + '", sans-serif';
+        o.onclick = () => { w.d.font = f === 'Lexend' ? '' : f; t.style.fontFamily = '"' + f + '", var(--name-font)'; b.textContent = f + ' ▾'; closeDrop(); saveBoard(); placeTextbar(); };
+        box.appendChild(o);
+      });
     }), true);
     return;
   }
