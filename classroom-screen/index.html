@@ -472,9 +472,10 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 .grp-area { flex: 1; min-height: 0; position: relative; }
 .gboxes { position: absolute; inset: 0; display: grid; gap: .5rem; }
 .gbox { --gc: #7c3aed; min-width: 0; min-height: 0; background: var(--gc); border: .18rem solid color-mix(in srgb, var(--gc) 65%, #000); border-radius: .9rem;
-        color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: .2em .3em; text-align: center; }
+        color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow: hidden; padding: .2em .3em; text-align: center; }
+/* "safe center": if the words are too tall they spill at the bottom (where the size check can see it), never off the top */
 .gbox .gl { background: color-mix(in srgb, var(--gc) 50%, #fff); color: color-mix(in srgb, var(--gc) 55%, #000); border-radius: 99px; padding: 0 .6em;
-            font: 800 1em/1.25 var(--name-font); white-space: nowrap; margin-bottom: .15em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+            font: 800 .72em/1.25 var(--name-font); white-space: nowrap; margin-bottom: .2em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .gbox .nm { display: block; max-width: 100%; font: 800 1em/1.12 var(--name-font); white-space: nowrap; text-shadow: 0 0 2px rgba(0,0,0,.85), 0 2px 4px rgba(0,0,0,.35); }
 .gbox .rl { display: block; font: 700 .42em/1.1 var(--mono); letter-spacing: .1em; text-transform: uppercase; margin-bottom: .2em; }
 .gbox.empty { background: transparent; border: 2px dashed var(--line); color: var(--muted); }
@@ -2496,12 +2497,14 @@ const TYPES = {
         }
         area.querySelectorAll('.gbox:not(.empty)').forEach((b) => {
           const names = b.querySelectorAll('.nm').length, longest = Math.max(4, ...Array.from(b.querySelectorAll('.nm')).map((x) => x.firstChild.textContent.length));
-          const lines = names * (roles.length ? 1.55 : 1.15) + 1.5;
+          const lines = names * (roles.length ? 1.6 : 1.15) + 1.2;
           let fs = clamp(Math.min((b.clientHeight - 8) / lines, (b.clientWidth - 10) / (longest * 0.62)), 6, 90);
           b.style.fontSize = fs + 'px';
           // then shrink a little at a time until the longest name really fits on one line
           const tooWide = () => Array.from(b.querySelectorAll('.nm, .gl')).some((x) => x.scrollWidth > b.clientWidth - 6);
-          while (fs > 6 && (tooWide() || b.scrollHeight > b.clientHeight + 1)) { fs -= 1; b.style.fontSize = fs + 'px'; }
+          // too tall? (measure the words themselves, top of the label to the bottom of the last name)
+          const tooTall = () => { const kids = b.children; if (!kids.length) return false; const top = kids[0].getBoundingClientRect().top, bot = kids[kids.length - 1].getBoundingClientRect().bottom, r = b.getBoundingClientRect(); return bot - top > r.height - 6 || top < r.top || bot > r.bottom; };
+          while (fs > 6 && (tooWide() || tooTall() || b.scrollHeight > b.clientHeight + 1)) { fs -= 1; b.style.fontSize = fs + 'px'; }
         });
       };
     }
