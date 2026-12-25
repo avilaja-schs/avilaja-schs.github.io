@@ -472,6 +472,26 @@ function canSee_(m, setId) {
   return rows_('Assign').some(function (a) { return a.setId === setId && live.indexOf(a.classId) >= 0 && assignState_(a, now) === 'open'; });
 }
 
+// Pictures for one set, WITHOUT reading every picture in the Sheet (that tab can hold
+// many megabytes after a big import): read the small id column first, then only the rows needed.
+function imagesFor_(ids) {
+  var out = {}; if (!ids.length) return out;
+  var want = {}; ids.forEach(function (id) { want[id] = 1; });
+  var sh = tab_('Images'), n = sh.getLastRow() - 1; if (n < 1) return out;
+  var idCol = sh.getRange(2, 1, n, 1).getValues(), rowsNeeded = [];
+  idCol.forEach(function (r, i) { if (want[String(r[0])]) rowsNeeded.push(i + 2); });
+  if (!rowsNeeded.length) return out;
+  // one read for the block that holds them (pictures of a set sit next to each other)
+  var first = rowsNeeded[0], last = rowsNeeded[rowsNeeded.length - 1];
+  if (last - first < rowsNeeded.length * 3 + 20) {
+    var block = sh.getRange(first, 1, last - first + 1, 4).getValues();
+    block.forEach(function (r) { if (want[String(r[0])]) out[String(r[0])] = String(r[3]); });
+  } else {
+    rowsNeeded.forEach(function (row) { var r = sh.getRange(row, 1, 1, 4).getValues()[0]; out[String(r[0])] = String(r[3]); });
+  }
+  return out;
+}
+
 function getSet(setId) {
   var m = needUser_();
   var set = rows_('Sets').filter(function (s) { return s.setId === setId; })[0];
@@ -479,10 +499,7 @@ function getSet(setId) {
   var cards = rows_('Cards').filter(function (c) { return c.setId === setId; })
     .sort(function (a, b) { return Number(a.order) - Number(b.order); })
     .map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz, es: c.es || '', vi: c.vi || '' }; });
-  var want = {};
-  cards.forEach(function (c) { if (c.imageId) want[c.imageId] = 1; });
-  var images = {};
-  rows_('Images').forEach(function (i) { if (want[i.imageId]) images[i.imageId] = i.data; });
+  var images = imagesFor_(cards.map(function (c) { return c.imageId; }).filter(String));
   var p = rows_('Progress').filter(function (r) { return r.email === m.email && r.setId === setId; })[0];
   // Name + class name for the TEST PREP certificate
   var mine = rows_('Members').filter(function (r) { return r.email === m.email; });
