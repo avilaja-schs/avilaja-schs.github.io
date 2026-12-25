@@ -12,16 +12,18 @@
     },
     calls: [], fail: false, live: {}
   };
-  try { Object.assign(db.items, JSON.parse(sessionStorage.getItem('mockItems') || '{}')); Object.assign(db.pics, JSON.parse(sessionStorage.getItem('mockPics') || '{}')); } catch (e) {}
-  const persist = () => { try { sessionStorage.setItem('mockItems', JSON.stringify(db.items)); sessionStorage.setItem('mockPics', JSON.stringify(db.pics)); } catch (e) {} };
+  // Preview only: the pretend "Sheet" is kept in this browser (localStorage), so every tab shares it, like the real Sheet.
+  const load = () => { try { db.items = JSON.parse(localStorage.getItem('csPreviewItems') || '{}'); Object.assign(db.pics, JSON.parse(localStorage.getItem('csPreviewPics') || '{}')); } catch (e) {} };
+  load();
+  const persist = () => { try { localStorage.setItem('csPreviewItems', JSON.stringify(db.items)); } catch (e) {} try { localStorage.setItem('csPreviewPics', JSON.stringify(db.pics)); } catch (e) { /* pictures too big for the browser: kept in this tab only */ } };
   const today = new Date().toLocaleDateString('en-CA');
   const api = {
-    getScreenData: () => ({ today, classes: db.classes, boards: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('class:')).map(([k, v]) => [k.slice(6), v])),
+    getScreenData: () => (load(), { today, classes: db.classes, boards: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('class:')).map(([k, v]) => [k.slice(6), v])),
       templates: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('tpl:')).map(([k, v]) => [k.slice(4), v])), settings: db.items.settings || null,
       decks: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('deck:')).map(([k, v]) => [k.slice(5), v])),
       groups: db.groups, version: 3, appUrl: '' }),
     saveScreenItem: (k, j) => { if (j.length > 400000) throw new Error('too big'); db.items[k] = j; persist(); return true; },
-    deleteScreenItem: (k) => { delete db.items[k]; return true; },
+    deleteScreenItem: (k) => { delete db.items[k]; persist(); return true; },
     saveScreenPic: (d) => { const id = 'p' + Object.keys(db.pics).length + Date.now(); db.pics[id] = d; persist(); return id; },
     getScreenPic: (id) => db.pics[id] || '',
     getGroupsSnapshots: () => ({ today, groups: db.groups }),
@@ -30,8 +32,8 @@
     getPollResults: (id, n) => { const c = Array(n || 6).fill(0); db.votes.filter((v) => v.id === id).forEach((v) => c[v.c]++); return c; },
     getVotePoll: () => (db.poll && db.poll.open ? { id: db.poll.id, q: db.poll.q, opts: db.poll.opts } : null),
     castVote: (id, dev, c) => { if (!db.poll || !db.poll.open || db.poll.id !== id) throw new Error('closed'); db.votes = db.votes.filter((v) => !(v.id === id && v.dev === dev)); db.votes.push({ id, dev, c }); return true; },
-    getLiveTimers: (deck) => ({ now: Date.now(), timers: db.live[deck] || {} }),
-    setLiveTimer: (deck, wid, st) => { const all = db.live[deck] = db.live[deck] || {}; all[wid] = { seq: (all[wid] ? all[wid].seq : 0) + 1, at: Date.now(), st }; return { now: Date.now(), seq: all[wid].seq }; },
+    getLiveTimers: (deck) => ({ now: Date.now(), timers: JSON.parse(localStorage.getItem('csPreviewLive:' + deck) || '{}') }),
+    setLiveTimer: (deck, wid, st) => { const all = JSON.parse(localStorage.getItem('csPreviewLive:' + deck) || '{}'); all[wid] = { seq: (all[wid] ? all[wid].seq : 0) + 1, at: Date.now(), st }; localStorage.setItem('csPreviewLive:' + deck, JSON.stringify(all)); return { now: Date.now(), seq: all[wid].seq }; },
     getAppUrl: () => 'https://script.google.com/macros/s/TEST/exec',
     saveGroupsSnapshot: (s) => { db.groups[s.cls] = Object.assign({ savedAt: new Date().toISOString() }, s); return true; }
   };
