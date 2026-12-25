@@ -50,13 +50,18 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   await T.waitForSelector('text=3 sets found');
   ok(/2 ticked/.test(await T.locator('.row:has-text("sets found")').innerText()), 'preview: 3 sets, the one already in Study Hub is unticked');
   ok(await T.locator('tr:has-text("Ocean Zones") [data-act=bulkClass][aria-pressed=true]:has-text("Marine Biology")').isVisible(), 'class name from the file → Marine Biology button on');
-  ok(/1 pictures not included/.test(await T.locator('tr:has-text("QL 9-3-25")').innerText()), 'web pictures that can\'t be copied are flagged');
+  ok(/1 \(copied when you import\)/.test(await T.locator('tr:has-text("QL 9-3-25")').innerText()), 'Quizlet picture addresses are shown as "copied when you import"');
   await T.fill('tr:has-text("QL 9-3-25") [data-b=folders]', 'QL, Marine Biology');
+  // pretend to be Quizlet's picture server
+  const jpg = Buffer.from(tiny.split(',')[1], 'base64');
+  await ctx.route('https://o.quizlet.com/**', r => r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: jpg }));
   await T.click('[data-act=bulkGo]'); await T.waitForSelector('#toast:has-text("Imported 2 sets")');
+  ok(/1 pictures copied/.test(await T.locator('#toast').innerText()), 'the Quizlet picture was downloaded and saved: ' + await T.locator('#toast').innerText());
   let d = await db();
   const oz = d.sheets.Sets.slice(1).find(r => r[1] === 'Ocean Zones (from Quizlet)'), ql = d.sheets.Sets.slice(1).find(r => r[1] === 'QL 9-3-25');
   ok(oz && oz[7] === 'Marine Biology' && ql && ql[7] === 'QL, Marine Biology', 'sets saved with their folders (QL set in 2 folders)');
   ok(d.sheets.Cards.slice(1).filter(r => r[0] === oz[0]).length === 2 && d.sheets.Images.slice(1).some(r => r[1] === oz[0]), 'cards + picture saved');
+  ok(d.sheets.Images.slice(1).some(r => r[1] === ql[0] && /^data:image\/jpeg/.test(r[3])), 'the copied Quizlet picture is stored with its card');
   ok(d.sheets.Assign.slice(1).some(r => r[0] === d.sheets.Classes.slice(1).find(c => c[1] === 'Marine Biology')[0] && r[1] === oz[0]), 'given to Marine Biology class');
   ok(d.sheets.Sets.slice(1).filter(r => r[1] === 'Kelp forest vocabulary').length === 1, 'no double of the set that was already there');
   // text format

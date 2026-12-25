@@ -3648,7 +3648,7 @@ function viewBulk() {
       b.rows.map(function (r, i) {
         return '<tr' + (r.on ? '' : ' class="muted"') + '><td><input type="checkbox" data-b="on" data-i="' + i + '"' + (r.on ? ' checked' : '') + ' aria-label="Import ' + esc(r.title) + '" style="width:22px;height:22px"></td>' +
           '<td><strong>' + esc(r.title) + '</strong>' + (r.dupe ? '<br><span class="st closed">already in Study Hub</span>' : '') + '</td>' +
-          '<td>' + r.cards.length + (r.pics ? '<br><small>🖼 ' + r.pics + '</small>' : '') + (r.webPics ? '<br><small class="muted">' + r.webPics + ' pictures not included</small>' : '') + '</td>' +
+          '<td>' + r.cards.length + (r.pics ? '<br><small>🖼 ' + r.pics + '</small>' : '') + (r.webPics ? '<br><small>🖼 ' + r.webPics + ' (copied when you import)</small>' : '') + '</td>' +
           '<td><input data-b="folders" data-i="' + i + '" value="' + esc(r.folders) + '" style="min-width:150px" aria-label="Folders for ' + esc(r.title) + '"></td>' +
           '<td><div class="chip-row">' + classes.map(function (c) { var on = r.classIds.indexOf(c.classId) >= 0;
             return '<button class="tog cls small-tog" data-act="bulkClass" data-i="' + i + '" data-v="' + esc(c.classId) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(c.name) + '</button>'; }).join('') + '</div></td></tr>';
@@ -3659,15 +3659,39 @@ function viewBulk() {
   return h + '</main>';
 }
 function bulkLoad(text, fileName) {
-  var b = S.bulk; b.text = text; b.fileName = fileName || ''; b.err = ''; b.msg = '';
+  var b = S.bulk; b.text = text; b.fileName = fileName || ''; b.err = ''; b.msg = ''; b.picsDone = false;
   try { b.rows = bulkParse(text); if (!b.rows.length && text.trim()) b.err = 'No sets found. Check the format.'; }
   catch (e) { b.rows = []; b.err = 'Could not read that: ' + e.message; }
   render();
+}
+// Pictures given as web addresses (e.g. Quizlet's o.quizlet.com) are downloaded and shrunk here,
+// 4 at a time, before the sets are sent. A picture that can't be downloaded is left out.
+function bulkFetchPictures(rows, done) {
+  var jobs = [];
+  rows.forEach(function (r) { r.cards.forEach(function (c) { if (c.img && /^https:\/\//.test(c.img)) jobs.push(c); }); });
+  if (!jobs.length) return done(0, 0);
+  var next = 0, ok = 0, bad = 0, running = 0;
+  var msg = function () { var m = $('#bulkMsg'); if (m) m.textContent = 'Copying pictures… ' + (ok + bad) + ' of ' + jobs.length; };
+  (function pump() {
+    while (running < 4 && next < jobs.length) {
+      var c = jobs[next++]; running++;
+      (function (c) {
+        fetch(c.img, { mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+          .then(function (blob) { return shrinkImage(blob); })
+          .then(function (data) { c.img = data; ok++; }, function () { c.img = ''; bad++; })
+          .then(function () { running--; msg(); if (ok + bad === jobs.length) done(ok, bad); else pump(); });
+      })(c);
+    }
+  })();
 }
 function bulkGo() {
   var b = S.bulk, todo = b.rows.filter(function (r) { return r.on; });
   if (!todo.length) return;
   b.busy = true; b.done = 0; render();
+  if (!b.picsDone) {
+    bulkFetchPictures(todo, function (ok, bad) { b.picsDone = true; b.picNote = ok || bad ? ok + ' pictures copied' + (bad ? ', ' + bad + ' could not be copied' : '') : ''; b.busy = false; bulkGo(); });
+    return;
+  }
   // send a few sets at a time (Google limits how much one call can carry)
   var chunks = [], cur = [], size = 0;
   todo.forEach(function (r) {
@@ -3681,8 +3705,9 @@ function bulkGo() {
   var i = 0, added = 0;
   (function next() {
     if (i >= chunks.length) {
-      b.busy = false; b.msg = '✅ Imported ' + added + ' sets.'; b.rows = []; b.text = ''; b.fileName = '';
-      S.view = 'teacher'; S.tTab = 'sets'; S.folderFilter = ''; render(); toast('✅ Imported ' + added + ' sets'); return;
+      var note = b.picNote ? ' (' + b.picNote + ')' : '';
+      b.busy = false; b.msg = '✅ Imported ' + added + ' sets.' + note; b.rows = []; b.text = ''; b.fileName = ''; b.picsDone = false; b.picNote = '';
+      S.view = 'teacher'; S.tTab = 'sets'; S.folderFilter = ''; render(); toast('✅ Imported ' + added + ' sets' + note); return;
     }
     var m = $('#bulkMsg'); if (m) m.textContent = 'Importing… ' + added + ' of ' + todo.length + ' sets done';
     callRetry('importSets', [chunks[i]]).then(function (r) { added += r.added; S.boot.teacher = r.teacher; i++; next(); })
