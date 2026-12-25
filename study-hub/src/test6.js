@@ -15,7 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(URL + '#as=' + who); await p.waitForSelector('main:not(:has-text("Loading"))'); return p; };
   const T = await open('teacher');
   await T.evaluate(() => window.__demoReset()); await T.reload(); await T.waitForSelector('h1:has-text("Teacher dashboard")');
-  ok(/version 8 · server v8 match/.test(await T.locator('#foot').innerText()), 'footer version 8 match ✓');
+  ok(/version 9 · server v9 match/.test(await T.locator('#foot').innerText()), 'footer version 8 match ✓');
   const db = () => T.evaluate(() => { window.__demoSync(); return window.__demoDB(); });
   const kelpId = (await db()).sheets.Sets.slice(1).find(r => r[1] === 'Kelp forest vocabulary')[0];
   const missOf = async (emailStart) => { const d = await db(); const r = d.sheets.Progress.slice(1).find(x => x[0].startsWith(emailStart) && x[1] === kelpId); return r ? (JSON.parse(r[8]).miss || {}) : {}; };
@@ -25,11 +25,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await T.click('.list-row:has-text("Marine Biology") >> text=Open'); await T.waitForSelector('table.report');
   const hard = T.locator('.hard-list li');
   ok(/Stipe/.test(await hard.first().innerText()) && /3 misses · 2 students/.test(await hard.first().innerText()), 'hardest cards: Stipe first, 3 misses by 2 students');
-  await T.click('[data-act=repPeriod][data-v="2"]');
-  ok(/Stipe[\s\S]*2 misses/.test(await hard.first().innerText()) && (await hard.count()) === 2, 'Period 2 filter: Stipe 2 misses, Blade 1 (Maria only)');
-  await T.click('[data-act=repPeriod][data-v="1"]');
-  ok((await hard.count()) === 2 && /Stipe|Sea otter/.test(await T.locator('.hard-list').innerText()), 'Period 1 filter: Bao\'s misses (Stipe, Sea otter)');
-  await T.click('[data-act=repPeriod][data-v=""]');
+  ok((await hard.count()) === 3, 'whole-class hardest cards: Stipe, Blade, Sea otter');
 
   // ---- translations in the editor ----
   await T.click('text=← Dashboard'); await T.click('[data-act=tTab][data-v=sets]');
@@ -47,7 +43,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await T.click('.list-row:has-text("Kelp forest vocabulary") >> [data-act=dupSet]');
   await T.waitForSelector('[data-ed=title]');
   ok((await T.inputValue('[data-ed=title]')) === 'Kelp forest vocabulary (copy)', 'Duplicate opens the copy in the editor: "Kelp forest vocabulary (copy)"');
-  ok((await T.locator('.ed-card').count()) === 10 && await T.isChecked('[data-ed=quiz][data-i="0"]') && (await T.inputValue('[data-ed=es][data-i="0"]')).startsWith('La parte') && (await T.inputValue('[data-ed=folder]')) === 'Marine Biology',
+  ok((await T.locator('.ed-card').count()) === 10 && await T.isChecked('[data-ed=quiz][data-i="0"]') && (await T.inputValue('[data-ed=es][data-i="0"]')).startsWith('La parte') && await T.locator('[data-act=edFolder][data-v="QL"][aria-pressed=true]').isVisible(),
     'copy has all 10 cards, quiz ticks, translations and folder');
   let d = await db();
   const copyId = d.sheets.Sets.slice(1).find(r => r[1] === 'Kelp forest vocabulary (copy)')[0];

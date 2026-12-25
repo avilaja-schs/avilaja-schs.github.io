@@ -30,13 +30,15 @@ Version 7:
 
 Version 8: the ⏸ 36-hour close button is now on each class (dashboard row and class page). Tick more classes in the pop-up to close several at once; ▶ Open now on the row opens it again.
 
+Version 9: in the set editor, tap **📁 folder buttons** (a set can be in several folders, e.g. Marine Biology + QL; **+ New folder** makes one on the spot) and **🏫 class buttons** (Marine Biology, Biology) to give the set to a class. Teacher lists are A to Z by name (no period grouping; students still pick a period). The live game lobby shows only the newest 12 names plus "Show all".
+
 ## Set up the real version (about 10 minutes)
 1. Go to sheets.new and name the Sheet "Study Hub".
 2. Click **Extensions → Apps Script**.
 3. Delete everything in `Code.gs`. Paste in all of `src/Code.gs`.
 4. Click **+** next to Files → **HTML**, name it `Index`. Delete what's there and paste in all of `src/Index.html`. Click Save.
 5. Click **Deploy → New deployment** → gear → **Web app**. **Execute as: Me**. **Who has access: Anyone within** your district. Click **Deploy**, then **Authorize**.
-6. Open the web app link. The bottom of the page should say "version 8 … match ✓".
+6. Open the web app link. The bottom of the page should say "version 9 … match ✓".
 7. In Apps Script, click ⚙️ **Project Settings** and check the **Time zone** is "(GMT-08:00) Pacific Time - Los Angeles". Open and close dates use this time zone.
 8. Optional: on the dashboard's Classes tab, click **Turn on** under "Automatic report snapshots" (Google asks you to allow it once).
 

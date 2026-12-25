@@ -19,31 +19,38 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   const call = (fn, ...args) => page.evaluate(([fn, args]) => new Promise(r => google.script.run.withSuccessHandler(x => r({ ok: x })).withFailureHandler(e => r({ err: e.message }))[fn](...args)), [fn, args]);
 
   await page.goto(URL); await page.evaluate(() => window.__demoReset()); await go('teacher');
-  ok(/version 8 · server v8 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 8 match ✓');
+  ok(/version 9 · server v9 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 9 match ✓');
 
   // ---- folders ----
   await page.click('[data-act=tTab][data-v=sets]');
   ok(await page.locator('summary:has-text("📁 Marine Biology")').isVisible() && await page.locator('summary:has-text("📁 Biology")').isVisible(), 'sets grouped in Biology / Marine Biology folders');
-  ok(/6 on quiz/.test(await page.locator('.list-row:has-text("Kelp")').innerText()), 'kelp set shows 6 on quiz');
+  ok(/6 on quiz/.test(await page.locator('.list-row:has-text("Kelp") >> nth=0').innerText()), 'kelp set shows 6 on quiz');
   await page.click('text=+ New study set');
   await page.fill('[data-ed=title]', 'Tide pool animals');
-  await page.fill('[data-ed=folder]', 'Marine Biology');
-  ok((await page.locator('#folderList option').count()) === 2, 'folder box suggests existing folders');
+  ok((await page.locator('[data-act=edFolder]').allInnerTexts()).join('|') === 'Biology|Marine Biology|QL', 'folder buttons: Biology, Marine Biology, QL');
+  ok((await page.locator('[data-act=edClass]').allInnerTexts()).join('|') === 'Marine Biology|Biology', 'class buttons: Marine Biology, Biology');
+  await page.click('[data-act=edFolder][data-v="Marine Biology"]');
+  await page.click('[data-act=edNewFolder]'); await page.fill('[data-form=newFolder] input', 'Tide pools'); await page.click('[data-form=newFolder] button[type=submit]');
+  await page.waitForSelector('[data-act=edFolder][data-v="Tide pools"][aria-pressed=true]');
+  ok(await page.locator('[data-act=edFolder][data-v="Marine Biology"][aria-pressed=true]').isVisible(), '"+ New folder" adds "Tide pools" and ticks it (set is in 2 folders)');
+  await page.click('[data-act=edClass][data-v]:has-text("Marine Biology")');
   const rows = [['Ochre sea star', 'Pisaster ochraceus'], ['Giant green anemone', 'Anthopleura xanthogrammica'], ['Black turban snail', 'Tegula funebralis']];
   for (let i = 0; i < 3; i++) { await page.fill(`[data-ed=term][data-i="${i}"]`, rows[i][0]); await page.fill(`[data-ed=definition][data-i="${i}"]`, rows[i][1]); }
   await page.check('[data-ed=quiz][data-i="0"]'); await page.check('[data-ed=quiz][data-i="2"]');
   ok((await page.locator('#edQuizN').innerText()) === '2 of 3', 'quiz tick counter: 2 of 3');
   await page.click('text=💾 Save set');
   await page.waitForSelector('details:has(summary:has-text("Marine Biology")) .list-row:has-text("Tide pool animals")');
-  ok(/2 on quiz/.test(await page.locator('.list-row:has-text("Tide pool")').innerText()), 'new set saved in Marine Biology folder with 2 quiz cards');
+  ok(await page.locator('details:has(summary:has-text("Tide pools")) .list-row:has-text("Tide pool animals")').isVisible(), 'the set shows under both folders (Marine Biology and Tide pools)');
+  ok(/Marine Biology/.test(await page.locator('details:has(summary:has-text("Tide pools")) .list-row:has-text("Tide pool animals") .chip').innerText()), 'class button gave the set to Marine Biology');
+  ok(/2 on quiz/.test(await page.locator('.list-row:has-text("Tide pool") >> nth=0').innerText()), 'new set saved in Marine Biology folder with 2 quiz cards');
   await page.click('[data-act=renameFolder][data-v="Biology"]');
   await page.fill('[data-form=renameFolder] input', '9th Grade Biology'); await page.click('[data-form=renameFolder] button[type=submit]');
   await page.waitForSelector('summary:has-text("📁 9th Grade Biology")');
   ok(true, 'rename folder works');
   // edit keeps quiz ticks + folder
-  await page.click('.list-row:has-text("Tide pool") >> text=Edit');
-  await page.waitForSelector('[data-ed=folder]');
-  ok((await page.inputValue('[data-ed=folder]')) === 'Marine Biology' && await page.isChecked('[data-ed=quiz][data-i="0"]') && !(await page.isChecked('[data-ed=quiz][data-i="1"]')), 'editor reopens with folder and quiz ticks');
+  await page.click('.list-row:has-text("Tide pool") >> nth=0 >> text=Edit');
+  await page.waitForSelector('[data-act=edFolder]');
+  ok(await page.locator('[data-act=edFolder][data-v="Marine Biology"][aria-pressed=true]').isVisible() && await page.locator('[data-act=edClass][aria-pressed=true]:has-text("Marine Biology")').isVisible() && await page.isChecked('[data-ed=quiz][data-i="0"]') && !(await page.isChecked('[data-ed=quiz][data-i="1"]')), 'editor reopens with folder and quiz ticks');
   await page.click('text=Cancel');
 
   // ---- periods (v3) ----
@@ -51,12 +58,10 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   ok(/Periods 1, 2/.test(await page.locator('.list-row:has-text("Marine Biology")').innerText()), 'dashboard shows class periods');
   await page.click('.list-row:has-text("Marine Biology") >> text=Open'); await page.waitForSelector('table.report');
   ok((await page.locator('table.report th').nth(1).innerText()) === 'Period', 'report has a Period column');
-  await page.click('[data-act=repPeriod][data-v="2"]');
-  ok((await page.locator('table.report tbody tr').count()) === 1 && /Maria/.test(await page.locator('table.report tbody').innerText()), 'filter Period 2 shows only Maria');
-  await page.click('[data-act=repPeriod][data-v=""]');
-  ok(/Bao[\s\S]*Maria/.test(await page.locator('table.report tbody').innerText()), 'sorted by period: Bao (1) before Maria (2)');
+  ok((await page.locator('[data-act=repPeriod]').count()) === 0 && (await page.locator('table.report tbody tr').count()) === 2, 'one list for the whole class (no period filter buttons)');
+  ok(/Bao[\s\S]*Maria/.test(await page.locator('table.report tbody').innerText()), 'sorted by name: Bao before Maria');
   await page.fill('[data-form=periods] input', '1, 2, 3'); await page.click('[data-form=periods] button');
-  await page.waitForSelector('[data-act=repPeriod][data-v="3"]');
+  await page.waitForSelector('select[data-email^="bao"] option:has-text("3")', { state: 'attached' });
   ok(true, 'teacher adds Period 3');
   await page.selectOption('select[data-email^="bao"]', '3'); await page.waitForSelector('#toast:has-text("Period saved")');
   ok((await page.evaluate(() => window.__demoDB().sheets.Members.slice(1).find(r => r[2] === 'Bao Tran')[4])) === '3', 'teacher moved Bao to Period 3');

@@ -39,6 +39,12 @@
  *  - Live game "Students pick teams": students tap a team on their Chromebook;
  *    each team holds up to the team size; a new team is added when all are full.
  *
+ * v9 CHANGED
+ *  - A set can be in several folders (Sets.folder = "Marine Biology, QL").
+ *    Folder names are remembered in _Settings "folders" (so a new, empty folder stays).
+ *  - saveSet can also set which classes get the set (s.classIds).
+ *  - Teacher lists are sorted by student name (not by period).
+ *
  * v8 CHANGED
  *  - The 36-hour close button is now on each class (dashboard row + class page);
  *    setPause takes one class id or a list of class ids.
@@ -61,7 +67,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 8;
+var VERSION = 9;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -293,7 +299,7 @@ function teacherData_() {
   var auto = false;
   try { auto = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'hourlyCheck'; }); } catch (e) {}
   return {
-    now: nowLocal_(), autoReports: auto, pauses: pauses_(),
+    now: nowLocal_(), autoReports: auto, pauses: pauses_(), folders: allFolders_(),
     classes: rows_('Classes').map(function (c) {
       return { classId: c.classId, name: c.name, code: c.code, archived: !!c.archived, periods: c.periods || '',
         students: members.filter(function (m) { return m.classId === c.classId; }).length };
@@ -497,11 +503,37 @@ function setAssigned(classId, setId, on) {
   return teacherData_();
 }
 
-// Sort students by period (1, 2, 10 in number order), then by name.
-function byPeriodName_(a, b) {
-  var pa = a.period || '~', pb = b.period || '~';
-  if (pa !== pb) return (isNaN(pa) || isNaN(pb)) ? (pa < pb ? -1 : 1) : Number(pa) - Number(pb);
-  return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+// Sort students by name (A to Z). (Periods are shown in a column, not used for sorting.)
+function byName_(a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0; }
+
+/* ---------- folders (a set can be in several) ---------- */
+// "Marine Biology, QL" <-> ['Marine Biology', 'QL']
+function folderList_(x) {
+  var seen = {}, out = [];
+  [].concat(x || []).join(',').split(',').forEach(function (f) {
+    f = String(f).trim().slice(0, 60);
+    if (f && !seen[f.toLowerCase()]) { seen[f.toLowerCase()] = 1; out.push(f); }
+  });
+  return out.slice(0, 10);
+}
+function savedFolders_() { var v = setting_('folders'); try { return folderList_(JSON.parse(v || '[]')); } catch (e) { return folderList_(v); } }
+function saveFolders_(list) {
+  var row = rows_('_Settings').filter(function (x) { return x.key === 'folders'; })[0];
+  var v = JSON.stringify(folderList_(list));
+  if (row) { row.value = v; update_('_Settings', row); } else add_('_Settings', { key: 'folders', value: v });
+}
+function allFolders_() {
+  var list = savedFolders_();
+  rows_('Sets').forEach(function (r) { if (!r.archived) list = list.concat(folderList_(r.folder)); });
+  return folderList_(list).sort(function (a, b) { return a.localeCompare(b); });
+}
+// "+ New folder" button in the set editor
+function addFolder(name) {
+  needTeacher_();
+  name = String(name || '').replace(/,/g, ' ').trim().slice(0, 60);
+  if (!name) throw new Error('Please type a folder name.');
+  locked_(function () { saveFolders_(savedFolders_().concat([name])); });
+  return teacherData_();
 }
 // Progress table for one class: every student x every assigned set.
 function classReport(classId) {
@@ -511,7 +543,7 @@ function classReport(classId) {
   var setIds = rows_('Assign').filter(function (a) { return a.classId === classId; }).map(function (a) { return a.setId; });
   var sets = rows_('Sets').filter(function (s) { return setIds.indexOf(s.setId) >= 0 && !s.archived; });
   var counts = cardCounts_();
-  var students = rows_('Members').filter(function (r) { return r.classId === classId; }).sort(byPeriodName_);
+  var students = rows_('Members').filter(function (r) { return r.classId === classId; }).sort(byName_);
   var prog = {};
   rows_('Progress').forEach(function (p) { prog[p.email + '|' + p.setId] = p; });
   // Hardest cards: add up every student's missed-card counts, per set (total + per period)
@@ -564,8 +596,19 @@ function saveSet(s) {
     var rec = { setId: setId, title: title, description: clip_(s.description, 500),
       termLang: /^(en|es|vi)$/.test(s.termLang) ? s.termLang : 'en',
       defLang: /^(en|es|vi)$/.test(s.defLang) ? s.defLang : 'en',
-      updated: now_(), archived: row ? row.archived : '', folder: clip_(s.folder, 60) };
+      updated: now_(), archived: row ? row.archived : '', folder: folderList_(s.folders || s.folder).join(', ') };
     if (row) { rec._row = row._row; update_('Sets', rec); } else add_('Sets', rec);
+    saveFolders_(savedFolders_().concat(folderList_(rec.folder))); // remember new folder names
+    // Classes that get this set (class buttons in the editor). Kept classes keep their dates.
+    if (Array.isArray(s.classIds)) {
+      var want = s.classIds.map(String), all = rows_('Assign');
+      var keep = all.filter(function (a) { return a.setId !== setId || want.indexOf(a.classId) >= 0; });
+      want.forEach(function (cid) {
+        if (!keep.some(function (a) { return a.setId === setId && a.classId === cid; }) && rows_('Classes').some(function (c) { return c.classId === cid; }))
+          keep.push({ classId: cid, setId: setId, assigned: now_() });
+      });
+      if (keep.length !== all.length || want.length) rewrite_('Assign', keep);
+    }
     // Cards: keep every other set's cards, put this set's new list at the end.
     var others = rows_('Cards').filter(function (c) { return c.setId !== setId; });
     rewrite_('Cards', others.concat(cards.map(function (c, i) {
@@ -652,9 +695,14 @@ function saveImage(dataUrl) {
 // Rename a folder on every set in it ('' = take the sets out of the folder).
 function renameFolder(oldName, newName) {
   needTeacher_();
-  newName = clip_(newName, 60);
+  newName = String(newName || '').replace(/,/g, ' ').trim().slice(0, 60);
+  var swap = function (list) { return folderList_(list.map(function (f) { return f === oldName ? newName : f; })); };
   locked_(function () {
-    rows_('Sets').forEach(function (r) { if ((r.folder || '') === oldName) { r.folder = newName; update_('Sets', r); } });
+    rows_('Sets').forEach(function (r) {
+      var list = folderList_(r.folder);
+      if (list.indexOf(oldName) >= 0) { r.folder = swap(list).join(', '); update_('Sets', r); }
+    });
+    saveFolders_(swap(savedFolders_()));
   });
   return teacherData_();
 }
@@ -689,7 +737,7 @@ function snapshot_(a) {
   rows_('Progress').forEach(function (p) { if (p.setId === a.setId) prog[p.email] = p; });
   var rows = [['Student', 'Period', 'Email', 'Learn mastered', 'Cards', 'Mastered %', 'Best test %', 'Best match (s)', 'TEST PREP passed', 'Last studied']];
   rows_('Members').filter(function (m) { return m.classId === a.classId; })
-    .sort(byPeriodName_)
+    .sort(byName_)
     .forEach(function (m) {
       var p = prog[m.email] || {}, mas = Number(p.mastered) || 0;
       rows.push([m.name, m.period || '', m.email, String(mas), String(total), String(total ? Math.round(100 * mas / total) : 0),

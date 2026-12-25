@@ -250,6 +250,13 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 .ed-trans { grid-column: 2 / -1; } .ed-trans summary { cursor: pointer; color: var(--teal-dark); font-weight: 500; min-height: 32px; }
 @media (max-width: 760px) { .ed-trans { grid-column: auto; } }
 .hard-list { margin: 0; padding-left: 22px; } .hard-list li { margin: 6px 0; }
+.lbl-b { display: block; font-weight: 500; margin-bottom: 6px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tog { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line); background: #fff; font-weight: 500; }
+.tog[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+.tog.cls[aria-pressed="true"] { background: #17733a; border-color: #17733a; }
+.tog.new { border-style: dashed; color: var(--teal-dark); }
+.all-names { max-width: 900px; margin: 8px auto; line-height: 1.8; }
 .race-min { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px dashed #b3261e; }
 .race.done .race-track > i { background: var(--good); }
 .race.low .race-name { color: var(--bad); }
@@ -284,7 +291,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 8;              // must match VERSION in Code.gs
+var VERSION = 9;              // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -500,9 +507,16 @@ function fmtDate(str, dateOnly) {
   var o = dateOnly ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
   try { return d.toLocaleString({ en: 'en-US', es: 'es-US', vi: 'vi-VN' }[S.lang] || 'en-US', o); } catch (e) { return d.toLocaleString(); }
 }
-function groupByFolder(list) { // [{folder, items}] in A-Z order, "no folder" last
+// A set can be in several folders ("Marine Biology, QL").
+function foldersOf(x) { return String(x.folder || '').split(',').map(function (f) { return f.trim(); }).filter(String); }
+// [{folder, items}] in A-Z order, "no folder" last. every = list a set under EACH of its folders (teacher);
+// otherwise only under its first folder (students, class page) so nothing shows twice.
+function groupByFolder(list, every) {
   var g = {};
-  list.forEach(function (x) { (g[x.folder || ''] = g[x.folder || ''] || []).push(x); });
+  list.forEach(function (x) {
+    var fs = foldersOf(x); if (!fs.length) fs = [''];
+    (every ? fs : fs.slice(0, 1)).forEach(function (f) { (g[f] = g[f] || []).push(x); });
+  });
   return Object.keys(g).sort(function (a, b) { return !a ? 1 : !b ? -1 : a.localeCompare(b); }).map(function (k) { return { folder: k, items: g[k] }; });
 }
 function reducedMotion() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }
@@ -1363,7 +1377,7 @@ function viewTeacher() {
     var sl = td.sets.filter(function (s) { return !s.archived; }), so = td.sets.filter(function (s) { return s.archived; });
     h += '<div class="row" style="margin:12px 0"><button class="btn" data-act="newSet">+ New study set</button><span class="muted">Type cards, paste from Quizlet, add pictures. Put sets in folders with the Folder box in the editor.</span></div>';
     if (!sl.length) h += '<p class="muted">No study sets yet.</p>';
-    groupByFolder(sl).forEach(function (g) {
+    groupByFolder(sl, true).forEach(function (g) {
       h += '<details class="panel" open><summary class="folder-sum"><strong>📁 ' + esc(g.folder || 'No folder') + '</strong> <span class="muted">(' + g.items.length + ')</span>' +
         (g.folder ? ' <button class="btn ghost small" data-act="renameFolder" data-v="' + esc(g.folder) + '">✎ Rename folder</button>' : '') + '</summary>';
       g.items.forEach(function (s) {
@@ -1438,20 +1452,14 @@ function viewClass() {
   if (!r) h += '<p class="muted">Loading progress…</p>';
   else if (!r.students.length) h += '<p class="muted">No students yet. Share the link and code above.</p>';
   else {
-    // Filter by period: All · Period 1 · Period 2 ...
-    var pf = S.repPeriod || '', plist = r.periods.slice();
+    // One list for the whole class, A to Z by name. Period is just a column students fill in themselves.
+    var plist = r.periods.slice(), pf = '';
     r.students.forEach(function (st) { if (st.period && plist.indexOf(st.period) < 0) plist.push(st.period); });
-    if (pf && plist.indexOf(pf) < 0 && pf !== '?') pf = '';
-    var noPer = r.students.filter(function (st) { return !st.period; }).length;
-    h += '<div class="tools"><span class="lbl">Show:</span><div class="seg light" role="group">' +
-      '<button data-act="repPeriod" data-v="" aria-pressed="' + !pf + '">All (' + r.students.length + ')</button>' +
-      plist.map(function (x) { var n = r.students.filter(function (st) { return st.period === x; }).length;
-        return '<button data-act="repPeriod" data-v="' + esc(x) + '" aria-pressed="' + (pf === x) + '">Period ' + esc(x) + ' (' + n + ')</button>'; }).join('') +
-      (noPer ? '<button data-act="repPeriod" data-v="?" aria-pressed="' + (pf === '?') + '">No period (' + noPer + ')</button>' : '') + '</div>' +
+    h += '<div class="tools"><span class="lbl">' + r.students.length + ' students (A to Z)</span>' +
       '<button class="btn ghost small" data-act="openClass" data-id="' + esc(c.classId) + '">↻ Refresh</button></div>' +
       '<p class="muted">Each set shows: Learn mastered · 🏆 TEST PREP passed · best Test score · best Match time.</p>' +
       '<div class="table-wrap"><table class="report"><thead><tr><th>Student</th><th>Period</th>' + r.sets.map(function (s) { return '<th>' + esc(s.title) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>';
-    r.students.filter(function (st) { return !pf || (pf === '?' ? !st.period : st.period === pf); }).forEach(function (st) {
+    r.students.forEach(function (st) {
       var opts = plist.indexOf(st.period) < 0 && st.period ? plist.concat([st.period]) : plist;
       h += '<tr><td><strong>' + esc(st.name) + '</strong><br><small class="muted">' + esc(st.email) + '</small></td>' +
         '<td><select data-act-change="setStudentPeriod" data-email="' + esc(st.email) + '" aria-label="Period for ' + esc(st.name) + '" style="min-width:80px">' +
@@ -1464,16 +1472,16 @@ function viewClass() {
       }).join('') + '<td><button class="btn danger small" data-act="removeStudent" data-email="' + esc(st.email) + '" data-name="' + esc(st.name) + '">Remove</button></td></tr>';
     });
     h += '</tbody></table></div><p class="muted">All of this is also in the Sheet ("Progress" tab).</p>';
-    // Hardest cards (most misses), for the period picked above
+    // Hardest cards (most misses) for the whole class
     var hardHTML = r.sets.map(function (s) {
-      var list = (r.hard && r.hard[s.setId] || []).map(function (x) { return { x: x, n: pf && pf !== '?' ? (x.byPeriod[pf] || 0) : pf === '?' ? (x.byPeriod[''] || 0) : x.total }; })
+      var list = (r.hard && r.hard[s.setId] || []).map(function (x) { return { x: x, n: x.total }; })
         .filter(function (y) { return y.n > 0; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 5);
       if (!list.length) return '';
       return '<div class="panel"><h3 style="margin-top:0">' + esc(s.title) + '</h3><ol class="hard-list">' + list.map(function (y) {
         return '<li><strong>' + esc(y.x.term) + '</strong> <span class="muted">· ' + esc(y.x.definition) + '</span> <span class="st closed">' + y.n + ' miss' + (y.n === 1 ? '' : 'es') + (!pf ? ' · ' + y.x.students + ' student' + (y.x.students === 1 ? '' : 's') : '') + '</span></li>';
       }).join('') + '</ol></div>';
     }).join('');
-    h += '<h2>🎯 Hardest cards' + (pf && pf !== '?' ? ' · Period ' + esc(pf) : '') + '</h2>' +
+    h += '<h2>🎯 Hardest cards</h2>' +
       (hardHTML || '<p class="muted">No missed cards yet. Misses from Learn, Test, Quick check, TEST PREP and live games show up here.</p>') +
       '<p class="muted small">Tip: reteach these, or tick them as 📝 Quiz cards. Students can study their own misses with "📌 Missed cards".</p>';
   }
@@ -1485,13 +1493,14 @@ function viewClass() {
 function editSet(setId) {
   if (!setId) {
     S.images = {};
-    S.ed = { setId: '', title: '', description: '', folder: '', termLang: 'en', defLang: 'en', cards: [blankCard(), blankCard(), blankCard()], dirty: false, imp: false };
+    S.ed = { setId: '', title: '', description: '', folders: [], classIds: [], termLang: 'en', defLang: 'en', cards: [blankCard(), blankCard(), blankCard()], dirty: false, imp: false };
     S.view = 'editor'; render(); return;
   }
   S.view = 'loading'; render();
   callRetry('getSet', [setId]).then(function (d) {
     S.images = d.images || {};
-    S.ed = { setId: setId, title: d.set.title, description: d.set.description, folder: d.set.folder || '', termLang: d.set.termLang, defLang: d.set.defLang,
+    S.ed = { setId: setId, title: d.set.title, description: d.set.description, folders: foldersOf(d.set),
+      classIds: tData().assign.filter(function (a) { return a.setId === setId; }).map(function (a) { return a.classId; }), termLang: d.set.termLang, defLang: d.set.defLang,
       cards: d.cards.map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz, es: c.es || '', vi: c.vi || '' }; }), dirty: false, imp: false };
     S.view = 'editor'; render();
   }).catch(function (e) { toast(errText(e)); S.view = 'teacher'; render(); });
@@ -1507,8 +1516,16 @@ function viewEditor() {
   var h = '<main class="wrap"><button class="btn ghost small" data-act="edCancel">← Dashboard</button><h1>' + (e.setId ? 'Edit study set' : 'New study set') + '</h1>' +
     '<div class="panel"><label class="field"><span>Title</span><input data-ed="title" value="' + esc(e.title) + '" maxlength="120" placeholder="e.g. Kelp forest vocabulary"></label>' +
     '<label class="field"><span>Description (optional)</span><input data-ed="description" value="' + esc(e.description) + '" maxlength="500"></label>' +
-    '<label class="field"><span>Folder (type a new name or pick one)</span><input data-ed="folder" list="folderList" value="' + esc(e.folder) + '" maxlength="60" placeholder="e.g. Biology or Marine Biology"></label>' +
-    '<datalist id="folderList">' + folderNames().map(function (f) { return '<option value="' + esc(f) + '">'; }).join('') + '</datalist>' +
+    '<div class="field"><span class="lbl-b">📁 Folders <span class="muted small">(tap to put the set in a folder; it can be in more than one)</span></span><div class="chip-row">' +
+      folderNames().concat(e.folders.filter(function (f) { return folderNames().indexOf(f) < 0; })).map(function (f) {
+        var on = e.folders.indexOf(f) >= 0;
+        return '<button type="button" class="tog" data-act="edFolder" data-v="' + esc(f) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(f) + '</button>';
+      }).join('') + '<button type="button" class="tog new" data-act="edNewFolder">+ New folder</button></div></div>' +
+    '<div class="field"><span class="lbl-b">🏫 Give to classes <span class="muted small">(students in these classes will see it)</span></span><div class="chip-row">' +
+      tData().classes.filter(function (c) { return !c.archived; }).map(function (c) {
+        var on = e.classIds.indexOf(c.classId) >= 0;
+        return '<button type="button" class="tog cls" data-act="edClass" data-v="' + esc(c.classId) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(c.name) + '</button>';
+      }).join('') + '</div><span class="muted small">Open/close dates: on the class page.</span></div>' +
     '<div class="row"><label class="field" style="flex:1"><span>Read-aloud language for terms</span>' + langSelect('termLang', e.termLang) + '</label>' +
     '<label class="field" style="flex:1"><span>Read-aloud language for definitions</span>' + langSelect('defLang', e.defLang) + '</label></div></div>' +
     '<div class="row"><button class="btn ghost" data-act="edImpToggle">📥 Import from Quizlet' + (e.imp ? ' ▲' : ' ▼') + '</button>' +
@@ -1575,7 +1592,7 @@ function importPreview(p) {
 }
 function edDirty() { S.ed.dirty = true; var m = $('#edMsg'); if (m) m.textContent = S.ed.cards.length + ' cards · unsaved changes'; var q = $('#edQuizN'); if (q) q.textContent = quizCount(); }
 function quizCount() { var e = S.ed, n = e.cards.filter(function (c) { return c.quiz; }).length; return n ? n + ' of ' + e.cards.length : 'none (all cards)'; }
-function folderNames() { var f = {}; tData().sets.forEach(function (s) { if (s.folder) f[s.folder] = 1; }); return Object.keys(f).sort(); }
+function folderNames() { return (tData().folders || []).slice(); }
 
 // Shrink a picture so it fits in one Sheet cell (under ~45,000 characters).
 function shrinkImage(file) {
@@ -1619,7 +1636,7 @@ function saveSet() {
   if (S.edBad.length) { render(); toast('Card ' + S.edBad.map(function (i) { return i + 1; }).join(', ') + ' needs both a term and a definition.'); return; }
   if (!cards.length) { toast('Add at least one card.'); return; }
   var m = $('#edMsg'); if (m) m.textContent = 'Saving…';
-  callRetry('saveSet', [{ setId: e.setId, title: e.title, description: e.description, folder: e.folder, termLang: e.termLang, defLang: e.defLang, cards: cards }])
+  callRetry('saveSet', [{ setId: e.setId, title: e.title, description: e.description, folders: e.folders, classIds: e.classIds, termLang: e.termLang, defLang: e.defLang, cards: cards }])
     .then(function (r) { S.boot.teacher = r.teacher; S.ed = null; S.edBad = null; S.imp = null; S.view = 'teacher'; S.tTab = 'sets'; render(); toast('Saved ✓'); })
     .catch(function (err) { var mm = $('#edMsg'); if (mm) mm.textContent = 'Not saved: ' + errText(err); toast('Not saved: ' + errText(err)); });
 }
@@ -1788,6 +1805,14 @@ function participationHTML(v) {
     st.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.period) + '</td><td>' + esc(x.team) + '</td><td>' + x.r + '</td><td>' + x.w + '</td></tr>'; }).join('') +
     '</tbody></table></div><p class="muted small">0 right and 0 wrong can mean a teammate always had the answer, so check with the team before grading.</p></details>';
 }
+// Lobby names: the newest 12 as boxes; everyone else in a short "Show all" list (no wall of 100 boxes)
+function lobbyNames(players) {
+  var latest = players.slice(-12).reverse();
+  var box = function (p) { return '<span class="chip big' + (p.here ? '' : ' away') + '">' + esc(p.name) + '</span>'; };
+  return '<p class="muted small" style="margin:8px 0 0">' + (players.length > 12 ? 'Newest 12:' : '') + '</p><div class="chips">' + latest.map(box).join('') + '</div>' +
+    (players.length > 12 ? '<details><summary>Show all ' + players.length + ' names</summary><p class="all-names">' +
+      players.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (p) { return '<span class="' + (p.here ? '' : 'away') + '">' + esc(p.name) + '</span>'; }).join(', ') + '</p></details>' : '');
+}
 function goLiveTeacher() {
   S.view = 'liveT'; S.ltKey = ''; render();
   startPoll(function () { return call('liveTeacher', [S.classId]).then(showLiveT); }, function () { return 2000; });
@@ -1809,8 +1834,7 @@ function viewLiveT() {
   h += '<h1 class="live-title">🎮 ' + esc(v.setTitle) + '</h1><p class="live-sub">' + esc(c.name) + (v.periods.length ? ' · Period ' + esc(v.periods.join(', ')) : '') + (isAlt(v) ? ' · 🤝 Wheel of Altruism: <strong>' + Math.min(v.settings.need, Math.max(1, v.teams.length || v.settings.need)) + '</strong> teams reach <strong>' + goal + '</strong>, every team at least <strong>' + v.settings.minAll + '</strong>, <strong>' + v.settings.misses + '</strong> misses end the game' : ' · First team to <strong>' + goal + '</strong> wins') + '</p>';
   if (v.phase === 'lobby') {
     h += '<div class="panel live-join"><p class="live-step">Students: open <strong>Study Hub</strong> and tap <strong>🎮 Join live game</strong></p>' +
-      '<p class="live-count">' + here.length + '</p><p>students joined</p><div class="chips">' + v.players.map(function (p) {
-        return '<span class="chip big' + (p.here ? '' : ' away') + '">' + esc(p.name) + (p.period ? ' <small>P' + esc(p.period) + '</small>' : '') + '</span>'; }).join('') + '</div>' +
+      '<p class="live-count">' + here.length + '</p><p>students joined</p>' + lobbyNames(v.players) +
       '<div class="row" style="justify-content:center"><button class="btn big" data-act="liveTeams"' + (here.length ? '' : ' disabled') + '>👥 Make random teams</button>' +
       '<button class="btn big ghost" data-act="liveOpenPick"' + (here.length ? '' : ' disabled') + '>🙋 Students pick teams</button></div></div>';
   } else if (v.phase === 'pick') {
@@ -1965,6 +1989,13 @@ var ACT = {
       closeModal(); tCall('deleteSet', [id]);
     }, 'bad');
   },
+  // v9: folder + class buttons in the editor
+  edFolder: function (el) { var f = el.getAttribute('data-v'), a = S.ed.folders, k = a.indexOf(f); if (k >= 0) a.splice(k, 1); else a.push(f); edDirty(); render(); },
+  edClass: function (el) { var c = el.getAttribute('data-v'), a = S.ed.classIds, k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); edDirty(); render(); },
+  edNewFolder: function () {
+    modal('<h2>📁 New folder</h2><form data-form="newFolder"><label class="field"><span>Folder name</span><input name="name" maxlength="60" placeholder="e.g. QL (Quizlet Live sets)" required></label>' +
+      '<div class="row"><button class="btn" type="submit">Add folder</button><button class="btn ghost" type="button" data-act="closeModal">Cancel</button></div></form>');
+  },
   // v7
   size: function (el) { S.size = Math.max(0, Math.min(4, S.size + Number(el.getAttribute('data-d')))); store('sh-size', String(S.size)); applySize(); render(); },
   dupSet: function (el) {
@@ -2016,7 +2047,6 @@ var ACT = {
     callRetry('setPeriod', [S.periodClass, per]).then(function (st) { S.boot.student = st; closeModal(); render(); toast(t('periodSaved', { p: per })); })
       .catch(function (x) { toast(errText(x)); });
   },
-  repPeriod: function (el) { S.repPeriod = el.getAttribute('data-v'); render(); },
   // v2: pause, folders, reports, quiz ticks
   pauseAsk: function (el) {
     var pick = el.getAttribute('data-id') || S.classId, p = tData().pauses || {};
@@ -2126,6 +2156,14 @@ document.addEventListener('submit', function (e) {
     var targets = []; form.querySelectorAll('[name=target]:checked').forEach(function (x) { targets.push(x.value); });
     if (!targets.length) { toast('Please tick at least one class.'); return; }
     closeModal(); tCall('setPause', [targets, hrs], function () { render(); toast('⏸ ' + targets.map(className).join(', ') + ' closed for ' + hrs + ' hours'); });
+  } else if (kind === 'newFolder') {
+    var nf = get('name').replace(/,/g, ' ').trim(); if (!nf) return;
+    closeModal();
+    callRetry('addFolder', [nf]).then(function (td) {
+      S.boot.teacher = td;
+      if (S.ed && S.ed.folders.indexOf(nf) < 0) { S.ed.folders.push(nf); edDirty(); }
+      render(); toast('Folder "' + nf + '" added ✓');
+    }).catch(function (x) { toast(errText(x)); });
   } else if (kind === 'renameFolder') {
     var oldF = form.getAttribute('data-old'), newF = get('name').trim();
     closeModal(); tCall('renameFolder', [oldF, newF]);

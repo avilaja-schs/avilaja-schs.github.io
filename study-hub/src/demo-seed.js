@@ -7,7 +7,7 @@
   var td = as('teacher', function () { saveClass({ name: 'Marine Biology', periods: '1, 2' }); return saveClass({ name: 'Biology', periods: '4, 5' }); });
   var p2 = td.classes[0], p4 = td.classes[1];
   var kelp = as('teacher', function () {
-    return saveSet({ title: 'Kelp forest vocabulary', description: 'Sample set for the demo.', folder: 'Marine Biology', termLang: 'en', defLang: 'en', cards: [
+    return saveSet({ title: 'Kelp forest vocabulary', description: 'Sample set for the demo.', folder: 'Marine Biology, QL', termLang: 'en', defLang: 'en', cards: [
       { quiz: 1, term: 'Holdfast', definition: 'The root-like part that anchors a kelp to rocks.', es: 'La parte parecida a una raíz que sujeta el kelp a las rocas.', vi: 'Phần giống như rễ giúp tảo bẹ bám chặt vào đá.' },
       { quiz: 1, term: 'Stipe', definition: 'The stem-like part of a kelp that holds up the blades.', es: 'La parte parecida a un tallo que sostiene las láminas del kelp.', vi: 'Phần giống như thân giúp nâng đỡ các phiến lá của tảo bẹ.' },
       { quiz: 1, term: 'Blade', definition: 'The leaf-like part of a kelp where most photosynthesis happens.', es: 'La parte parecida a una hoja donde ocurre la mayor parte de la fotosíntesis.', vi: 'Phần giống như lá, nơi diễn ra phần lớn quá trình quang hợp.' },
