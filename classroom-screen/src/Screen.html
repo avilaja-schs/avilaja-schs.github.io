@@ -1905,13 +1905,14 @@ function liveSend(w) {
   if (!state.deckId || typeof google === 'undefined' || !google.script) return;
   const deck = state.deckId;
   LIVE.busy[w.id] = true;                              // don't copy older changes while ours is on its way
+  liveTabs({ deck, wid: w.id, st: liveState(w), t: Date.now() });   // other tabs on this computer: right away
   clearTimeout(LIVE.wait[w.id]);
   LIVE.wait[w.id] = setTimeout(() => {
     const st = liveState(w); if (!st) { LIVE.busy[w.id] = false; return; }
     const t0 = Date.now();
     google.script.run
       .withSuccessHandler((r) => {
-        if (r) { liveClock(r.now, t0); LIVE.seen[deck + '/' + w.id] = Math.max(LIVE.seen[deck + '/' + w.id] || 0, r.seq); }
+        if (r) { liveClock(r.now, t0); LIVE.seen[deck + '/' + w.id] = Math.max(LIVE.seen[deck + '/' + w.id] || 0, r.seq); liveTabs({ deck, wid: w.id, seq: r.seq }); }
         if (!LIVE.wait[w.id] || LIVE.wait[w.id] === 'sent') LIVE.busy[w.id] = false;
       })
       .withFailureHandler(() => { LIVE.busy[w.id] = false; })
@@ -1973,6 +1974,22 @@ function liveApply(wid, e) {
   }
 }
 setInterval(livePoll, LIVE.every);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) livePoll(); });   // back to this tab: catch up now
+
+/* Tabs on the same computer (Jaime, Dec 24: "if I open or duplicate a tab, what happens in one happens in the other"):
+   they tell each other right away through the browser (BroadcastChannel), no 2-second wait, even in a background tab. */
+let LIVE_TABS = null;
+try { LIVE_TABS = new BroadcastChannel('classroom-screen-live'); } catch (e) { /* old browser: the 2-second check still works */ }
+function liveTabs(msg) { try { if (LIVE_TABS && msg.st !== null) LIVE_TABS.postMessage(msg); } catch (e) {} }
+if (LIVE_TABS) LIVE_TABS.onmessage = (ev) => {
+  const m = ev.data || {};
+  if (!m.deck || m.deck !== state.deckId || !m.wid) return;
+  const key = m.deck + '/' + m.wid;
+  if (m.seq) { LIVE.seen[key] = Math.max(LIVE.seen[key] || 0, m.seq); return; }   // the Sheet has it now: don't copy it twice
+  if (!m.st) return;
+  // same computer, same clock: "at" is when it was pressed, in the script's time
+  liveApply(m.wid, { at: m.t + LIVE.offset, st: m.st });
+};
 const liveVotes = {};          // live poll counts from Chromebooks, by widget id (not saved)
 /** Stops a widget's timer for good (when the widget or its page is deleted). */
 function stopRT(w) { const r = RT[w.id]; if (r) { if (r.tick) clearInterval(r.tick); if (r.done) stopAlarm(); delete RT[w.id]; } }
