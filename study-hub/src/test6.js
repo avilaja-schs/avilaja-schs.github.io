@@ -15,7 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(URL + '#as=' + who); await p.waitForSelector('main:not(:has-text("Loading"))'); return p; };
   const T = await open('teacher');
   await T.evaluate(() => window.__demoReset()); await T.reload(); await T.waitForSelector('h1:has-text("Teacher dashboard")');
-  ok(/version 9 · server v9 match/.test(await T.locator('#foot').innerText()), 'footer version 8 match ✓');
+  ok(/version 10 · server v10 match/.test(await T.locator('#foot').innerText()), 'footer version 8 match ✓');
   const db = () => T.evaluate(() => { window.__demoSync(); return window.__demoDB(); });
   const kelpId = (await db()).sheets.Sets.slice(1).find(r => r[1] === 'Kelp forest vocabulary')[0];
   const missOf = async (emailStart) => { const d = await db(); const r = d.sheets.Progress.slice(1).find(x => x[0].startsWith(emailStart) && x[1] === kelpId); return r ? (JSON.parse(r[8]).miss || {}) : {}; };

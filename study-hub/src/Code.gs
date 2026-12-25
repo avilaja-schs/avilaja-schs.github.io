@@ -39,6 +39,12 @@
  *  - Live game "Students pick teams": students tap a team on their Chromebook;
  *    each team holds up to the team size; a new team is added when all are full.
  *
+ * v10 ADDED
+ *  - Hide / show classes in the teacher's own lists (_Settings "hiddenClasses").
+ *    Students are not affected.
+ *  - importSets(list): bulk import many sets at once (e.g. everything from Quizlet),
+ *    each with its folders, classes, cards and optional pictures.
+ *
  * v9 CHANGED
  *  - A set can be in several folders (Sets.folder = "Marine Biology, QL").
  *    Folder names are remembered in _Settings "folders" (so a new, empty folder stays).
@@ -67,7 +73,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 9;
+var VERSION = 10;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -299,7 +305,7 @@ function teacherData_() {
   var auto = false;
   try { auto = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'hourlyCheck'; }); } catch (e) {}
   return {
-    now: nowLocal_(), autoReports: auto, pauses: pauses_(), folders: allFolders_(),
+    now: nowLocal_(), autoReports: auto, pauses: pauses_(), folders: allFolders_(), hiddenClasses: hiddenClasses_(),
     classes: rows_('Classes').map(function (c) {
       return { classId: c.classId, name: c.name, code: c.code, archived: !!c.archived, periods: c.periods || '',
         students: members.filter(function (m) { return m.classId === c.classId; }).length };
@@ -460,6 +466,19 @@ function saveClass(c) {
     var periods = c.periods == null ? null : periodsOf_({ periods: c.periods }).join(', ');
     if (row) { row.name = name; if (periods !== null) row.periods = periods; update_('Classes', row); }
     else add_('Classes', { classId: newId_(), name: name, code: newCode_(), created: now_(), archived: '', periods: periods !== null ? periods : '1, 2, 3, 4, 5, 6, 7' });
+  });
+  return teacherData_();
+}
+
+// Hide a class from the teacher's own lists (left side + dashboard). Students still see it.
+function hiddenClasses_() { try { return JSON.parse(setting_('hiddenClasses') || '[]'); } catch (e) { return []; } }
+function setClassHidden(classId, hidden) {
+  needTeacher_();
+  locked_(function () {
+    var list = hiddenClasses_().filter(function (x) { return x !== classId; });
+    if (hidden) list.push(classId);
+    var row = rows_('_Settings').filter(function (x) { return x.key === 'hiddenClasses'; })[0];
+    if (row) { row.value = JSON.stringify(list); update_('_Settings', row); } else add_('_Settings', { key: 'hiddenClasses', value: JSON.stringify(list) });
   });
   return teacherData_();
 }
@@ -1219,4 +1238,47 @@ function liveAnswer(classId, qid, optIndex) {
     livePut_(g);
     return liveView_(g, m.email, false);
   });
+}
+
+/* ================================================================
+ * BULK IMPORT (v10): many sets in one go
+ * list = [{ title, description, folders: ['Marine Biology'], classIds: [...],
+ *           cards: [{ t: term, d: definition, es, vi, img: 'data:image/jpeg;base64,...' }] }]
+ * The page sends a few sets per call. Returns { added: n, teacher }.
+ * ================================================================ */
+function importSets(list) {
+  needTeacher_();
+  list = (list || []).slice(0, 25);
+  var added = 0;
+  locked_(function () {
+    var setsNew = [], cardsNew = [], imgsNew = [], assignNew = [], folders = [];
+    var classIds = rows_('Classes').map(function (c) { return c.classId; });
+    list.forEach(function (s) {
+      var title = clip_(s && s.title, 120);
+      var cards = (s.cards || []).map(function (c) {
+        return { term: clip_(c.t, MAX_TEXT), definition: clip_(c.d, MAX_TEXT), es: clip_(c.es, MAX_TEXT), vi: clip_(c.vi, MAX_TEXT), img: String(c.img || '') };
+      }).filter(function (c) { return c.term || c.definition; }).slice(0, MAX_CARDS);
+      if (!title || !cards.length) return;
+      var setId = newId_(), fl = folderList_(s.folders || s.folder);
+      folders = folders.concat(fl);
+      setsNew.push({ setId: setId, title: title, description: clip_(s.description, 500), termLang: 'en', defLang: 'en', updated: now_(), archived: '', folder: fl.join(', ') });
+      cards.forEach(function (c, i) {
+        var imgId = '';
+        if (/^data:image\/(jpeg|png|webp|gif);base64,/.test(c.img) && c.img.length <= MAX_IMAGE_CHARS) {
+          imgId = 'img' + newId_(); imgsNew.push({ imageId: imgId, setId: setId, created: now_(), data: c.img });
+        }
+        // a card needs both sides; a picture-only side gets a short placeholder the teacher can edit
+        cardsNew.push({ setId: setId, cardId: newId_(), order: i + 1, term: c.term || '(picture)', definition: c.definition || '(picture)', imageId: imgId, quiz: '', es: c.es, vi: c.vi });
+      });
+      (s.classIds || []).forEach(function (cid) { if (classIds.indexOf(cid) >= 0) assignNew.push({ classId: cid, setId: setId, assigned: now_() }); });
+      added++;
+    });
+    if (!added) return;
+    rewrite_('Sets', rows_('Sets').concat(setsNew));
+    rewrite_('Cards', rows_('Cards').concat(cardsNew));
+    if (imgsNew.length) rewrite_('Images', rows_('Images').concat(imgsNew));
+    if (assignNew.length) rewrite_('Assign', rows_('Assign').concat(assignNew));
+    if (folders.length) saveFolders_(savedFolders_().concat(folders));
+  });
+  return { added: added, teacher: teacherData_() };
 }

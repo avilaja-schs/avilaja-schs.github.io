@@ -250,6 +250,24 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 .ed-trans { grid-column: 2 / -1; } .ed-trans summary { cursor: pointer; color: var(--teal-dark); font-weight: 500; min-height: 32px; }
 @media (max-width: 760px) { .ed-trans { grid-column: auto; } }
 .hard-list { margin: 0; padding-left: 22px; } .hard-list li { margin: 6px 0; }
+.layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
+.layout .wrap { margin: 0; max-width: 1040px; }
+.side { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 18px 8px 24px 16px; border-right: 1px solid var(--line); }
+.side-h { font-weight: 700; color: var(--teal-dark); margin: 16px 0 6px; font-size: .95rem; }
+.side-h:first-child { margin-top: 4px; }
+.side-item { display: flex; align-items: center; gap: 4px; border-radius: 10px; }
+.side-item.on { background: var(--teal-soft); }
+.side-link { flex: 1; text-align: left; background: none; border: 0; padding: 9px 10px; min-height: 40px; border-radius: 10px; font-weight: 500; overflow-wrap: anywhere; }
+.side-link:hover { background: var(--teal-soft); } .side-link small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.side-eye { background: none; border: 1px solid transparent; color: var(--muted); font-size: .78rem; padding: 4px 6px; border-radius: 8px; min-height: 32px; }
+.side-item:hover .side-eye, .side-eye:focus-visible { border-color: var(--line); color: var(--ink); }
+.side-hid summary { cursor: pointer; color: var(--muted); font-size: .9rem; padding: 6px 10px; }
+.side-add { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--teal-dark); padding: 8px 10px; min-height: 38px; border-radius: 10px; font-size: .92rem; }
+.side-add:hover { background: var(--teal-soft); } .side-add.strong { font-weight: 700; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } .side { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 2px 8px; }
+  .side-h, .side-hid, .side-add { grid-column: 1 / -1; } }
+.small-tog { min-height: 36px; padding: 4px 10px; font-size: .85rem; }
+code { background: var(--teal-soft); padding: 1px 5px; border-radius: 4px; }
 .lbl-b { display: block; font-weight: 500; margin-bottom: 6px; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .tog { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line); background: #fff; font-weight: 500; }
@@ -291,7 +309,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 9;              // must match VERSION in Code.gs
+var VERSION = 10;             // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -668,7 +686,8 @@ function render() {
   document.documentElement.lang = S.lang;
   renderTop(); renderFoot();
   var v = VIEWS[S.view] || VIEWS.error;
-  $('#app').innerHTML = v();
+  var withSide = S.boot && S.boot.isTeacher && S.boot.teacher && SIDE_VIEWS.indexOf(S.view) >= 0;
+  $('#app').innerHTML = withSide ? '<div class="layout">' + sidebarHTML() + '<div class="layout-main">' + v() + '</div></div>' : v();
   if (S.afterRender) { var f = S.afterRender; S.afterRender = null; f(); }
 }
 
@@ -680,7 +699,7 @@ var VIEWS = {
   },
   noEmail: function () { return '<main class="wrap"><div class="panel"><h1>🔒 ' + t('noEmail') + '</h1></div></main>'; },
   home: viewHome, join: viewJoin, set: viewSet,
-  teacher: viewTeacher, klass: viewClass, editor: viewEditor, live: viewLive, liveT: viewLiveT
+  teacher: viewTeacher, klass: viewClass, editor: viewEditor, live: viewLive, liveT: viewLiveT, bulk: viewBulk
 };
 
 /* =================================================================
@@ -1355,7 +1374,8 @@ function viewTeacher() {
     '<button role="tab" data-act="tTab" data-v="classes" aria-selected="' + (tab === 'classes') + '">Classes</button>' +
     '<button role="tab" data-act="tTab" data-v="sets" aria-selected="' + (tab === 'sets') + '">Study sets</button></div>';
   if (tab === 'classes') {
-    var live = td.classes.filter(function (c) { return !c.archived; }), old = td.classes.filter(function (c) { return c.archived; });
+    var live = td.classes.filter(function (c) { return !c.archived && !isHidden(c.classId); }), old = td.classes.filter(function (c) { return c.archived; });
+    var hidden = td.classes.filter(function (c) { return !c.archived && isHidden(c.classId); });
     h += '<form class="panel row" data-form="newClass"><label class="field" style="flex:1;margin:0"><span>New class (one per course; periods go inside it)</span><input name="name" placeholder="e.g. Marine Biology" maxlength="80" required></label>' +
       '<button class="btn" type="submit" style="align-self:flex-end">+ Create class</button></form>';
     if (!live.length) h += '<p class="muted">No classes yet. Create one above; you will get a code for students.</p>';
@@ -1366,6 +1386,10 @@ function viewTeacher() {
         '<br><span class="muted">Code <strong style="letter-spacing:.1em">' + esc(c.code) + '</strong> · ' + (c.periods ? 'Periods ' + esc(c.periods) + ' · ' : '') + c.students + ' students · ' + n + ' sets</span></div>' +
         closeBtn(c.classId) + '<button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
     });
+    if (hidden.length) h += '<details class="panel"><summary>Hidden from my list (' + hidden.length + ') · students still see these</summary>' + hidden.map(function (c) {
+      return '<div class="list-row"><div class="grow">' + esc(c.name) + ' <span class="muted">· ' + c.students + ' students</span></div><button class="btn ghost small" data-act="hideClass" data-id="' + esc(c.classId) + '" data-v="0">Show</button>' +
+        '<button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
+    }).join('') + '</details>';
     if (old.length) h += '<details class="panel"><summary>Archived classes (' + old.length + ')</summary>' + old.map(function (c) {
       return '<div class="list-row"><div class="grow">' + esc(c.name) + '</div><button class="btn ghost small" data-act="classArchive" data-id="' + esc(c.classId) + '" data-v="0">Restore</button></div>';
     }).join('') + '</details>';
@@ -1375,9 +1399,11 @@ function viewTeacher() {
       '<button class="btn ' + (td.autoReports ? 'ghost' : '') + ' small" data-act="autoReports" data-v="' + (td.autoReports ? '0' : '1') + '">' + (td.autoReports ? 'Turn off' : 'Turn on') + '</button></div>';
   } else {
     var sl = td.sets.filter(function (s) { return !s.archived; }), so = td.sets.filter(function (s) { return s.archived; });
-    h += '<div class="row" style="margin:12px 0"><button class="btn" data-act="newSet">+ New study set</button><span class="muted">Type cards, paste from Quizlet, add pictures. Put sets in folders with the Folder box in the editor.</span></div>';
-    if (!sl.length) h += '<p class="muted">No study sets yet.</p>';
-    groupByFolder(sl, true).forEach(function (g) {
+    h += '<div class="row" style="margin:12px 0"><button class="btn" data-act="newSet">+ New study set</button><span class="muted">Type cards, paste from Quizlet, add pictures. Put sets in folders with the folder buttons in the editor.</span></div>';
+    if (!sl.length) h += '<p class="muted">No study sets yet. Make one, or use 📥 Bulk import.</p>';
+    var ff = S.folderFilter || '';
+    if (ff) h += '<div class="pool"><strong>📁 ' + esc(ff === '~none' ? 'No folder' : ff) + '</strong><button class="btn ghost small" data-act="sideFolder" data-v="">Show all folders</button></div>';
+    groupByFolder(sl, true).filter(function (g) { return !ff || (ff === '~none' ? !g.folder : g.folder === ff); }).forEach(function (g) {
       h += '<details class="panel" open><summary class="folder-sum"><strong>📁 ' + esc(g.folder || 'No folder') + '</strong> <span class="muted">(' + g.items.length + ')</span>' +
         (g.folder ? ' <button class="btn ghost small" data-act="renameFolder" data-v="' + esc(g.folder) + '">✎ Rename folder</button>' : '') + '</summary>';
       g.items.forEach(function (s) {
@@ -1873,6 +1899,136 @@ function viewLiveT() {
 }
 
 /* =================================================================
+ * 11c. TEACHER LEFT SIDE: classes (open, hide/show) and folders (filter sets)
+ * ================================================================= */
+var SIDE_VIEWS = ['teacher', 'klass', 'editor', 'bulk'];
+function isHidden(classId) { return (tData().hiddenClasses || []).indexOf(classId) >= 0; }
+function sidebarHTML() {
+  var td = tData(), live = td.classes.filter(function (c) { return !c.archived; });
+  var shown = live.filter(function (c) { return !isHidden(c.classId); }), hid = live.filter(function (c) { return isHidden(c.classId); });
+  var item = function (c, hiddenNow) {
+    var on = S.view === 'klass' && S.classId === c.classId, paused = td.pauses && (td.pauses[c.classId] || td.pauses.ALL);
+    return '<div class="side-item' + (on ? ' on' : '') + '"><button class="side-link" data-act="openClass" data-id="' + esc(c.classId) + '"' + (on ? ' aria-current="page"' : '') + '>' +
+      esc(c.name) + (paused ? ' ⏸' : '') + ' <small>' + c.students + '</small></button>' +
+      '<button class="side-eye" data-act="hideClass" data-id="' + esc(c.classId) + '" data-v="' + (hiddenNow ? '0' : '1') + '" title="' + (hiddenNow ? 'Show in my list' : 'Hide from my list (students still see it)') + '" aria-label="' + (hiddenNow ? 'Show ' : 'Hide ') + esc(c.name) + '">' + (hiddenNow ? 'Show' : 'Hide') + '</button></div>';
+  };
+  var sets = td.sets.filter(function (s) { return !s.archived; });
+  var count = function (f) { return sets.filter(function (s) { return foldersOf(s).indexOf(f) >= 0; }).length; };
+  var noF = sets.filter(function (s) { return !foldersOf(s).length; }).length;
+  var fItem = function (v, label, n) {
+    var on = S.view === 'teacher' && S.tTab === 'sets' && (S.folderFilter || '') === v && (v !== '' || !S.folderFilter);
+    return '<div class="side-item' + (on ? ' on' : '') + '"><button class="side-link" data-act="sideFolder" data-v="' + esc(v) + '">' + label + ' <small>' + n + '</small></button></div>';
+  };
+  return '<nav class="side" aria-label="Classes and folders">' +
+    '<div class="side-h">🏫 Classes</div>' + (shown.length ? shown.map(function (c) { return item(c, false); }).join('') : '<p class="muted small">No classes shown.</p>') +
+    (hid.length ? '<details class="side-hid"><summary>Hidden (' + hid.length + ')</summary>' + hid.map(function (c) { return item(c, true); }).join('') + '</details>' : '') +
+    '<button class="side-add" data-act="sideNewClass">+ New class</button>' +
+    '<div class="side-h">📁 Folders</div>' + fItem('', 'All sets', sets.length) +
+    (td.folders || []).map(function (f) { return fItem(f, esc(f), count(f)); }).join('') + (noF ? fItem('~none', 'No folder', noF) : '') +
+    '<button class="side-add" data-act="edNewFolder">+ New folder</button>' +
+    '<div class="side-h">🧰 Tools</div><button class="side-add strong" data-act="newSet">+ New study set</button><button class="side-add strong" data-act="bulkOpen">📥 Bulk import</button>' +
+    '</nav>';
+}
+
+/* =================================================================
+ * 11d. BULK IMPORT: many sets at once (e.g. all your Quizlet sets)
+ *  Accepts a .json file ([{title, folders, classes, cards:[{t, d, img}]}])
+ *  or text:  ### Set title | Folder, Folder   then one card per line: term<TAB>definition
+ * ================================================================= */
+function bulkParse(text) {
+  text = String(text || '').trim(); if (!text) return [];
+  var classes = tData().classes.filter(function (c) { return !c.archived; });
+  var byName = function (n) { n = String(n || '').toLowerCase().trim(); var c = classes.filter(function (x) { return x.name.toLowerCase() === n || x.classId === n; })[0]; return c ? c.classId : ''; };
+  var have = {}; tData().sets.forEach(function (s) { have[s.title.toLowerCase().trim()] = 1; });
+  var list = [];
+  if (/^\s*[\[{]/.test(text)) {
+    var data = JSON.parse(text); if (!Array.isArray(data)) data = data.sets || [data];
+    list = data.map(function (s) {
+      return { title: String(s.title || '').trim(), folders: [].concat(s.folders || s.folder || []).join(', '),
+        classIds: [].concat(s.classIds || []).concat([].concat(s.classes || []).map(byName)).filter(Boolean),
+        cards: (s.cards || s.terms || []).map(function (c) { return { t: c.t != null ? c.t : (c.term || c.word || ''), d: c.d != null ? c.d : (c.definition || ''), es: c.es || '', vi: c.vi || '', img: c.img || '' }; }) };
+    });
+  } else {
+    var cur = null;
+    text.split(/\r?\n/).forEach(function (line) {
+      var m = /^###\s*(.+?)\s*(?:\|\s*(.*))?$/.exec(line);
+      if (m) { cur = { title: m[1], folders: m[2] || '', classIds: [], cards: [] }; list.push(cur); return; }
+      if (!line.trim()) return;
+      if (!cur) { cur = { title: 'Imported set', folders: '', classIds: [], cards: [] }; list.push(cur); }
+      var k = line.indexOf('\t'); cur.cards.push(k < 0 ? { t: line.trim(), d: '' } : { t: line.slice(0, k).trim(), d: line.slice(k + 1).trim() });
+    });
+  }
+  return list.filter(function (s) { return s.title && s.cards.length; }).map(function (s) {
+    s.dupe = !!have[s.title.toLowerCase()]; s.on = !s.dupe;
+    s.pics = s.cards.filter(function (c) { return /^data:image\//.test(c.img); }).length;
+    s.webPics = s.cards.filter(function (c) { return c.img && !/^data:image\//.test(c.img); }).length;
+    return s;
+  });
+}
+function viewBulk() {
+  var b = S.bulk || (S.bulk = { rows: [], text: '' });
+  var classes = tData().classes.filter(function (c) { return !c.archived; });
+  var h = '<main class="wrap"><button class="btn ghost small" data-act="toTeacher">← Dashboard</button><h1>📥 Bulk import</h1>' +
+    '<div class="panel"><p>Choose a file, or paste below. A <strong>.json</strong> file (like the one Claude made from your Quizlet), or text where each set starts with ' +
+    '<code>### Set title | Folder</code> and each card is <code>term</code> + Tab + <code>definition</code>.</p>' +
+    '<div class="row"><label class="btn ghost" for="bulkFile" style="cursor:pointer">📄 Choose file…</label><input type="file" id="bulkFile" accept=".json,.txt,.tsv,.csv" class="sr"><span class="muted small" id="bulkFileName">' + esc(b.fileName || '') + '</span></div>' +
+    '<textarea id="bulkText" rows="5" placeholder="…or paste here" style="margin-top:10px">' + esc(b.fileName ? '' : b.text) + '</textarea>' +
+    '<p class="err" id="bulkErr">' + esc(b.err || '') + '</p></div>';
+  if (b.rows.length) {
+    var pick = b.rows.filter(function (r) { return r.on; });
+    h += '<div class="row" style="margin:10px 0"><strong style="flex:1">' + b.rows.length + ' sets found · ' + pick.length + ' ticked · ' + pick.reduce(function (a, r) { return a + r.cards.length; }, 0) + ' cards</strong>' +
+      '<button class="btn ghost small" data-act="bulkAll" data-v="1">Tick all</button><button class="btn ghost small" data-act="bulkAll" data-v="0">Untick all</button></div>' +
+      '<div class="table-wrap"><table class="report"><thead><tr><th>Import</th><th>Set</th><th>Cards</th><th>Folders</th><th>Give to classes</th></tr></thead><tbody>' +
+      b.rows.map(function (r, i) {
+        return '<tr' + (r.on ? '' : ' class="muted"') + '><td><input type="checkbox" data-b="on" data-i="' + i + '"' + (r.on ? ' checked' : '') + ' aria-label="Import ' + esc(r.title) + '" style="width:22px;height:22px"></td>' +
+          '<td><strong>' + esc(r.title) + '</strong>' + (r.dupe ? '<br><span class="st closed">already in Study Hub</span>' : '') + '</td>' +
+          '<td>' + r.cards.length + (r.pics ? '<br><small>🖼 ' + r.pics + '</small>' : '') + (r.webPics ? '<br><small class="muted">' + r.webPics + ' pictures not included</small>' : '') + '</td>' +
+          '<td><input data-b="folders" data-i="' + i + '" value="' + esc(r.folders) + '" style="min-width:150px" aria-label="Folders for ' + esc(r.title) + '"></td>' +
+          '<td><div class="chip-row">' + classes.map(function (c) { var on = r.classIds.indexOf(c.classId) >= 0;
+            return '<button class="tog cls small-tog" data-act="bulkClass" data-i="' + i + '" data-v="' + esc(c.classId) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(c.name) + '</button>'; }).join('') + '</div></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="savebar"><button class="btn big" data-act="bulkGo"' + (pick.length && !b.busy ? '' : ' disabled') + '>📥 Import ' + pick.length + ' sets</button>' +
+      '<span id="bulkMsg" class="muted" role="status">' + esc(b.msg || 'Folders: separate with commas. Sets marked "already in Study Hub" are unticked so you don\'t get doubles.') + '</span></div>';
+  }
+  return h + '</main>';
+}
+function bulkLoad(text, fileName) {
+  var b = S.bulk; b.text = text; b.fileName = fileName || ''; b.err = ''; b.msg = '';
+  try { b.rows = bulkParse(text); if (!b.rows.length && text.trim()) b.err = 'No sets found. Check the format.'; }
+  catch (e) { b.rows = []; b.err = 'Could not read that: ' + e.message; }
+  render();
+}
+function bulkGo() {
+  var b = S.bulk, todo = b.rows.filter(function (r) { return r.on; });
+  if (!todo.length) return;
+  b.busy = true; b.done = 0; render();
+  // send a few sets at a time (Google limits how much one call can carry)
+  var chunks = [], cur = [], size = 0;
+  todo.forEach(function (r) {
+    var s = { title: r.title, folders: r.folders.split(',').map(function (f) { return f.trim(); }).filter(String), classIds: r.classIds,
+      cards: r.cards.map(function (c) { return { t: c.t, d: c.d, es: c.es || '', vi: c.vi || '', img: /^data:image\//.test(c.img) ? c.img : '' }; }) };
+    var n = JSON.stringify(s).length;
+    if (cur.length && (cur.length >= 5 || size + n > 900000)) { chunks.push(cur); cur = []; size = 0; }
+    cur.push(s); size += n;
+  });
+  if (cur.length) chunks.push(cur);
+  var i = 0, added = 0;
+  (function next() {
+    if (i >= chunks.length) {
+      b.busy = false; b.msg = '✅ Imported ' + added + ' sets.'; b.rows = []; b.text = ''; b.fileName = '';
+      S.view = 'teacher'; S.tTab = 'sets'; S.folderFilter = ''; render(); toast('✅ Imported ' + added + ' sets'); return;
+    }
+    var m = $('#bulkMsg'); if (m) m.textContent = 'Importing… ' + added + ' of ' + todo.length + ' sets done';
+    callRetry('importSets', [chunks[i]]).then(function (r) { added += r.added; S.boot.teacher = r.teacher; i++; next(); })
+      .catch(function (e) { b.busy = false; b.msg = 'Stopped after ' + added + ' sets: ' + errText(e) + '. Fix it and click Import again for the rest.';
+        // drop the ones already imported so a retry does not make doubles
+        var doneTitles = {}; chunks.slice(0, i).forEach(function (c) { c.forEach(function (s) { doneTitles[s.title] = 1; }); });
+        b.rows.forEach(function (r) { if (doneTitles[r.title]) { r.on = false; r.dupe = true; } });
+        render(); });
+  })();
+}
+
+/* =================================================================
  * 12. CLICKS, TYPING, FORMS, KEYBOARD
  * ================================================================= */
 var ACT = {
@@ -1989,6 +2145,14 @@ var ACT = {
       closeModal(); tCall('deleteSet', [id]);
     }, 'bad');
   },
+  // v10: left side, hide classes, bulk import
+  hideClass: function (el) { var v = el.getAttribute('data-v') === '1'; tCall('setClassHidden', [el.getAttribute('data-id'), v], function () { render(); toast(v ? 'Hidden from your list (students still see it)' : 'Shown again ✓'); }); },
+  sideFolder: function (el) { S.folderFilter = el.getAttribute('data-v'); S.view = 'teacher'; S.tTab = 'sets'; render(); window.scrollTo(0, 0); },
+  sideNewClass: function () { S.view = 'teacher'; S.tTab = 'classes'; render(); var i = document.querySelector('[data-form=newClass] input'); if (i) i.focus(); },
+  bulkOpen: function () { S.bulk = S.bulk && S.bulk.busy ? S.bulk : { rows: [], text: '' }; S.view = 'bulk'; render(); },
+  bulkAll: function (el) { var v = el.getAttribute('data-v') === '1'; S.bulk.rows.forEach(function (r) { r.on = v; }); render(); },
+  bulkClass: function (el) { var r = S.bulk.rows[Number(el.getAttribute('data-i'))], c = el.getAttribute('data-v'), k = r.classIds.indexOf(c); if (k >= 0) r.classIds.splice(k, 1); else r.classIds.push(c); render(); },
+  bulkGo: function () { bulkGo(); },
   // v9: folder + class buttons in the editor
   edFolder: function (el) { var f = el.getAttribute('data-v'), a = S.ed.folders, k = a.indexOf(f); if (k >= 0) a.splice(k, 1); else a.push(f); edDirty(); render(); },
   edClass: function (el) { var c = el.getAttribute('data-v'), a = S.ed.classIds, k = a.indexOf(c); if (k >= 0) a.splice(k, 1); else a.push(c); edDirty(); render(); },
@@ -2196,6 +2360,11 @@ function onField(e) {
   } else if (el.id === 'impBetween' || el.id === 'impRows') {
     S.imp[el.id === 'impBetween' ? 'between' : 'rows'] = el.value; render();
     var x = $('#' + el.id); if (x) x.focus();
+  } else if (el.id === 'bulkText' && S.bulk) {
+    clearTimeout(S.bulkTm); var val = el.value; S.bulkTm = setTimeout(function () { bulkLoad(val, ''); var x = $('#bulkText'); if (x) { x.focus(); x.selectionStart = x.selectionEnd = x.value.length; } }, 600);
+  } else if (el.hasAttribute && el.hasAttribute('data-b') && S.bulk) {
+    var row = S.bulk.rows[Number(el.getAttribute('data-i'))];
+    if (el.getAttribute('data-b') === 'on') { row.on = el.checked; if (e.type === 'change') render(); } else row.folders = el.value;
   } else if (el.name === 'mode' && el.closest('[data-form=liveSetup]')) {
     var box = $('#altBox'); if (box) box.hidden = el.value !== 'altruism';
   } else if (el.name === 'hours' && el.closest('[data-form=pause]')) {
@@ -2214,6 +2383,12 @@ document.addEventListener('change', function (e) {
     return;
   } if (e.target.tagName === 'SELECT' || e.target.type === 'radio' || e.target.type === 'checkbox' || /date/.test(e.target.type)) onField(e); });
 
+document.addEventListener('change', function (e) {
+  if (e.target.id !== 'bulkFile' || !e.target.files[0]) return;
+  var f = e.target.files[0], fr = new FileReader();
+  fr.onload = function () { bulkLoad(String(fr.result), f.name); };
+  fr.readAsText(f);
+});
 $('#edFile').addEventListener('change', function () { if (this.files[0] && S.edImgRow != null) uploadImage(S.edImgRow, this.files[0]); });
 // Paste a picture straight into a card (Ctrl+V while a card's box is selected)
 document.addEventListener('paste', function (e) {
