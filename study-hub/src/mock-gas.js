@@ -47,6 +47,7 @@
     this.getRange = function (r, c, nr, nc) { return new Range(rows, r, c, nr || 1, nc || 1); };
     this.setFrozenRows = function () {};
     this.deleteRow = function (r) { rows.splice(r - 1, 1); };
+    this.deleteRows = function (r, n) { rows.splice(r - 1, n); };
   }
   window.SpreadsheetApp = { getActiveSpreadsheet: function () { return {
     getSheetByName: function (n) { return DB.sheets[n] ? new Sheet(n) : null; },

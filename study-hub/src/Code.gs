@@ -76,7 +76,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 13;
+var VERSION = 14;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -166,12 +166,12 @@ function add_(name, o) {
   var sh = tab_(name), head = TABS[name];
   var r = sh.getLastRow() + 1;
   sh.getRange(r, 1, 1, head.length).setNumberFormat('@').setValues([toArr_(name, o)]);
-  delete _cache[name]; if (name === 'Cards') delete _cache._cardIds;
+  delete _cache[name]; if (name === 'Cards') cardsChanged_(); if (name === 'Progress') delete _cache._myProg;
 }
 
 function update_(name, o) {
   tab_(name).getRange(o._row, 1, 1, TABS[name].length).setNumberFormat('@').setValues([toArr_(name, o)]);
-  delete _cache[name]; if (name === 'Cards') delete _cache._cardIds;
+  delete _cache[name]; if (name === 'Cards') cardsChanged_(); if (name === 'Progress') delete _cache._myProg;
 }
 
 // Replace ALL data rows of a tab with a new list (one fast write instead of many small ones).
@@ -183,7 +183,7 @@ function rewrite_(name, objs) {
     sh.getRange(2, 1, objs.length, head.length).setNumberFormat('@')
       .setValues(objs.map(function (o) { return toArr_(name, o); }));
   }
-  delete _cache[name]; if (name === 'Cards') delete _cache._cardIds;
+  delete _cache[name]; if (name === 'Cards') cardsChanged_(); if (name === 'Progress') delete _cache._myProg;
 }
 
 // Add many rows at the end of a tab in one write (does not read the tab first).
@@ -192,7 +192,84 @@ function append_(name, objs) {
   var sh = tab_(name), head = TABS[name];
   sh.getRange(sh.getLastRow() + 1, 1, objs.length, head.length).setNumberFormat('@')
     .setValues(objs.map(function (o) { return toArr_(name, o); }));
-  delete _cache[name]; if (name === 'Cards') delete _cache._cardIds;
+  delete _cache[name]; if (name === 'Cards') cardsChanged_(); if (name === 'Progress') delete _cache._myProg;
+}
+
+/* ---------- SPEED: the Cards tab can have 20,000+ rows. Never read all of it when one set is needed. ---------- */
+// Column A (setId) of every card row, read once per request (small and fast).
+function cardSetCol_() {
+  if (_cache._setCol) return _cache._setCol;
+  var sh = tab_('Cards'), n = sh.getLastRow() - 1;
+  return (_cache._setCol = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }) : []);
+}
+// Row numbers (in the Sheet) of one set's cards, grouped into runs of rows next to each other.
+function cardRuns_(setId) {
+  var col = cardSetCol_(), runs = [], cur = null;
+  for (var i = 0; i < col.length; i++) {
+    if (col[i] !== setId) { cur = null; continue; }
+    if (cur && cur.end === i + 1) cur.end = i + 2; else { cur = { start: i + 2, end: i + 3 }; runs.push(cur); }
+  }
+  return runs;   // end is one past the last row
+}
+// All cards of one set (full rows), read only where that set's rows are.
+function cardsOf_(setId) {
+  _cache._cardsOf = _cache._cardsOf || {};
+  if (_cache._cardsOf[setId]) return _cache._cardsOf[setId];
+  var sh = tab_('Cards'), head = TABS.Cards, out = [];
+  cardRuns_(setId).forEach(function (r) {
+    sh.getRange(r.start, 1, r.end - r.start, head.length).getValues().forEach(function (v, k) {
+      var o = { _row: r.start + k }; head.forEach(function (h, j) { o[h] = v[j] === null ? '' : String(v[j]); });
+      if (o.setId === setId) out.push(o);
+    });
+  });
+  return (_cache._cardsOf[setId] = out);
+}
+function cardIdsOf_(setId) { return cardsOf_(setId).map(function (c) { return c.cardId; }); }
+// Replace one set's cards: remove its old rows (whole runs at once), add the new ones at the end.
+function replaceSetCards_(setId, newRows) {
+  var sh = tab_('Cards');
+  cardRuns_(setId).sort(function (a, b) { return b.start - a.start; }).forEach(function (r) { sh.deleteRows(r.start, r.end - r.start); });
+  cardsChanged_();
+  append_('Cards', newRows || []);
+}
+// Card counts and quiz counts per set: read 2 small columns, keep for 6 hours (cleared when cards change).
+function cardStats_() {
+  if (_cache._stats) return _cache._stats;
+  tab_('Cards');   // also adds any missing header names on an older Sheet
+  var cache = CacheService.getScriptCache(), hit = null;
+  try { hit = cache.get('cardStats2'); } catch (e) {}
+  if (hit) return (_cache._stats = JSON.parse(hit));
+  var col = cardSetCol_(), sh = tab_('Cards'), n = col.length, counts = {}, quiz = {};
+  var q = n ? sh.getRange(2, 7, n, 1).getValues() : [];
+  col.forEach(function (sid, i) { if (!sid) return; counts[sid] = (counts[sid] || 0) + 1; if (String(q[i][0])) quiz[sid] = (quiz[sid] || 0) + 1; });
+  var st = { counts: counts, quiz: quiz };
+  try { var js = JSON.stringify(st); if (js.length < 90000) cache.put('cardStats2', js, 21600); } catch (e) {}
+  return (_cache._stats = st);
+}
+// One student's Progress rows only (the Progress tab grows to thousands of rows with big JSON):
+// read the small email + setId columns, then only that student's rows.
+function myProgress_(email) {
+  _cache._myProg = _cache._myProg || {};
+  if (_cache._myProg[email]) return _cache._myProg[email];
+  var sh = tab_('Progress'), head = TABS.Progress, n = sh.getLastRow() - 1, out = [];
+  if (n > 0) {
+    var rowsWanted = [];
+    sh.getRange(2, 1, n, 1).getValues().forEach(function (r, i) { if (String(r[0]) === email) rowsWanted.push(i + 2); });
+    var toObj = function (v, row) { var o = { _row: row }; head.forEach(function (h, j) { o[h] = v[j] === null ? '' : String(v[j]); }); return o; };
+    if (rowsWanted.length && rowsWanted.length <= 8) {
+      rowsWanted.forEach(function (row) { out.push(toObj(sh.getRange(row, 1, 1, head.length).getValues()[0], row)); });
+    } else if (rowsWanted.length) {
+      var a = rowsWanted[0], b = rowsWanted[rowsWanted.length - 1];
+      sh.getRange(a, 1, b - a + 1, head.length).getValues().forEach(function (v, k) { if (String(v[0]) === email) out.push(toObj(v, a + k)); });
+    }
+  }
+  return (_cache._myProg[email] = out);
+}
+function myProgressRow_(email, setId) { return myProgress_(email).filter(function (r) { return r.setId === setId; })[0]; }
+
+function cardsChanged_() {
+  delete _cache._setCol; delete _cache._cardsOf; delete _cache._stats; delete _cache.Cards;
+  try { CacheService.getScriptCache().remove('cardStats2'); } catch (e) {}
 }
 
 // Pictures can be shared by several sets (copies, imports). The Images tab can hold many
@@ -207,8 +284,8 @@ function imageIndex_() {
 }
 // Remove pictures no card uses any more (plus pictures uploaded but never saved, after 1 day).
 function cleanImages_() {
-  var used = {};
-  rows_('Cards').forEach(function (c) { if (c.imageId) used[c.imageId] = 1; });
+  var used = {}, csh = tab_('Cards'), cn = csh.getLastRow() - 1;
+  if (cn > 0) csh.getRange(2, 6, cn, 1).getValues().forEach(function (r) { if (r[0]) used[String(r[0])] = 1; });
   var dayAgo = new Date(Date.now() - 86400000).toISOString();
   var drop = imageIndex_().filter(function (i) { return !used[i.imageId] && (i.setId || i.created < dayAgo); });
   if (!drop.length) return;
@@ -264,11 +341,7 @@ function boot() {
   return out;
 }
 
-function cardCounts_() {
-  var c = {};
-  rows_('Cards').forEach(function (r) { c[r.setId] = (c[r.setId] || 0) + 1; });
-  return c;
-}
+function cardCounts_() { return cardStats_().counts; }
 
 function summary_(p) {
   if (!p) return { mastered: 0, matchBest: '', testBest: '', prepPassed: false };
@@ -317,7 +390,7 @@ function studentData_(email, previewClassId) {
   rows_('Sets').forEach(function (s) { if (!s.archived) sets[s.setId] = s; });
   var counts = cardCounts_();
   var prog = {};
-  if (!previewClassId) rows_('Progress').forEach(function (p) { if (p.email === email) prog[p.setId] = p; });
+  if (!previewClassId) myProgress_(email).forEach(function (p) { prog[p.setId] = p; });
   var assign = rows_('Assign'), now = nowLocal_(), pauses = pauses_();
   var today = nowLocal_().slice(0, 10);
   return {
@@ -333,7 +406,7 @@ function studentData_(email, previewClassId) {
             var s = sets[a.setId], sum = summary_(prog[a.setId]);
             var pd = prog[a.setId] ? parse_(prog[a.setId].data) : {};
             return { setId: s.setId, title: s.title, description: s.description, folder: s.folder || '', count: counts[s.setId] || 0,
-              due: assignState_(a, now) === 'open' ? dueCount_(pd, cardIdsBySet_()[s.setId] || [], today) : 0,
+              due: assignState_(a, now) === 'open' ? dueCount_(pd, counts[s.setId] || 0, today) : 0,
               state: assignState_(a, now), opens: a.opens, closes: a.closes,
               missed: prog[a.setId] ? Object.keys(parse_(prog[a.setId].data).miss || {}).length : 0,
               mastered: sum.mastered, matchBest: sum.matchBest, testBest: sum.testBest, prepPassed: sum.prepPassed };
@@ -350,12 +423,21 @@ function previewClass(classId) {
   return studentData_('', classId);
 }
 
+// Is the hourly report check on? (asking Google for triggers is slow, so remember it for 1 hour)
+function autoReportsOn_() {
+  var cache = CacheService.getScriptCache(), v = null;
+  try { v = cache.get('autoRep'); } catch (e) {}
+  if (v !== null) return v === '1';
+  var on = false;
+  try { on = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'hourlyCheck'; }); } catch (e) {}
+  try { cache.put('autoRep', on ? '1' : '0', 3600); } catch (e) {}
+  return on;
+}
+
 // What the teacher sees on the dashboard.
 function teacherData_() {
-  var members = rows_('Members'), counts = cardCounts_(), quiz = {};
-  rows_('Cards').forEach(function (r) { if (r.quiz) quiz[r.setId] = (quiz[r.setId] || 0) + 1; });
-  var auto = false;
-  try { auto = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'hourlyCheck'; }); } catch (e) {}
+  var members = rows_('Members'), st = cardStats_(), counts = st.counts, quiz = st.quiz;
+  var auto = autoReportsOn_();
   return {
     now: nowLocal_(), autoReports: auto, pauses: pauses_(), folders: allFolders_(), hiddenClasses: hiddenClasses_(), tags: savedTags_(),
     classes: rows_('Classes').map(function (c) {
@@ -410,11 +492,11 @@ function getSet(setId) {
   var m = needUser_();
   var set = rows_('Sets').filter(function (s) { return s.setId === setId; })[0];
   if (!set || (set.archived && !m.isTeacher) || !canSee_(m, setId)) throw new Error('This study set is not available.');
-  var cards = rows_('Cards').filter(function (c) { return c.setId === setId; })
+  var cards = cardsOf_(setId).slice()
     .sort(function (a, b) { return Number(a.order) - Number(b.order); })
     .map(function (c) { return { cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, quiz: !!c.quiz, es: c.es || '', vi: c.vi || '' }; });
   var images = imagesFor_(cards.map(function (c) { return c.imageId; }).filter(String));
-  var p = rows_('Progress').filter(function (r) { return r.email === m.email && r.setId === setId; })[0];
+  var p = myProgressRow_(m.email, setId);
   // Name + class name for the TEST PREP certificate
   var mine = rows_('Members').filter(function (r) { return r.email === m.email; });
   var assigned = rows_('Assign').filter(function (a) { return a.setId === setId; }).map(function (a) { return a.classId; });
@@ -444,8 +526,8 @@ function saveProgress(setId, data) {
   if (!canSee_(m, setId)) throw new Error('This study set is not available.');
   data = data || {};
   return locked_(function () {
-    var cardIds = rows_('Cards').filter(function (c) { return c.setId === setId; }).map(function (c) { return c.cardId; });
-    var row = rows_('Progress').filter(function (r) { return r.email === m.email && r.setId === setId; })[0];
+    var cardIds = cardIdsOf_(setId);
+    var row = myProgressRow_(m.email, setId);
     var old = row ? parse_(row.data) : {};
     var learn = {};
     var src = data.learn || old.learn || {};
@@ -483,16 +565,13 @@ function saveProgress(setId, data) {
  * ================================================================ */
 function keepCards_(obj, cardIds) { var out = {}; (cardIds || []).forEach(function (id) { if (obj && obj[id]) out[id] = obj[id]; }); return out; }
 function addDays_(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-function cardIdsBySet_() {
-  if (_cache._cardIds) return _cache._cardIds;
-  var m = {}; rows_('Cards').forEach(function (c) { (m[c.setId] = m[c.setId] || []).push(c.cardId); });
-  return (_cache._cardIds = m);
-}
+// card ids for the given sets only
+function cardIdsBySet_(setIds) { var m = {}; (setIds || []).forEach(function (sid) { m[sid] = cardIdsOf_(sid); }); return m; }
 // How many cards of one set would go in today's list (due + missed + new), at most REVIEW_MAX.
-function dueCount_(pd, cardIds, today) {
-  var sr = pd.sr || {}, n = 0;
-  cardIds.forEach(function (id) { if (!sr[id] || sr[id].due <= today) n++; });
-  return Math.min(REVIEW_MAX, n);
+function dueCount_(pd, count, today) {
+  var sr = pd.sr || {}, later = 0;
+  Object.keys(sr).forEach(function (id) { if (sr[id].due > today) later++; });
+  return Math.max(0, Math.min(REVIEW_MAX, count - later));
 }
 function streakRow_(email) { return rows_('Streaks').filter(function (r) { return r.email === email; })[0]; }
 // Streak = days in a row (ending today, or yesterday if today's goal is not done yet) with DAILY_GOAL cards.
@@ -525,9 +604,9 @@ function getReview(classId) {
   var sets = openSetsIn_(m, classId), byId = {};
   sets.forEach(function (s) { byId[s.setId] = s; });
   var prog = {};
-  rows_('Progress').forEach(function (p) { if (p.email === m.email && byId[p.setId]) prog[p.setId] = parse_(p.data); });
+  myProgress_(m.email).forEach(function (p) { if (byId[p.setId]) prog[p.setId] = parse_(p.data); });
   var cardsBySet = {};
-  rows_('Cards').forEach(function (c) { if (byId[c.setId]) (cardsBySet[c.setId] = cardsBySet[c.setId] || []).push(c); });
+  sets.forEach(function (s) { var cs = cardsOf_(s.setId); if (cs.length) cardsBySet[s.setId] = cs; });
   var pool = [];
   Object.keys(cardsBySet).forEach(function (sid) {
     var pd = prog[sid] || {}, sr = pd.sr || {}, miss = pd.miss || {};
@@ -560,9 +639,9 @@ function saveReview(classId, results) {
     var ok = {}; openSetsIn_(m, classId).forEach(function (s) { ok[s.setId] = 1; });
     var bySet = {};
     results.forEach(function (r) { if (ok[r.setId]) (bySet[r.setId] = bySet[r.setId] || []).push(r); });
-    var ids = cardIdsBySet_(), counted = 0;
+    var ids = cardIdsBySet_(Object.keys(bySet)), counted = 0;
     Object.keys(bySet).forEach(function (sid) {
-      var row = rows_('Progress').filter(function (r) { return r.email === m.email && r.setId === sid; })[0];
+      var row = myProgressRow_(m.email, sid);
       var pd = row ? parse_(row.data) : {}, sr = pd.sr || {}, delta = {};
       bySet[sid].forEach(function (r) {
         if ((ids[sid] || []).indexOf(r.cardId) < 0) return;
@@ -825,7 +904,7 @@ function classReport(classId) {
         x.byPeriod[period[st.email]] = (x.byPeriod[period[st.email]] || 0) + (Number(miss[id]) || 0);
       });
     });
-    var cards = {}; rows_('Cards').forEach(function (c) { if (c.setId === s.setId) cards[c.cardId] = c; });
+    var cards = {}; cardsOf_(s.setId).forEach(function (c) { cards[c.cardId] = c; });
     hard[s.setId] = Object.keys(tally).filter(function (id) { return cards[id]; })
       .sort(function (a, b) { return tally[b].total - tally[a].total; }).slice(0, 25)
       .map(function (id) { return { cardId: id, term: cards[id].term, definition: cards[id].definition, total: tally[id].total, students: tally[id].students, byPeriod: tally[id].byPeriod }; });
@@ -877,10 +956,10 @@ function saveSet(s) {
       if (keep.length !== all.length || want.length) rewrite_('Assign', keep);
     }
     // Cards: keep every other set's cards, put this set's new list at the end.
-    var others = rows_('Cards').filter(function (c) { return c.setId !== setId; });
-    rewrite_('Cards', others.concat(cards.map(function (c, i) {
+    // Cards: remove only this set's old rows, add its new list at the end (fast even with 20,000 cards).
+    replaceSetCards_(setId, cards.map(function (c, i) {
       return { setId: setId, cardId: c.cardId, order: i + 1, term: c.term, definition: c.definition, imageId: c.imageId, quiz: c.quiz, es: c.es, vi: c.vi };
-    })));
+    }));
     // Pictures: new uploads get this set's id; pictures no card uses any more are removed.
     var used = {};
     cards.forEach(function (c) { if (c.imageId) used[c.imageId] = 1; });
@@ -902,7 +981,7 @@ function duplicateSet(setId) {
     add_('Sets', { setId: newSet, title: (set.title + ' (copy)').slice(0, 120), description: set.description, termLang: set.termLang, defLang: set.defLang, tags: set.tags,
       updated: now_(), archived: '', folder: set.folder });
     // the copy shares the same pictures (a picture is only removed when no card uses it)
-    var cards = rows_('Cards').filter(function (c) { return c.setId === setId; }).map(function (c) {
+    var cards = cardsOf_(setId).map(function (c) {
       return { setId: newSet, cardId: newId_(), order: c.order, term: c.term, definition: c.definition, imageId: c.imageId, quiz: c.quiz, es: c.es, vi: c.vi };
     });
     append_('Cards', cards);
@@ -927,7 +1006,7 @@ function deleteSet(setId) {
     if (!row || !row.archived) throw new Error('Archive the set before deleting it.');
     var not = function (r) { return r.setId !== setId; };
     rewrite_('Sets', rows_('Sets').filter(not));
-    rewrite_('Cards', rows_('Cards').filter(not));
+    replaceSetCards_(setId, []);
     cleanImages_();
     rewrite_('Assign', rows_('Assign').filter(not));
     rewrite_('Progress', rows_('Progress').filter(not));
@@ -1041,6 +1120,7 @@ function setAutoReports(on) {
   needTeacher_();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'hourlyCheck') ScriptApp.deleteTrigger(t); });
   if (on) ScriptApp.newTrigger('hourlyCheck').timeBased().everyHours(1).create();
+  try { CacheService.getScriptCache().remove('autoRep'); } catch (e) {}
   return teacherData_();
 }
 
@@ -1179,7 +1259,7 @@ function liveStart(classId, o) {
   var cls = rows_('Classes').filter(function (c) { return c.classId === classId; })[0];
   var set = rows_('Sets').filter(function (s) { return s.setId === o.setId; })[0];
   if (!cls || !set) throw new Error('Please pick a class and a study set.');
-  var cards = rows_('Cards').filter(function (c) { return c.setId === o.setId; });
+  var cards = cardsOf_(o.setId);
   var quiz = cards.filter(function (c) { return c.quiz; });
   if (o.pool === 'quiz' && quiz.length >= 4) cards = quiz;
   var pool = cards.map(function (c) { return { id: c.cardId, t: c.term, d: c.definition }; });
@@ -1375,11 +1455,11 @@ function liveSavePlayers_(g) {
   });
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, 9).setNumberFormat('@').setValues(rows);
   // missed cards
-  var cardIds = rows_('Cards').filter(function (c) { return c.setId === g.setId; }).map(function (c) { return c.cardId; });
+  var cardIds = cardIdsOf_(g.setId);
   emails.forEach(function (e) {
     if (!stats[e].missed.length) return;
     var delta = {}; stats[e].missed.forEach(function (id) { delta[id] = (delta[id] || 0) + 1; });
-    var row = rows_('Progress').filter(function (r) { return r.email === e && r.setId === g.setId; })[0];
+    var row = myProgressRow_(e, g.setId);
     var d = row ? parse_(row.data) : {};
     d.miss = addMiss_(d.miss, delta, cardIds);
     if (row) { row.data = JSON.stringify(d); row.updated = now_(); update_('Progress', row); }
