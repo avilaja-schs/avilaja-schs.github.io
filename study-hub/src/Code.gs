@@ -76,7 +76,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 12;
+var VERSION = 13;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -85,12 +85,16 @@ var TABS = {
   '_Settings': ['key', 'value'],
   'Classes':   ['classId', 'name', 'code', 'created', 'archived', 'periods'],
   'Members':   ['classId', 'email', 'name', 'joined', 'period'],
-  'Sets':      ['setId', 'title', 'description', 'termLang', 'defLang', 'updated', 'archived', 'folder'],
+  'Sets':      ['setId', 'title', 'description', 'termLang', 'defLang', 'updated', 'archived', 'folder', 'tags'],
   'Cards':     ['setId', 'cardId', 'order', 'term', 'definition', 'imageId', 'quiz', 'es', 'vi'],
-  'Assign':    ['classId', 'setId', 'assigned', 'opens', 'closes', 'report', 'reported'],
+  'Assign':    ['classId', 'setId', 'assigned', 'opens', 'closes', 'report', 'reported', 'hidden'],
   'Progress':  ['email', 'setId', 'updated', 'mastered', 'total', 'matchBest', 'testBest', 'prepPassed', 'data'],
-  'Images':    ['imageId', 'setId', 'created', 'data']
+  'Images':    ['imageId', 'setId', 'created', 'data'],
+  'Streaks':   ['email', 'days', 'best']   // days = {"2027-01-12": 23, ...} cards practiced per day
 };
+var DAILY_GOAL = 20;          // cards a day for the streak (fixed, Jaime's choice)
+var REVIEW_MAX = 20;          // cards in one "Review today" list
+var REVIEW_GAPS = [1, 2, 4, 7, 14, 30];   // days until a card comes back, by box 1..6
 
 var MAX_CARDS = 500;          // per set
 var MAX_TEXT = 2000;          // characters per term / definition
@@ -162,12 +166,12 @@ function add_(name, o) {
   var sh = tab_(name), head = TABS[name];
   var r = sh.getLastRow() + 1;
   sh.getRange(r, 1, 1, head.length).setNumberFormat('@').setValues([toArr_(name, o)]);
-  delete _cache[name];
+  delete _cache[name]; if (name === 'Cards') delete _cache._cardIds;
 }
 
 function update_(name, o) {
   tab_(name).getRange(o._row, 1, 1, TABS[name].length).setNumberFormat('@').setValues([toArr_(name, o)]);
-  delete _cache[name];
+  delete _cache[name]; if (name === 'Cards') delete _cache._cardIds;
 }
 
 // Replace ALL data rows of a tab with a new list (one fast write instead of many small ones).
@@ -179,7 +183,7 @@ function rewrite_(name, objs) {
     sh.getRange(2, 1, objs.length, head.length).setNumberFormat('@')
       .setValues(objs.map(function (o) { return toArr_(name, o); }));
   }
-  delete _cache[name];
+  delete _cache[name]; if (name === 'Cards') delete _cache._cardIds;
 }
 
 // Add many rows at the end of a tab in one write (does not read the tab first).
@@ -188,7 +192,7 @@ function append_(name, objs) {
   var sh = tab_(name), head = TABS[name];
   sh.getRange(sh.getLastRow() + 1, 1, objs.length, head.length).setNumberFormat('@')
     .setValues(objs.map(function (o) { return toArr_(name, o); }));
-  delete _cache[name];
+  delete _cache[name]; if (name === 'Cards') delete _cache._cardIds;
 }
 
 // Pictures can be shared by several sets (copies, imports). The Images tab can hold many
@@ -315,17 +319,21 @@ function studentData_(email, previewClassId) {
   var prog = {};
   if (!previewClassId) rows_('Progress').forEach(function (p) { if (p.email === email) prog[p.setId] = p; });
   var assign = rows_('Assign'), now = nowLocal_(), pauses = pauses_();
+  var today = nowLocal_().slice(0, 10);
   return {
     name: mine.length ? mine[mine.length - 1].name : '',
+    streak: previewClassId || !streakRow_(email) ? streakInfo_({}, today) : streakInfo_(parse_(streakRow_(email).days), today, streakRow_(email).best),
     classes: classes.map(function (c) {
       var until = pausedUntil_(c.classId, pauses);
       var me = mine.filter(function (r) { return r.classId === c.classId; })[0] || {};
       return {
         classId: c.classId, name: c.name, pausedUntil: until, period: me.period || '', periods: periodsOf_(c),
-        sets: until ? [] : assign.filter(function (a) { return a.classId === c.classId && sets[a.setId] && assignState_(a, now) !== 'closed'; })
+        sets: until ? [] : assign.filter(function (a) { return a.classId === c.classId && sets[a.setId] && !a.hidden && assignState_(a, now) !== 'closed'; })
           .map(function (a) {
             var s = sets[a.setId], sum = summary_(prog[a.setId]);
+            var pd = prog[a.setId] ? parse_(prog[a.setId].data) : {};
             return { setId: s.setId, title: s.title, description: s.description, folder: s.folder || '', count: counts[s.setId] || 0,
+              due: assignState_(a, now) === 'open' ? dueCount_(pd, cardIdsBySet_()[s.setId] || [], today) : 0,
               state: assignState_(a, now), opens: a.opens, closes: a.closes,
               missed: prog[a.setId] ? Object.keys(parse_(prog[a.setId].data).miss || {}).length : 0,
               mastered: sum.mastered, matchBest: sum.matchBest, testBest: sum.testBest, prepPassed: sum.prepPassed };
@@ -349,17 +357,17 @@ function teacherData_() {
   var auto = false;
   try { auto = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'hourlyCheck'; }); } catch (e) {}
   return {
-    now: nowLocal_(), autoReports: auto, pauses: pauses_(), folders: allFolders_(), hiddenClasses: hiddenClasses_(),
+    now: nowLocal_(), autoReports: auto, pauses: pauses_(), folders: allFolders_(), hiddenClasses: hiddenClasses_(), tags: savedTags_(),
     classes: rows_('Classes').map(function (c) {
       return { classId: c.classId, name: c.name, code: c.code, archived: !!c.archived, periods: c.periods || '',
         students: members.filter(function (m) { return m.classId === c.classId; }).length };
     }),
     sets: rows_('Sets').map(function (s) {
       return { setId: s.setId, title: s.title, description: s.description, termLang: s.termLang || 'en', folder: s.folder || '',
-        defLang: s.defLang || 'en', updated: s.updated, archived: !!s.archived, count: counts[s.setId] || 0, quiz: quiz[s.setId] || 0 };
+        defLang: s.defLang || 'en', updated: s.updated, archived: !!s.archived, count: counts[s.setId] || 0, quiz: quiz[s.setId] || 0, tags: s.tags || '' };
     }),
     assign: rows_('Assign').map(function (a) {
-      return { classId: a.classId, setId: a.setId, opens: a.opens, closes: a.closes, report: a.report, reported: a.reported };
+      return { classId: a.classId, setId: a.setId, opens: a.opens, closes: a.closes, report: a.report, reported: a.reported, hidden: !!a.hidden };
     })
   };
 }
@@ -375,7 +383,7 @@ function canSee_(m, setId) {
   var pauses = pauses_(), now = nowLocal_();
   var live = rows_('Classes').filter(function (c) { return ids.indexOf(c.classId) >= 0 && !c.archived && !pausedUntil_(c.classId, pauses); })
     .map(function (c) { return c.classId; });
-  return rows_('Assign').some(function (a) { return a.setId === setId && live.indexOf(a.classId) >= 0 && assignState_(a, now) === 'open'; });
+  return rows_('Assign').some(function (a) { return a.setId === setId && !a.hidden && live.indexOf(a.classId) >= 0 && assignState_(a, now) === 'open'; });
 }
 
 // Pictures for one set, WITHOUT reading every picture in the Sheet (that tab can hold
@@ -451,8 +459,11 @@ function saveProgress(setId, data) {
       testBest: tb.length ? Math.max.apply(null, tb) : '',
       prepPassed: !!(old.prepPassed || data.prepPassed),
       prepDate: old.prepDate || (data.prepPassed ? now_() : ''),
-      miss: addMiss_(old.miss, data.missDelta, cardIds)
+      miss: addMiss_(old.miss, data.missDelta, cardIds),
+      sr: keepCards_(old.sr, cardIds)    // "Review today" schedule (changed only by saveReview)
     };
+    var done = Math.max(0, Math.min(500, Math.round(Number(data.doneDelta) || 0)));
+    if (done) addPractice_(m.email, done);
     var mastered = cardIds.filter(function (id) { return learn[id] === 2; }).length;
     var rec = {
       email: m.email, setId: setId, updated: now_(), mastered: mastered, total: cardIds.length,
@@ -461,6 +472,113 @@ function saveProgress(setId, data) {
     };
     if (row) { rec._row = row._row; update_('Progress', rec); } else add_('Progress', rec);
     return merged;
+  });
+}
+
+/* ================================================================
+ * REVIEW TODAY + STREAKS
+ * Each card a student reviews goes into a "box". Right = next box (comes back later:
+ * 1, 2, 4, 7, 14, 30 days). Wrong = box 1 (comes back tomorrow). One daily list mixes
+ * due cards from all open sets in a class: due first, then missed, then new cards.
+ * ================================================================ */
+function keepCards_(obj, cardIds) { var out = {}; (cardIds || []).forEach(function (id) { if (obj && obj[id]) out[id] = obj[id]; }); return out; }
+function addDays_(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function cardIdsBySet_() {
+  if (_cache._cardIds) return _cache._cardIds;
+  var m = {}; rows_('Cards').forEach(function (c) { (m[c.setId] = m[c.setId] || []).push(c.cardId); });
+  return (_cache._cardIds = m);
+}
+// How many cards of one set would go in today's list (due + missed + new), at most REVIEW_MAX.
+function dueCount_(pd, cardIds, today) {
+  var sr = pd.sr || {}, n = 0;
+  cardIds.forEach(function (id) { if (!sr[id] || sr[id].due <= today) n++; });
+  return Math.min(REVIEW_MAX, n);
+}
+function streakRow_(email) { return rows_('Streaks').filter(function (r) { return r.email === email; })[0]; }
+// Streak = days in a row (ending today, or yesterday if today's goal is not done yet) with DAILY_GOAL cards.
+function streakInfo_(days, today, best) {
+  var n = 0, d = (days[today] || 0) >= DAILY_GOAL ? today : addDays_(today, -1);
+  while ((days[d] || 0) >= DAILY_GOAL && n < 400) { n++; d = addDays_(d, -1); }
+  return { today: days[today] || 0, goal: DAILY_GOAL, streak: n, best: Math.max(n, Number(best) || 0) };
+}
+// Count cards practiced today (call inside locked_).
+function addPractice_(email, n) {
+  var today = nowLocal_().slice(0, 10), row = streakRow_(email), days = row ? parse_(row.days) : {};
+  days[today] = (days[today] || 0) + n;
+  var keep = {}; Object.keys(days).sort().slice(-60).forEach(function (k) { keep[k] = days[k]; });
+  var info = streakInfo_(keep, today, row ? row.best : 0);
+  var rec = { email: email, days: JSON.stringify(keep), best: info.best };
+  if (row) { rec._row = row._row; update_('Streaks', rec); } else add_('Streaks', rec);
+  return info;
+}
+function openSetsIn_(m, classId) {
+  if (!rows_('Members').some(function (r) { return r.email === m.email && r.classId === classId; })) throw new Error('You are not in this class.');
+  var c = rows_('Classes').filter(function (x) { return x.classId === classId && !x.archived; })[0];
+  if (!c || pausedUntil_(classId, pauses_())) return [];
+  var now = nowLocal_(), live = {};
+  rows_('Sets').forEach(function (s) { if (!s.archived) live[s.setId] = s; });
+  return rows_('Assign').filter(function (a) { return a.classId === classId && live[a.setId] && !a.hidden && assignState_(a, now) === 'open'; })
+    .map(function (a) { return live[a.setId]; });
+}
+function getReview(classId) {
+  var m = needUser_(), today = nowLocal_().slice(0, 10);
+  var sets = openSetsIn_(m, classId), byId = {};
+  sets.forEach(function (s) { byId[s.setId] = s; });
+  var prog = {};
+  rows_('Progress').forEach(function (p) { if (p.email === m.email && byId[p.setId]) prog[p.setId] = parse_(p.data); });
+  var cardsBySet = {};
+  rows_('Cards').forEach(function (c) { if (byId[c.setId]) (cardsBySet[c.setId] = cardsBySet[c.setId] || []).push(c); });
+  var pool = [];
+  Object.keys(cardsBySet).forEach(function (sid) {
+    var pd = prog[sid] || {}, sr = pd.sr || {}, miss = pd.miss || {};
+    cardsBySet[sid].forEach(function (c) {
+      var r = sr[c.cardId];
+      if (r && r.due > today) return;                        // not due yet
+      var pri = r ? 0 : miss[c.cardId] ? 1 : 2;               // due, then missed, then new
+      pool.push({ c: c, pri: pri, key: r ? r.due : '', rnd: Math.random() });
+    });
+  });
+  pool.sort(function (a, b) { return a.pri - b.pri || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0) || a.rnd - b.rnd; });
+  var pick = pool.slice(0, REVIEW_MAX);
+  var cards = pick.map(function (x) {
+    var c = x.c, same = cardsBySet[c.setId].filter(function (o) { return o.cardId !== c.cardId && o.definition !== c.definition; });
+    if (same.length < 3) Object.keys(cardsBySet).forEach(function (sid) { if (sid !== c.setId) same = same.concat(cardsBySet[sid].filter(function (o) { return o.definition !== c.definition; }).slice(0, 6)); });
+    var wrong = [];
+    while (same.length && wrong.length < 3) { var k = Math.floor(Math.random() * same.length); if (wrong.indexOf(same[k].definition) < 0) wrong.push(same[k].definition); same.splice(k, 1); }
+    return { setId: c.setId, setTitle: byId[c.setId].title, cardId: c.cardId, term: c.term, definition: c.definition, imageId: c.imageId, es: c.es || '', vi: c.vi || '',
+      termLang: byId[c.setId].termLang || 'en', defLang: byId[c.setId].defLang || 'en', wrong: wrong, isNew: x.pri === 2 };
+  });
+  var row = streakRow_(m.email);
+  return { cards: cards, images: imagesFor_(cards.map(function (c) { return c.imageId; }).filter(String)),
+    streak: streakInfo_(row ? parse_(row.days) : {}, today, row ? row.best : 0) };
+}
+// results: [{setId, cardId, ok}]
+function saveReview(classId, results) {
+  var m = needUser_(), today = nowLocal_().slice(0, 10);
+  results = (results || []).slice(0, 60);
+  return locked_(function () {
+    var ok = {}; openSetsIn_(m, classId).forEach(function (s) { ok[s.setId] = 1; });
+    var bySet = {};
+    results.forEach(function (r) { if (ok[r.setId]) (bySet[r.setId] = bySet[r.setId] || []).push(r); });
+    var ids = cardIdsBySet_(), counted = 0;
+    Object.keys(bySet).forEach(function (sid) {
+      var row = rows_('Progress').filter(function (r) { return r.email === m.email && r.setId === sid; })[0];
+      var pd = row ? parse_(row.data) : {}, sr = pd.sr || {}, delta = {};
+      bySet[sid].forEach(function (r) {
+        if ((ids[sid] || []).indexOf(r.cardId) < 0) return;
+        var box = sr[r.cardId] ? Number(sr[r.cardId].box) || 1 : 0;
+        box = r.ok ? Math.min(REVIEW_GAPS.length, box + 1) : 1;
+        sr[r.cardId] = { box: box, due: addDays_(today, r.ok ? REVIEW_GAPS[box - 1] : 1) };
+        delta[r.cardId] = (delta[r.cardId] || 0) + (r.ok ? -1 : 1);
+        counted++;
+      });
+      pd.sr = keepCards_(sr, ids[sid]); pd.miss = addMiss_(pd.miss, delta, ids[sid] || []);
+      var learn = pd.learn || {}, mastered = (ids[sid] || []).filter(function (id) { return Number(learn[id]) === 2; }).length;
+      var rec = row || { email: m.email, setId: sid, matchBest: '', testBest: '', prepPassed: '' };
+      rec.updated = now_(); rec.mastered = mastered; rec.total = (ids[sid] || []).length; rec.data = JSON.stringify(pd);
+      if (row) update_('Progress', rec); else add_('Progress', rec);
+    });
+    return { streak: counted ? addPractice_(m.email, counted) : streakInfo_({}, today) };
   });
 }
 
@@ -650,6 +768,31 @@ function moveSetFolder(setId, from, to) {
   return teacherData_();
 }
 // "+ New folder" button in the set editor
+// Tags (flags like "Marine Bio", "Bio", "Other") help the teacher find sets. Not shown to students.
+function savedTags_() { var v = setting_('tags'); if (!v) return ['Marine Bio', 'Bio', 'Other']; try { return folderList_(JSON.parse(v)); } catch (e) { return folderList_(v); } }
+function saveTags_(list) {
+  var row = rows_('_Settings').filter(function (x) { return x.key === 'tags'; })[0];
+  var v = JSON.stringify(folderList_(list));
+  if (row) { if (row.value !== v) { row.value = v; update_('_Settings', row); } } else add_('_Settings', { key: 'tags', value: v });
+}
+function addTag(name) {
+  needTeacher_();
+  name = String(name || '').replace(/,/g, ' ').trim().slice(0, 40);
+  if (!name) throw new Error('Please type a tag name.');
+  locked_(function () { saveTags_(savedTags_().concat([name])); });
+  return teacherData_();
+}
+// Keep a set in a class but hide it from students until the teacher shows it again.
+function setAssignHidden(classId, setId, hidden) {
+  needTeacher_();
+  locked_(function () {
+    var row = rows_('Assign').filter(function (a) { return a.classId === classId && a.setId === setId; })[0];
+    if (!row) throw new Error('Give the set to this class first.');
+    row.hidden = hidden ? '1' : ''; update_('Assign', row);
+  });
+  return teacherData_();
+}
+
 function addFolder(name) {
   needTeacher_();
   name = String(name || '').replace(/,/g, ' ').trim().slice(0, 60);
@@ -718,8 +861,10 @@ function saveSet(s) {
     var rec = { setId: setId, title: title, description: clip_(s.description, 500),
       termLang: /^(en|es|vi)$/.test(s.termLang) ? s.termLang : 'en',
       defLang: /^(en|es|vi)$/.test(s.defLang) ? s.defLang : 'en',
-      updated: now_(), archived: row ? row.archived : '', folder: folderList_(s.folders || s.folder).join(', ') };
+      updated: now_(), archived: row ? row.archived : '', folder: folderList_(s.folders || s.folder).join(', '),
+      tags: Array.isArray(s.tags) ? folderList_(s.tags).join(', ') : (row ? row.tags : '') };
     if (row) { rec._row = row._row; update_('Sets', rec); } else add_('Sets', rec);
+    if (rec.tags) saveTags_(savedTags_().concat(folderList_(rec.tags)));
     saveFolders_(savedFolders_().concat(folderList_(rec.folder))); // remember new folder names
     // Classes that get this set (class buttons in the editor). Kept classes keep their dates.
     if (Array.isArray(s.classIds)) {
@@ -754,7 +899,7 @@ function duplicateSet(setId) {
     var set = rows_('Sets').filter(function (x) { return x.setId === setId; })[0];
     if (!set) throw new Error('Set not found.');
     var newSet = newId_();
-    add_('Sets', { setId: newSet, title: (set.title + ' (copy)').slice(0, 120), description: set.description, termLang: set.termLang, defLang: set.defLang,
+    add_('Sets', { setId: newSet, title: (set.title + ' (copy)').slice(0, 120), description: set.description, termLang: set.termLang, defLang: set.defLang, tags: set.tags,
       updated: now_(), archived: '', folder: set.folder });
     // the copy shares the same pictures (a picture is only removed when no card uses it)
     var cards = rows_('Cards').filter(function (c) { return c.setId === setId; }).map(function (c) {

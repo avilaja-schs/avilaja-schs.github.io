@@ -12,7 +12,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errors.push(m.text()); });
   await page.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   await page.goto(URL + '#as=teacher'); await page.evaluate(() => window.__demoReset()); await page.reload(); await page.waitForSelector('.side');
-  ok(/version 12 · server v12 match/.test(await page.locator('#foot').innerText()), 'footer version 12 match ✓');
+  ok(/version 13 · server v13 match/.test(await page.locator('#foot').innerText()), 'footer version 12 match ✓');
   const folderOf = (title) => page.evaluate((t) => { window.__demoSync(); return window.__demoDB().sheets.Sets.slice(1).find(r => r[1] === t)[7]; }, title);
   await page.click('[data-act=tTab][data-v=sets]');
   // drag Cell parts (Biology) onto the Marine Biology folder box
