@@ -14,7 +14,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
     await p.goto(URL + '#as=' + who); await p.waitForSelector('main:not(:has-text("Loading"))'); return p; };
   const T = await open('teacher');
   await T.evaluate(() => window.__demoReset()); await T.reload(); await T.waitForSelector('.side');
-  ok(/version 11 · server v11 match/.test(await T.locator('#foot').innerText()), 'footer version 11 match ✓');
+  ok(/version 12 · server v12 match/.test(await T.locator('#foot').innerText()), 'footer version 12 match ✓');
   const db = () => T.evaluate(() => { window.__demoSync(); return window.__demoDB(); });
   ok((await T.locator('.side [data-act=openClass]').allInnerTexts()).map(t => t.replace(/\s*\d+$/, '')).join('|') === 'Marine Biology|Biology', 'left side lists the classes');
   ok((await T.locator('.side [data-act=sideFolder]').count()) === 4, 'left side lists folders: All sets, Biology, Marine Biology, QL');

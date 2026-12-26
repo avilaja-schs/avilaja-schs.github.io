@@ -76,7 +76,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 11;
+var VERSION = 12;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -303,15 +303,17 @@ function assignState_(a, now) {
 }
 
 // What a student sees: their classes and the sets assigned to each.
-function studentData_(email) {
-  var mine = rows_('Members').filter(function (r) { return r.email === email; });
+// previewClassId (teacher only): what a brand-new student in that class would see.
+function studentData_(email, previewClassId) {
+  var mine = previewClassId ? [{ classId: previewClassId, name: 'Student preview', period: '' }]
+    : rows_('Members').filter(function (r) { return r.email === email; });
   var ids = mine.map(function (r) { return r.classId; });
   var classes = rows_('Classes').filter(function (c) { return ids.indexOf(c.classId) >= 0 && !c.archived; });
   var sets = {};
   rows_('Sets').forEach(function (s) { if (!s.archived) sets[s.setId] = s; });
   var counts = cardCounts_();
   var prog = {};
-  rows_('Progress').forEach(function (p) { if (p.email === email) prog[p.setId] = p; });
+  if (!previewClassId) rows_('Progress').forEach(function (p) { if (p.email === email) prog[p.setId] = p; });
   var assign = rows_('Assign'), now = nowLocal_(), pauses = pauses_();
   return {
     name: mine.length ? mine[mine.length - 1].name : '',
@@ -331,6 +333,13 @@ function studentData_(email) {
       };
     })
   };
+}
+
+// Teacher's "Preview as student" button: the student home for one class. Nothing is saved.
+function previewClass(classId) {
+  needTeacher_();
+  if (!rows_('Classes').some(function (c) { return c.classId === classId; })) throw new Error('Class not found.');
+  return studentData_('', classId);
 }
 
 // What the teacher sees on the dashboard.
@@ -541,6 +550,32 @@ function setClassArchived(classId, archived) {
     var row = rows_('Classes').filter(function (x) { return x.classId === classId; })[0];
     if (row) { row.archived = archived ? '1' : ''; update_('Classes', row); }
   });
+  return teacherData_();
+}
+
+// Delete a class for good (the page asks "Are you sure?" first).
+// Removes: the class, its student list and which sets are given to it.
+// NEVER removes study sets, cards, pictures or students' saved progress (progress belongs to
+// student + set, so it comes back if the set is given to another class).
+function deleteClass(classId) {
+  needTeacher_();
+  var found = false;
+  locked_(function () {
+    var not = function (r) { return r.classId !== classId; };
+    var classes = rows_('Classes');
+    found = classes.some(function (c) { return c.classId === classId; });
+    if (!found) return;
+    var setsBefore = rows_('Sets').length;
+    rewrite_('Classes', classes.filter(not));
+    rewrite_('Members', rows_('Members').filter(not));
+    rewrite_('Assign', rows_('Assign').filter(not));
+    var list = hiddenClasses_().filter(function (x) { return x !== classId; });
+    var row = rows_('_Settings').filter(function (x) { return x.key === 'hiddenClasses'; })[0];
+    if (row) { row.value = JSON.stringify(list); update_('_Settings', row); }
+    if (rows_('Sets').length !== setsBefore) throw new Error('Stopped: sets changed while deleting the class.');
+  });
+  if (!found) throw new Error('Class not found.');
+  if (pauses_()[classId]) savePauses_(function (p) { delete p[classId]; });
   return teacherData_();
 }
 

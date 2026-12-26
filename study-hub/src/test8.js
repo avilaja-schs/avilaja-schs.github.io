@@ -12,7 +12,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errors.push(m.text()); });
   await page.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   await page.goto(URL + '#as=teacher'); await page.evaluate(() => window.__demoReset()); await page.reload(); await page.waitForSelector('.side');
-  ok(/version 11 · server v11 match/.test(await page.locator('#foot').innerText()), 'footer version 11 match ✓');
+  ok(/version 12 · server v12 match/.test(await page.locator('#foot').innerText()), 'footer version 12 match ✓');
   const folderOf = (title) => page.evaluate((t) => { window.__demoSync(); return window.__demoDB().sheets.Sets.slice(1).find(r => r[1] === t)[7]; }, title);
   await page.click('[data-act=tTab][data-v=sets]');
   // drag Cell parts (Biology) onto the Marine Biology folder box
@@ -36,13 +36,13 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
 
   // editor
   await page.locator('.set-row:has-text("Kelp") >> nth=0 >> text=Edit').click(); await page.waitForSelector('.ed-card');
-  const terms = () => page.locator('[data-ed=term]').evaluateAll(els => els.map(e => e.value));
+  const terms = () => page.locator('[data-rich=term]').evaluateAll(els => els.map(e => e.innerText));
   ok((await page.locator('.ed-insert').count()) === 11, '+ buttons: before, between and after the 10 cards (11)');
   await page.click('.ed-insert [data-i="3"]');
   let t = await terms();
   ok(t.length === 11 && t[3] === '' && t[2] === 'Blade' && t[4] === 'Pneumatocyst', '+ between cards 3 and 4 adds a blank card there');
-  ok(await page.evaluate(() => document.activeElement.getAttribute('data-ed') === 'term' && document.activeElement.getAttribute('data-i') === '3'), 'cursor goes into the new card');
-  await page.fill('[data-ed=term][data-i="3"]', 'Kelp forest'); await page.fill('[data-ed=definition][data-i="3"]', 'An underwater forest of large brown algae.');
+  ok(await page.evaluate(() => document.activeElement.getAttribute('data-rich') === 'term' && document.activeElement.getAttribute('data-i') === '3'), 'cursor goes into the new card');
+  await page.fill('[data-rich=term][data-i="3"]', 'Kelp forest'); await page.fill('[data-rich=definition][data-i="3"]', 'An underwater forest of large brown algae.');
   await page.click('[data-act=edEnd][data-i="10"][data-v=top]');
   t = await terms(); ok(t[0] === 'Upwelling', '⤒ moves the last card to the top');
   await page.click('[data-act=edEnd][data-i="0"][data-v=bottom]');
@@ -59,8 +59,8 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   ok(t.indexOf('Holdfast') === 3 && t[0] === 'Stipe', 'drag a card by ⠿: Holdfast moved from 1st to 4th (' + t.slice(0, 5).join(', ') + ')');
   // typing still works (not hijacked by dragging)
   await page.setViewportSize({ width: 1366, height: 900 });
-  await page.fill('[data-ed=definition][data-i="0"]', 'The stem-like part that holds up the blades.');
-  ok((await page.inputValue('[data-ed=definition][data-i="0"]')).startsWith('The stem-like'), 'typing in a card still works');
+  await page.fill('[data-rich=definition][data-i="0"]', 'The stem-like part that holds up the blades.');
+  ok((await page.innerText('[data-rich=definition][data-i="0"]')).startsWith('The stem-like'), 'typing in a card still works');
   await page.click('text=💾 Save set'); await page.waitForSelector('#toast:has-text("Saved")');
   const order = await page.evaluate(() => { window.__demoSync(); const d = window.__demoDB(); const id = d.sheets.Sets.slice(1).find(r => r[1] === 'Kelp forest vocabulary')[0];
     return d.sheets.Cards.slice(1).filter(r => r[0] === id).sort((a, b) => a[2] - b[2]).map(r => r[3]); });

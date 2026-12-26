@@ -19,7 +19,7 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   const call = (fn, ...args) => page.evaluate(([fn, args]) => new Promise(r => google.script.run.withSuccessHandler(x => r({ ok: x })).withFailureHandler(e => r({ err: e.message }))[fn](...args)), [fn, args]);
 
   await page.goto(URL); await page.evaluate(() => window.__demoReset()); await go('teacher');
-  ok(/version 11 · server v11 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 11 match ✓');
+  ok(/version 12 · server v12 match ✓/.test(await page.locator('#foot').innerText()), 'footer shows version 12 match ✓');
 
   // ---- folders ----
   await page.click('[data-act=tTab][data-v=sets]');
@@ -35,7 +35,7 @@ function day(n, t) { const d = new Date(Date.now() + n * 86400000), z = x => Str
   ok(await page.locator('[data-act=edFolder][data-v="Marine Biology"][aria-pressed=true]').isVisible(), '"+ New folder" adds "Tide pools" and ticks it (set is in 2 folders)');
   await page.click('[data-act=edClass][data-v]:has-text("Marine Biology")');
   const rows = [['Ochre sea star', 'Pisaster ochraceus'], ['Giant green anemone', 'Anthopleura xanthogrammica'], ['Black turban snail', 'Tegula funebralis']];
-  for (let i = 0; i < 3; i++) { await page.fill(`[data-ed=term][data-i="${i}"]`, rows[i][0]); await page.fill(`[data-ed=definition][data-i="${i}"]`, rows[i][1]); }
+  for (let i = 0; i < 3; i++) { await page.fill(`[data-rich=term][data-i="${i}"]`, rows[i][0]); await page.fill(`[data-rich=definition][data-i="${i}"]`, rows[i][1]); }
   await page.check('[data-ed=quiz][data-i="0"]'); await page.check('[data-ed=quiz][data-i="2"]');
   ok((await page.locator('#edQuizN').innerText()) === '2 of 3', 'quiz tick counter: 2 of 3');
   await page.click('text=💾 Save set');

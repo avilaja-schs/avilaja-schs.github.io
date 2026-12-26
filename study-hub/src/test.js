@@ -46,7 +46,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   ok((await page.locator('table.report td:has-text("🏆")').count()) === 1, 'Maria shows TEST PREP trophy');
   ok(/^[A-HJKMNP-Z2-9]{6}$/.test((await page.locator('.code-show').innerText()).trim()), 'class code is 6 easy characters');
   await page.click('text=Show code on projector'); ok(await page.locator('.projector .code-show').isVisible(), 'projector code pop-up'); await page.click('.projector >> text=Close');
-  await page.check('label.choice:has-text("Cell parts") input'); await page.waitForTimeout(700);
+  await page.check('.assign-box:has-text("Cell parts") [data-act=assign]'); await page.waitForTimeout(700);
   await page.waitForSelector('table.report th:has-text("Cell parts")');
   ok(true, 'assigned Cell parts to Period 2 (report column appears)');
 
@@ -71,10 +71,10 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   const imgLen = await page.evaluate(() => window.__demoDB().sheets.Images.slice(1).map(r => r[3].length));
   ok(imgLen.length === 1 && imgLen[0] <= 45000, 'picture fits in one Sheet cell: ' + imgLen);
   // validation: blank definition
-  await page.fill('[data-ed=definition][data-i="2"]', '');
+  await page.fill('[data-rich=definition][data-i="2"]', '');
   await page.click('text=💾 Save set');
   ok((await page.locator('.ed-card.bad').count()) === 1, 'save blocked: card missing definition is outlined');
-  await page.fill('[data-ed=definition][data-i="2"]', 'Tegula funebralis, grazes algae');
+  await page.fill('[data-rich=definition][data-i="2"]', 'Tegula funebralis, grazes algae');
   await page.click('text=💾 Save set');
   await page.waitForSelector('.list-row:has-text("Tide pool animals")');
   ok(/4 cards/.test(await page.locator('.list-row:has-text("Tide pool animals")').innerText()), 'saved set shows 4 cards');
@@ -130,7 +130,11 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
   const ans = map[p];
   await page.fill('#lnInput', ans.length > 5 ? ans.slice(0, -2) + ans.slice(-1) : ans); // drop 1 letter = small typo
   await page.click('form[data-form=lnWrite] button[type=submit]');
-  ok(await page.locator('.fb.good').isVisible(), 'Learn typing: 1-letter typo accepted ("' + ans + '")');
+  if (ans.length > 5) {
+    ok(await page.locator('.fb.bad .almost').isVisible(), 'Learn typing: 1-letter typo is NOT auto-accepted, shows "Almost!" ("' + ans + '")');
+    await page.click('[data-act=lnOverride]');
+  }
+  ok(await page.locator('.fb.good').isVisible(), 'Learn typing: "I was right" counts it as correct');
   await page.click('#lnCont');
 
   // Match
@@ -179,7 +183,7 @@ function ok(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!con
       await q.locator('label.choice', { hasText: map[pr] }).first().locator('input').check();
     } else if (/Written/.test(label)) {
       const pr = (await q.locator('.q-prompt').innerText()).trim();
-      await q.locator('input').fill(map[pr].toUpperCase());
+      await q.locator('input').fill(map[pr]);
     } else {
       const keys = await q.locator('.match-key li .txt').allInnerTexts();
       const rows = q.locator('.match-row'); const n = await rows.count();

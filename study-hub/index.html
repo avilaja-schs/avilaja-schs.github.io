@@ -213,7 +213,7 @@
  * IMPORTANT: VERSION must match VERSION in Index.html.
  * The page footer shows "match ✓" when both files were updated.
  */
-var VERSION = 11;
+var VERSION = 12;
 
 // Each tab and its header row (row 1). Order matters: it is the column order.
 // New columns are only ever ADDED AT THE END, so older Sheets keep working
@@ -440,15 +440,17 @@ function assignState_(a, now) {
 }
 
 // What a student sees: their classes and the sets assigned to each.
-function studentData_(email) {
-  var mine = rows_('Members').filter(function (r) { return r.email === email; });
+// previewClassId (teacher only): what a brand-new student in that class would see.
+function studentData_(email, previewClassId) {
+  var mine = previewClassId ? [{ classId: previewClassId, name: 'Student preview', period: '' }]
+    : rows_('Members').filter(function (r) { return r.email === email; });
   var ids = mine.map(function (r) { return r.classId; });
   var classes = rows_('Classes').filter(function (c) { return ids.indexOf(c.classId) >= 0 && !c.archived; });
   var sets = {};
   rows_('Sets').forEach(function (s) { if (!s.archived) sets[s.setId] = s; });
   var counts = cardCounts_();
   var prog = {};
-  rows_('Progress').forEach(function (p) { if (p.email === email) prog[p.setId] = p; });
+  if (!previewClassId) rows_('Progress').forEach(function (p) { if (p.email === email) prog[p.setId] = p; });
   var assign = rows_('Assign'), now = nowLocal_(), pauses = pauses_();
   return {
     name: mine.length ? mine[mine.length - 1].name : '',
@@ -468,6 +470,13 @@ function studentData_(email) {
       };
     })
   };
+}
+
+// Teacher's "Preview as student" button: the student home for one class. Nothing is saved.
+function previewClass(classId) {
+  needTeacher_();
+  if (!rows_('Classes').some(function (c) { return c.classId === classId; })) throw new Error('Class not found.');
+  return studentData_('', classId);
 }
 
 // What the teacher sees on the dashboard.
@@ -678,6 +687,32 @@ function setClassArchived(classId, archived) {
     var row = rows_('Classes').filter(function (x) { return x.classId === classId; })[0];
     if (row) { row.archived = archived ? '1' : ''; update_('Classes', row); }
   });
+  return teacherData_();
+}
+
+// Delete a class for good (the page asks "Are you sure?" first).
+// Removes: the class, its student list and which sets are given to it.
+// NEVER removes study sets, cards, pictures or students' saved progress (progress belongs to
+// student + set, so it comes back if the set is given to another class).
+function deleteClass(classId) {
+  needTeacher_();
+  var found = false;
+  locked_(function () {
+    var not = function (r) { return r.classId !== classId; };
+    var classes = rows_('Classes');
+    found = classes.some(function (c) { return c.classId === classId; });
+    if (!found) return;
+    var setsBefore = rows_('Sets').length;
+    rewrite_('Classes', classes.filter(not));
+    rewrite_('Members', rows_('Members').filter(not));
+    rewrite_('Assign', rows_('Assign').filter(not));
+    var list = hiddenClasses_().filter(function (x) { return x !== classId; });
+    var row = rows_('_Settings').filter(function (x) { return x.key === 'hiddenClasses'; })[0];
+    if (row) { row.value = JSON.stringify(list); update_('_Settings', row); }
+    if (rows_('Sets').length !== setsBefore) throw new Error('Stopped: sets changed while deleting the class.');
+  });
+  if (!found) throw new Error('Class not found.');
+  if (pauses_()[classId]) savePauses_(function (p) { delete p[classId]; });
   return teacherData_();
 }
 
@@ -1614,7 +1649,21 @@ window.__demoBots = function () {
   --good: #17733a; --good-soft: #e3f5e8; --bad: #b3261e; --bad-soft: #fdeceb;
   --prep: #fff3b0; --prep-strong: #f5c400; --prep-ink: #4a3b00;
   --focus: #f4a23c; --radius: 14px;
+  --track: #e1eaed; --hl: #fff4c2; --hl-line: #d9a400; --hl-ink: #4a3b00; --soft2: #eef1f3; --on-white: #075a65;
+  color-scheme: light;
 }
+/* Dark mode: same layout, darker colors (button in the top bar; remembered on this device) */
+html[data-theme="dark"] {
+  --teal: #0e8696; --teal-dark: #7fd3de; --teal-soft: #163a40;
+  --ink: #e6eef0; --muted: #a9bac0; --bg: #0e181c; --card: #17252a; --line: #34494f;
+  --good: #67d48f; --good-soft: #163a24; --bad: #ff8f86; --bad-soft: #3e1e1c;
+  --prep: #3a3206; --prep-strong: #f5c400; --prep-ink: #ffe680;
+  --track: #2a3b41; --hl: #4a3d05; --hl-line: #d9a400; --hl-ink: #ffe680; --soft2: #22343a;
+  color-scheme: dark;
+}
+html[data-theme="dark"] .btn:hover:not(:disabled) { background: #0b6d7a; border-color: #0b6d7a; }
+html[data-theme="dark"] #toast { background: #e6eef0; color: #0e181c; }
+html[data-theme="dark"] img { background: #fff; }
 * { box-sizing: border-box; }
 html { font-size: 17px; }
 body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45;
@@ -1638,7 +1687,7 @@ h2 { font-size: 1.2rem; margin: 22px 0 10px; }
 .seg { display: inline-flex; border: 1px solid rgba(255,255,255,.6); border-radius: 10px; overflow: hidden; }
 .seg button { background: transparent; border: 0; color: inherit; padding: 6px 12px; min-height: 40px; }
 .seg button + button { border-left: 1px solid rgba(255,255,255,.6); }
-.seg [aria-pressed="true"] { background: #fff; color: var(--teal-dark); font-weight: 700; }
+.seg [aria-pressed="true"] { background: #fff; color: var(--on-white); font-weight: 700; }
 .seg.light { border-color: var(--line); background: var(--card); }
 .seg.light button + button { border-left-color: var(--line); }
 .seg.light [aria-pressed="true"] { background: var(--teal); color: #fff; }
@@ -1655,14 +1704,14 @@ h2 { font-size: 1.2rem; margin: 22px 0 10px; }
 .btn.danger:hover:not(:disabled) { background: var(--bad-soft); }
 .btn.big { min-height: 60px; font-size: 1.1rem; padding: 12px 26px; }
 .icon-btn { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 1.15rem; }
-.icon-btn[aria-pressed="true"] { background: #fff4c2; border-color: #d9a400; }
+.icon-btn[aria-pressed="true"] { background: var(--hl); border-color: var(--hl-line); }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 /* ---------- panels, forms ---------- */
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 12px 0; }
 label.field { display: block; font-weight: 500; margin: 10px 0; }
 label.field > span { display: block; margin-bottom: 4px; }
-input[type=text], input:not([type]), input[type=number], input[type=date], input[type=datetime-local], select, textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; background: #fff; }
+input[type=text], input:not([type]), input[type=number], input[type=date], input[type=datetime-local], select, textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); }
 textarea { resize: vertical; }
 input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: none; box-shadow: 0 0 0 3px rgba(10,117,132,.25); }
 .code-input { font-size: 1.8rem; letter-spacing: .25em; text-transform: uppercase; text-align: center; font-weight: 700; max-width: 320px; }
@@ -1673,22 +1722,40 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: 
 .set-tile { text-align: left; background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 6px; min-height: 130px; }
 .set-tile:hover { border-color: var(--teal); }
 .set-title { font-weight: 700; font-size: 1.05rem; }
-.bar { display: block; height: 10px; background: #e1eaed; border-radius: 6px; overflow: hidden; }
+.bar { display: block; height: 10px; background: var(--track); border-radius: 6px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--good); }
 .badge { display: inline-block; border-radius: 8px; padding: 2px 8px; font-size: .85rem; font-weight: 500; }
-.badge.soon { background: #eef1f3; color: var(--muted); border: 1px solid var(--line); }
+.badge.soon { background: var(--soft2); color: var(--muted); border: 1px solid var(--line); }
 .set-tile.soon { opacity: .75; }
 .small { font-size: .85rem; }
 .folder-h { font-size: 1.02rem; margin: 16px 0 8px; color: var(--teal-dark); }
-.paused-msg { background: #fdeceb; border: 2px solid var(--bad); border-radius: 12px; padding: 12px 14px; font-weight: 500; }
+.paused-msg { background: var(--bad-soft); border: 2px solid var(--bad); border-radius: 12px; padding: 12px 14px; font-weight: 500; }
 .pool { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--teal-soft); border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
-.quiz-tag { display: inline-block; background: #fff4c2; border: 1px solid #d9a400; color: #4a3b00; border-radius: 6px; padding: 0 6px; font-size: .78rem; margin-left: 6px; }
-.assign-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: #fff; }
+.quiz-tag { display: inline-block; background: var(--hl); border: 1px solid var(--hl-line); color: var(--hl-ink); border-radius: 6px; padding: 0 6px; font-size: .78rem; margin-left: 6px; }
+.assign-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: var(--card); }
+.assign-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.assign-tick { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.assign-tick input { width: 22px; height: 22px; cursor: pointer; }
+.set-link { background: none; border: 0; padding: 6px 4px; font-weight: 700; color: var(--teal-dark); text-align: left; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+.set-link:hover { text-decoration-thickness: 3px; }
+.preview-bar { position: sticky; top: 0; z-index: 40; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between;
+  background: var(--hl); color: var(--hl-ink); border-bottom: 3px solid var(--hl-line); padding: 10px 16px; font-size: 1rem; }
+mark.hl-y { background: #fff176; color: #14232b; } mark.hl-p { background: #e1bee7; color: #14232b; } mark.hl-g { background: #b9f6ca; color: #14232b; }
+mark { padding: 0 2px; border-radius: 3px; }
+sup, sub { font-size: .72em; line-height: 0; }
+.rich { min-height: 48px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.rich:focus { outline: 3px solid var(--focus); outline-offset: 1px; border-color: var(--teal); }
+.fmt-bar { position: sticky; top: 0; z-index: 30; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--line); margin: 6px 0 10px; }
+.fmt-btn { min-width: 44px; min-height: 44px; border: 2px solid var(--line); background: var(--card); border-radius: 10px; font-size: 1.05rem; padding: 4px 10px; }
+.fmt-btn:hover { border-color: var(--teal); }
+.fmt-btn .sw { display: inline-block; width: 22px; height: 18px; border-radius: 4px; border: 1px solid #0003; vertical-align: middle; }
+.almost { background: var(--hl); color: var(--hl-ink); border-radius: 8px; padding: 6px 10px; }
+.theme-btn { background: transparent; border: 1px solid rgba(255,255,255,.6); color: #fff; border-radius: 10px; min-height: 40px; min-width: 44px; padding: 4px 10px; font-size: 1.1rem; }
 .assign-box .dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end; margin-top: 8px; }
 .assign-box .dates label { font-weight: 500; font-size: .9rem; }
 .st { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 500; }
 .st.open { background: var(--good-soft); color: var(--good); } .st.soon { background: #eef1f3; color: var(--muted); } .st.closed { background: var(--bad-soft); color: var(--bad); }
-.pause-bar { background: #fdeceb; border: 2px solid var(--bad); border-radius: 12px; padding: 10px 14px; margin: 10px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pause-bar { background: var(--bad-soft); border: 2px solid var(--bad); border-radius: 12px; padding: 10px 14px; margin: 10px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .badge.prep { background: var(--prep); color: var(--prep-ink); border: 1px solid var(--prep-strong); }
 
 /* ---------- set page ---------- */
@@ -1731,7 +1798,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: 
 .fb.good { background: var(--good-soft); border: 2px solid var(--good); }
 .fb.bad { background: var(--bad-soft); border: 2px solid var(--bad); }
 .fb strong { display: block; font-size: 1.15rem; margin-bottom: 4px; }
-.progress3 { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: #e1eaed; margin: 6px 0; }
+.progress3 { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--track); margin: 6px 0; }
 .progress3 .p-new { background: #c3d0d5; } .progress3 .p-lrn { background: #f0a43a; } .progress3 .p-mas { background: var(--good); }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .92rem; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
@@ -1755,7 +1822,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); outline: 
 .tq { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
 .tq.ok { border: 2px solid var(--good); } .tq.no { border: 2px solid var(--bad); }
 .tq .qn { font-weight: 700; color: var(--muted); }
-.choice { display: flex; gap: 10px; align-items: center; border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 6px 0; min-height: 52px; cursor: pointer; background: #fff; }
+.choice { display: flex; gap: 10px; align-items: center; border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 6px 0; min-height: 52px; cursor: pointer; background: var(--card); }
 .choice input { width: 22px; height: 22px; flex: none; }
 .choice:has(input:checked) { border-color: var(--teal); background: var(--teal-soft); }
 .tf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
@@ -1817,7 +1884,7 @@ footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 16
 .race { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 10px 0; }
 .live-head .race { grid-template-columns: minmax(0, 1fr) auto; margin: 0; } .live-head .race-name { display: none; }
 .race-name { font-weight: 700; }
-.race-track { position: relative; height: 26px; background: #e1eaed; border-radius: 13px; margin: 0 14px; }
+.race-track { position: relative; height: 26px; background: var(--track); border-radius: 13px; margin: 0 14px; }
 .race-track > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--teal); border-radius: 13px; transition: width .5s; }
 .race-emoji { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 1.5rem; transition: left .5s; }
 .race-score { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
@@ -1863,16 +1930,16 @@ code { background: var(--teal-soft); padding: 1px 5px; border-radius: 4px; }
 .ed-insert { display: flex; justify-content: center; height: 14px; margin: 2px 0; position: relative; }
 .ed-insert::before { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; border-top: 1px dashed transparent; }
 .ed-insert:hover::before, .ed-insert:focus-within::before { border-top-color: var(--teal); }
-.ed-insert button { position: relative; z-index: 1; width: 30px; height: 30px; margin-top: -8px; border-radius: 50%; border: 2px solid var(--teal); background: #fff; color: var(--teal-dark); font-weight: 700; font-size: 1.1rem; line-height: 1; opacity: .55; }
+.ed-insert button { position: relative; z-index: 1; width: 30px; height: 30px; margin-top: -8px; border-radius: 50%; border: 2px solid var(--teal); background: var(--card); color: var(--teal-dark); font-weight: 700; font-size: 1.1rem; line-height: 1; opacity: .55; }
 .ed-insert button:hover, .ed-insert button:focus-visible { opacity: 1; background: var(--teal); color: #fff; }
 .ed-moves { display: grid; grid-template-columns: repeat(2, 44px); gap: 4px; }
 .ed-handle { display: block; font-size: 1.4rem; margin-bottom: 4px; }
 .ed-card.drop-before { box-shadow: 0 -4px 0 var(--teal); } .ed-card.drop-after { box-shadow: 0 4px 0 var(--teal); }
-.flash { animation: flashbg .9s; } @keyframes flashbg { 0% { background: #fff4c2; } 100% { background: var(--card); } }
+.flash { animation: flashbg .9s; } @keyframes flashbg { 0% { background: var(--hl); } 100% { background: var(--card); } }
 @media (max-width: 760px) { .ed-moves { grid-template-columns: repeat(4, 44px); } }
 .lbl-b { display: block; font-weight: 500; margin-bottom: 6px; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.tog { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line); background: #fff; font-weight: 500; }
+.tog { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line); background: var(--card); font-weight: 500; }
 .tog[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
 .tog.cls[aria-pressed="true"] { background: #17733a; border-color: #17733a; }
 .tog.new { border-style: dashed; color: var(--teal-dark); }
@@ -2007,7 +2074,7 @@ code { background: var(--teal-soft); padding: 1px 5px; border-radius: 4px; }
 /* =================================================================
  * 1. SETTINGS + WORDS (EN / ES / VI)
  * ================================================================= */
-var VERSION = 11;             // must match VERSION in Code.gs
+var VERSION = 12;             // must match VERSION in Code.gs
 var ROUND_SIZE = 7;           // cards per Learn round
 var MATCH_PAIRS = 6;          // pairs per Match game
 var PREP_QUESTIONS = 10;      // TEST PREP length (1 miss allowed)
@@ -2069,6 +2136,8 @@ var T = {
   notQuite: ["Not quite. The answer is:", "Casi. La respuesta es:", "Chưa đúng. Đáp án là:"],
   youWrote: ["You wrote:", "Escribiste:", "Bạn đã viết:"],
   iWasRight: ["I was right", "Yo tenía razón", "Tôi đã trả lời đúng"],
+  almost: ["Almost! Check capital letters and spelling. If your answer means the same thing, click \"I was right\".", "¡Casi! Revisa las mayúsculas y la ortografía. Si tu respuesta significa lo mismo, haz clic en \"Yo tenía razón\".", "Gần đúng! Kiểm tra chữ hoa và chính tả. Nếu câu trả lời của bạn có cùng nghĩa, hãy bấm \"Tôi đã trả lời đúng\"."],
+  countedRight: ["Counted as right.", "Contado como correcto.", "Đã tính là đúng."],
   cont: ["Continue", "Continuar", "Tiếp tục"],
   roundDone: ["Round done!", "¡Ronda terminada!", "Xong một vòng!"],
   roundInfo: ["You got {a} of {b} right this round.", "Contestaste bien {a} de {b} en esta ronda.", "Vòng này bạn đúng {a} trên {b} câu."],
@@ -2148,6 +2217,8 @@ var T = {
   missedNote: ["Cards you missed. Get them right to take them off the list.", "Tarjetas que fallaste. Contéstalas bien para quitarlas de la lista.", "Những thẻ bạn đã sai. Trả lời đúng để bỏ chúng khỏi danh sách."],
   bigger: ["Bigger text", "Letra más grande", "Chữ to hơn"],
   smaller: ["Smaller text", "Letra más pequeña", "Chữ nhỏ hơn"],
+  dark: ["Dark mode", "Modo oscuro", "Chế độ tối"],
+  light: ["Light mode", "Modo claro", "Chế độ sáng"],
   quizOnly: ["Quiz cards only ({n})", "Solo tarjetas del examen ({n})", "Chỉ thẻ kiểm tra ({n})"],
   allCardsBtn: ["All cards ({n})", "Todas las tarjetas ({n})", "Tất cả thẻ ({n})"],
   quizNote: ["Test, Quick check and TEST PREP use the {n} quiz cards.", "El examen, la revisión rápida y la PRÁCTICA usan las {n} tarjetas del examen.", "Kiểm tra, Kiểm tra nhanh và ÔN THI dùng {n} thẻ kiểm tra."],
@@ -2202,6 +2273,7 @@ function store(k, v) { try { if (v === undefined) return localStorage.getItem(k)
 var LI = { en: 0, es: 1, vi: 2 };
 var S = {
   lang: /^(en|es|vi)$/.test(store('sh-lang') || '') ? store('sh-lang') : 'en', pool: 'quiz',
+  theme: store('sh-theme') === 'dark' || (store('sh-theme') === null && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
   size: Math.max(0, Math.min(4, Number(store('sh-size')) >= 0 && store('sh-size') !== null ? Number(store('sh-size')) : 1)),
   boot: null, view: 'loading', tTab: 'classes'
 };
@@ -2211,7 +2283,29 @@ function t(key, vars) {
   if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
   return s;
 }
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function esc(s) {
+  var e = String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  return e.indexOf('&lt;') < 0 ? e : richTags(e);
+}
+// Card formatting (bold, underline, superscript, subscript, 3 highlight colors) is saved as a few
+// simple tags: <b> <u> <sup> <sub> <mark class="y|p|g">. After escaping, ONLY these exact tags are
+// turned back on, always properly closed. Anything else stays plain text (safe).
+var RICH_RE = /&lt;(\/?)(b|u|sup|sub|mark)(?: class=&quot;([ypg])&quot;)?&gt;/g;
+function richTags(e) {
+  var open = [], out = e.replace(RICH_RE, function (m, close, tag, color) {
+    if (!close) {
+      if (tag === 'mark' && !color) return m;
+      open.push(tag); return tag === 'mark' ? '<mark class="hl-' + color + '">' : '<' + tag + '>';
+    }
+    var at = open.lastIndexOf(tag); if (at < 0) return '';
+    var closing = open.splice(at).reverse().map(function (x) { return '</' + x + '>'; }).join('');
+    // re-open tags that were inside the one we closed
+    return closing + '';
+  });
+  return out + open.reverse().map(function (x) { return '</' + x + '>'; }).join('');
+}
+// The words only, without formatting tags (for read-aloud, answer checking, comparing).
+function plain(s) { return String(s == null ? '' : s).replace(/<\/?(b|u|sup|sub|mark)\b[^>]*>/g, ''); }
 function $(sel) { return document.querySelector(sel); }
 function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
@@ -2261,7 +2355,7 @@ function errText(e) { return String(e && e.message || e).replace(/^Error:\s*/, '
 function speak(text, lang) {
   if (!('speechSynthesis' in window) || !text) return;
   speechSynthesis.cancel();
-  var u = new SpeechSynthesisUtterance(String(text));
+  var u = new SpeechSynthesisUtterance(plain(text).replace(/°/g, ' degrees '));
   u.lang = VOICE[lang] || lang || 'en-US';
   var two = u.lang.slice(0, 2).toLowerCase();
   var v = speechSynthesis.getVoices().filter(function (x) { return x.lang && x.lang.toLowerCase().indexOf(two) === 0; });
@@ -2272,7 +2366,7 @@ function speak(text, lang) {
 }
 if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () {}; } catch (e) {} }
 function sayBtn(text, lang, label) {
-  return '<button type="button" class="icon-btn" data-act="say" data-say="' + esc(text) + '" data-lang="' + esc(lang) + '" aria-label="' + esc(label || t('listen')) + '" title="' + esc(label || t('listen')) + '">🔊</button>';
+  return '<button type="button" class="icon-btn" data-act="say" data-say="' + esc(plain(text)) + '" data-lang="' + esc(lang) + '" aria-label="' + esc(label || t('listen')) + '" title="' + esc(label || t('listen')) + '">🔊</button>';
 }
 
 function toast(msg) {
@@ -2320,13 +2414,22 @@ function confetti() {
 // Is a typed answer close enough? Ignores capitals, accents, punctuation,
 // words in (parentheses), and 1-2 small typos in longer answers.
 // "a / b" or "a; b" in the answer means either one is accepted.
-function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
+function norm(s) { return plain(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
 function lev(a, b) {
   var m = a.length, n = b.length, d = [], i, j;
   for (i = 0; i <= m; i++) d[i] = [i];
   for (j = 1; j <= n; j++) d[0][j] = j;
   for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[m][n];
+}
+// Typed answers must match exactly, including capital letters (H vs h matters in chemistry).
+// Extra spaces, a final period and words in (parentheses) are ignored. "a / b" accepts either.
+// If it is only a small slip (capitals, accent or 1-2 letters), the student gets "I was right".
+function exactAnswer(given, answer) {
+  var tidy = function (x) { return plain(x).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').replace(/[.!]+$/, '').trim(); };
+  var g = tidy(given); if (!g) return false;
+  var options = [answer].concat(plain(answer).split(/\s*[\/;]\s*/));
+  return options.some(function (o) { return tidy(o) !== '' && tidy(o) === g; });
 }
 function closeEnough(given, answer) {
   var g = norm(given); if (!g) return false;
@@ -2364,8 +2467,11 @@ function renderTop() {
     '<span class="spacer"></span>' + (S.boot && S.boot.isTeacher ? '<span class="tag">Teacher</span>' : '') +
     '<div class="seg" role="group" aria-label="Text size"><button type="button" data-act="size" data-d="-1" aria-label="' + esc(t('smaller')) + '" title="' + esc(t('smaller')) + '"' + (S.size <= 0 ? ' disabled' : '') + '>A−</button>' +
     '<button type="button" data-act="size" data-d="1" aria-label="' + esc(t('bigger')) + '" title="' + esc(t('bigger')) + '"' + (S.size >= 4 ? ' disabled' : '') + ' style="font-size:1.15em">A+</button></div>' +
+    '<button type="button" class="theme-btn" data-act="theme" aria-pressed="' + (S.theme === 'dark') + '" aria-label="' + esc(t('dark')) + '" title="' + esc(t(S.theme === 'dark' ? 'light' : 'dark')) + '">' + (S.theme === 'dark' ? '☀️' : '🌙') + '</button>' +
     '<div class="seg" role="group" aria-label="Language">' + langs + '</div></div>';
 }
+// Light / dark mode: starts like the device's setting, then remembers the user's choice here
+function applyTheme() { document.documentElement.setAttribute('data-theme', S.theme); }
 // Text size: 5 steps, remembered on this device
 var SIZES = [15, 17, 19, 22, 25];
 function applySize() { document.documentElement.style.fontSize = SIZES[S.size] + 'px'; }
@@ -2385,8 +2491,29 @@ function render() {
   renderTop(); renderFoot();
   var v = VIEWS[S.view] || VIEWS.error;
   var withSide = S.boot && S.boot.isTeacher && S.boot.teacher && SIDE_VIEWS.indexOf(S.view) >= 0;
-  $('#app').innerHTML = withSide ? '<div class="layout">' + sidebarHTML() + '<div class="layout-main">' + v() + '</div></div>' : v();
+  var html = withSide ? '<div class="layout">' + sidebarHTML() + '<div class="layout-main">' + v() + '</div></div>' : v();
+  if (S.preview && ['home', 'set', 'loading'].indexOf(S.view) >= 0) html = previewBar() + html;
+  $('#app').innerHTML = html;
   if (S.afterRender) { var f = S.afterRender; S.afterRender = null; f(); }
+}
+
+// Teacher "Preview as student": shows the student pages for one class. Nothing is saved.
+function previewBar() {
+  var c = tData().classes.filter(function (x) { return x.classId === S.preview.classId; })[0];
+  return '<div class="preview-bar" role="status"><span>👀 <strong>Student preview</strong>: ' + esc(c ? c.name : '') +
+    '. This is what students see. Nothing you do here is saved.</span><button class="btn small" data-act="previewExit">✖ Exit preview</button></div>';
+}
+function startPreview(classId) {
+  S.view = 'loading'; render();
+  callRetry('previewClass', [classId]).then(function (st) {
+    if (!S.preview) S.preview = { classId: classId, real: S.boot.student };
+    S.preview.classId = classId; S.boot.student = st; S.view = 'home'; render(); window.scrollTo(0, 0);
+  }).catch(function (e) { toast(errText(e)); S.preview = null; openClass(classId); });
+}
+function endPreview() {
+  if (!S.preview) return;
+  var id = S.preview.classId; S.boot.student = S.preview.real; S.preview = null; S.setData = null;
+  openClass(id);
 }
 
 var VIEWS = {
@@ -2464,6 +2591,7 @@ function viewJoin() {
 function openSet(setId, mode) {
   S.view = 'loading'; render();
   callRetry('getSet', [setId]).then(function (d) {
+    if (S.preview) { d.progress = {}; d.name = 'Student preview'; }   // preview starts fresh, like a new student
     S.setData = d; S.allCards = d.cards; S.images = d.images || {};
     var p = d.progress || {};
     S.prog = { learn: p.learn || {}, starred: p.starred || [], matchBest: p.matchBest || '', testBest: p.testBest === 0 ? 0 : (p.testBest || ''), prepPassed: !!p.prepPassed, miss: p.miss || {} };
@@ -2533,6 +2661,7 @@ function queueSave(now) {
 }
 function doSave() {
   if (!S.setData) return;
+  if (S.preview) { S.savePending = false; S.missDelta = {}; return; }   // preview: never saved
   var setId = S.setData.set.setId;
   S.savePending = false;
   var delta = S.missDelta || {}; S.missDelta = {};
@@ -2706,7 +2835,7 @@ function learnHTML() {
       return '<button class="opt' + cls + '" data-act="lnPick" data-i="' + i + '" ' + (fb ? 'disabled' : '') + '><span class="num">' + (i + 1) + '</span><span class="txt">' + esc(op) + '</span></button>';
     }).join('') + '</div>';
   } else {
-    var hintTxt = ln.hint ? ans.split('').map(function (ch, i) { return i < ln.hint || /\s/.test(ch) ? ch : '_'; }).join('') : '';
+    var hintTxt = ln.hint ? plain(ans).split('').map(function (ch, i) { return i < ln.hint || /\s/.test(ch) ? ch : '_'; }).join('') : '';
     h += '<form data-form="lnWrite"><label class="field"><span>' + t('typeAnswer') + '</span><input id="lnInput" autocomplete="off" spellcheck="false" ' + (fb ? 'disabled' : '') + ' value="' + esc(ln.typed) + '"></label>' +
       (hintTxt ? '<p class="hint-line" aria-label="' + esc(t('hint')) + '">' + esc(hintTxt) + '</p>' : '') +
       (fb ? '' : '<div class="row"><button class="btn" type="submit">' + t('check') + '</button><button class="btn ghost" type="button" data-act="lnHint">💡 ' + t('hint') + '</button>' +
@@ -2715,7 +2844,7 @@ function learnHTML() {
   if (fb) {
     h += ln.lastOk ? '<div class="fb good" role="alert"><strong>✓ ' + t('correct') + '</strong></div>'
       : '<div class="fb bad" role="alert"><strong>✗ ' + t('notQuite') + '</strong><span class="txt">' + esc(ans) + '</span>' +
-        (q.type === 'write' && ln.typed ? '<p>' + t('youWrote') + ' <em>' + esc(ln.typed) + '</em></p><button class="btn ghost small" data-act="lnOverride">' + t('iWasRight') + '</button>' : '') + '</div>';
+        (q.type === 'write' && ln.typed ? (ln.almost ? '<p class="almost">💡 ' + t('almost') + '</p>' : '') + '<p>' + t('youWrote') + ' <em>' + esc(ln.typed) + '</em></p><button class="btn ghost small" data-act="lnOverride">✓ ' + t('iWasRight') + '</button>' : '') + '</div>';
     h += '<button class="btn big" data-act="lnCont" id="lnCont">' + t('cont') + ' →</button>';
   }
   return h + '</div>';
@@ -2828,7 +2957,7 @@ function testHTML() {
       q.items.forEach(function (it, k) {
         h += '<div class="match-row"><div>' + (graded ? '<span class="result-mark ' + (it.ok ? 'ok' : 'no') + '">' + (it.ok ? '✓' : '✗') + '</span> ' : '') + '<span class="txt">' + esc(it.prompt) + '</span>' +
           (graded && !it.ok ? '<br><small>' + t('rightAnswer') + ' ' + 'ABCDEFGH'[it.correct] + '</small>' : '') + '</div>' +
-          '<select data-ts="' + qi + ':' + k + '" ' + (graded ? 'disabled' : '') + ' aria-label="' + esc(it.prompt) + '"><option value="">' + t('choose') + '</option>' +
+          '<select data-ts="' + qi + ':' + k + '" ' + (graded ? 'disabled' : '') + ' aria-label="' + esc(plain(it.prompt)) + '"><option value="">' + t('choose') + '</option>' +
           q.choices.map(function (ch, j) { return '<option value="' + j + '"' + (String(it.answer) === String(j) ? ' selected' : '') + '>' + 'ABCDEFGH'[j] + '</option>'; }).join('') + '</select></div>';
       });
       h += '</div>';
@@ -2848,6 +2977,9 @@ function testHTML() {
       h += '<div class="q-prompt" style="font-size:1.15rem">' + esc(q.prompt) + '</div><input data-ts="' + qi + '" autocomplete="off" spellcheck="false" value="' + esc(q.answer || '') + '" ' + (graded ? 'disabled' : '') + ' aria-label="' + esc(t('typeAnswer')) + '">';
     }
     if (graded && !ok) h += '<p><strong>' + t('rightAnswer') + '</strong> <span class="txt">' + esc(q.correctText) + '</span></p>';
+    if (graded && !ok && q.type === 'write' && String(q.answer || '').trim())
+      h += (q.almost ? '<p class="almost">💡 ' + t('almost') + '</p>' : '') + '<button type="button" class="btn ghost small" data-act="tsRight" data-q="' + qi + '">✓ ' + t('iWasRight') + '</button>';
+    if (graded && q.overridden) h += '<p class="muted small">✓ ' + t('countedRight') + '</p>';
     h += '</div>';
   });
   if (!graded) h += '<button class="btn big" type="submit">' + t('submit') + '</button>';
@@ -2889,7 +3021,7 @@ function gradeTest() {
     else {
       if (q.type === 'tf') q.ok = q.answer === String(q.truth);
       else if (q.type === 'mc') q.ok = String(q.answer) === String(q.correct);
-      else q.ok = closeEnough(q.answer, q.correctText);
+      else { q.ok = exactAnswer(q.answer, q.correctText); q.almost = !q.ok && closeEnough(q.answer, q.correctText); }
       if (q.ok) score++;
       missAdd(q.cardId, q.ok ? -1 : 1);
     }
@@ -3082,14 +3214,15 @@ function viewTeacher() {
       var paused = td.pauses && (td.pauses[c.classId] || td.pauses.ALL);
       h += '<div class="list-row"><div class="grow"><strong>' + esc(c.name) + '</strong>' + (paused ? ' <span class="st closed">⏸ closed until ' + esc(fmtDate(paused)) + '</span>' : '') +
         '<br><span class="muted">Code <strong style="letter-spacing:.1em">' + esc(c.code) + '</strong> · ' + (c.periods ? 'Periods ' + esc(c.periods) + ' · ' : '') + c.students + ' students · ' + n + ' sets</span></div>' +
-        closeBtn(c.classId) + '<button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
+        closeBtn(c.classId) + '<button class="btn ghost small" data-act="preview" data-id="' + esc(c.classId) + '" title="See what students in this class see">👀 Preview</button><button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
     });
     if (hidden.length) h += '<details class="panel"><summary>Hidden from my list (' + hidden.length + ') · students still see these</summary>' + hidden.map(function (c) {
       return '<div class="list-row"><div class="grow">' + esc(c.name) + ' <span class="muted">· ' + c.students + ' students</span></div><button class="btn ghost small" data-act="hideClass" data-id="' + esc(c.classId) + '" data-v="0">Show</button>' +
         '<button class="btn small" data-act="openClass" data-id="' + esc(c.classId) + '">Open</button></div>';
     }).join('') + '</details>';
     if (old.length) h += '<details class="panel"><summary>Archived classes (' + old.length + ')</summary>' + old.map(function (c) {
-      return '<div class="list-row"><div class="grow">' + esc(c.name) + '</div><button class="btn ghost small" data-act="classArchive" data-id="' + esc(c.classId) + '" data-v="0">Restore</button></div>';
+      return '<div class="list-row"><div class="grow">' + esc(c.name) + '</div><button class="btn ghost small" data-act="classArchive" data-id="' + esc(c.classId) + '" data-v="0">Restore</button>' +
+        '<button class="btn danger small" data-act="classDelete" data-id="' + esc(c.classId) + '">🗑 Delete</button></div>';
     }).join('') + '</details>';
     h += '<div class="panel"><strong>Automatic report snapshots: ' + (td.autoReports ? '✅ On' : 'Off') + '</strong>' +
       '<p class="muted" style="margin:4px 0 10px">When a set has a report day, Study Hub saves a copy of the class\'s progress as a new tab in your Sheet late that day (after 11 PM). ' +
@@ -3143,7 +3276,7 @@ function viewClass() {
   if (!c) return '<main class="wrap"><p>Class not found.</p></main>';
   var r = S.report, url = S.boot.appUrl || '';
   var h = '<main class="wrap"><button class="btn ghost small" data-act="toTeacher">← Dashboard</button>' +
-    '<div class="row" style="margin-top:10px"><h1 style="flex:1;margin:0">' + esc(c.name) + '</h1><button class="btn small" data-act="liveSetup">🎮 ' + (S.liveOn ? 'Live game is open: show it' : 'Start live game') + '</button><button class="btn ghost small" data-act="renameClass">✎ Rename</button>' + closeBtn(c.classId) + '</div>' +
+    '<div class="row" style="margin-top:10px"><h1 style="flex:1;margin:0">' + esc(c.name) + '</h1><button class="btn small" data-act="liveSetup">🎮 ' + (S.liveOn ? 'Live game is open: show it' : 'Start live game') + '</button><button class="btn ghost small" data-act="preview" data-id="' + esc(c.classId) + '">👀 Preview as student</button><button class="btn ghost small" data-act="renameClass">✎ Rename</button>' + closeBtn(c.classId) + '</div>' +
     '<div class="panel"><div class="row"><div style="flex:1"><div class="muted">Class code</div><div class="code-show">' + esc(c.code) + '</div></div>' +
     '<button class="btn" data-act="projectCode">⛶ Show code on projector</button><button class="btn ghost small" data-act="newCode">New code</button></div>' +
     '<p>Students: open the link below, sign in with their school Google account, tap <strong>Join a class</strong> and type the code.</p>' +
@@ -3161,7 +3294,10 @@ function viewClass() {
       var a = tData().assign.filter(function (x) { return x.classId === c.classId && x.setId === s.setId; })[0];
       var st = !a ? '' : (a.opens && now < a.opens) ? '<span class="st soon">🔒 Opens ' + esc(fmtDate(a.opens)) + '</span>'
         : (a.closes && now >= a.closes) ? '<span class="st closed">Closed (hidden from students)</span>' : '<span class="st open">Open now</span>';
-      h += '<div class="assign-box"><label class="choice" style="border:0;margin:0;padding:4px 0"><input type="checkbox" data-act="assign" data-id="' + esc(s.setId) + '"' + (a ? ' checked' : '') + '> <strong>' + esc(s.title) + '</strong> <span class="muted">(' + s.count + ' cards' + (s.quiz ? ', ' + s.quiz + ' on quiz' : '') + ')</span> ' + st + '</label>';
+      // the tick box gives the set to the class; the set's name opens it in the editor
+      h += '<div class="assign-box"><div class="assign-head"><label class="assign-tick" title="Give this set to the class"><input type="checkbox" data-act="assign" data-id="' + esc(s.setId) + '"' + (a ? ' checked' : '') + '><span class="sr">Give ' + esc(s.title) + ' to this class</span></label>' +
+        '<button type="button" class="set-link" data-act="editSet" data-id="' + esc(s.setId) + '" data-back="klass" title="Open this set to edit it">' + esc(s.title) + ' <span aria-hidden="true">✏️</span></button>' +
+        ' <span class="muted">(' + s.count + ' cards' + (s.quiz ? ', ' + s.quiz + ' on quiz' : '') + ')</span> ' + st + '</div>';
       if (a) {
         h += '<form class="dates" data-form="dates" data-set="' + esc(s.setId) + '">' +
           '<label>Opens<input type="datetime-local" name="opens" value="' + esc(a.opens) + '"></label>' +
@@ -3212,6 +3348,7 @@ function viewClass() {
       '<p class="muted small">Tip: reteach these, or tick them as 📝 Quiz cards. Students can study their own misses with "📌 Missed cards".</p>';
   }
   h += '<p style="margin-top:30px"><button class="btn danger small" data-act="classArchive" data-id="' + esc(c.classId) + '" data-v="1">Archive this class</button> <span class="muted">Students will no longer see it. You can restore it later.</span></p>';
+  h += '<p><button class="btn danger small" data-act="classDelete" data-id="' + esc(c.classId) + '">🗑 Delete this class</button> <span class="muted">Removes the class for good. Your study sets are never deleted.</span></p>';
   return h + '</main>';
 }
 
@@ -3231,6 +3368,12 @@ function editSet(setId) {
     S.view = 'editor'; render();
   }).catch(function (e) { toast(errText(e)); S.view = 'teacher'; render(); });
 }
+// After saving or cancelling: back to the class page if the set was opened from there.
+function leaveEditor() {
+  var back = S.edBack; S.edBack = '';
+  if (back && tData().classes.some(function (c) { return c.classId === back; })) { openClass(back); return; }
+  S.view = 'teacher'; S.tTab = 'sets'; render();
+}
 function blankCard() { return { cardId: '', term: '', definition: '', imageId: '', quiz: false, es: '', vi: '' }; }
 function langSelect(name, val) {
   return '<select data-ed="' + name + '">' + [['en', 'English'], ['es', 'Spanish'], ['vi', 'Vietnamese']].map(function (x) {
@@ -3239,7 +3382,7 @@ function langSelect(name, val) {
 }
 function viewEditor() {
   var e = S.ed;
-  var h = '<main class="wrap"><button class="btn ghost small" data-act="edCancel">← Dashboard</button><h1>' + (e.setId ? 'Edit study set' : 'New study set') + '</h1>' +
+  var h = '<main class="wrap"><button class="btn ghost small" data-act="edCancel">' + (S.edBack ? '← Back to class' : '← Dashboard') + '</button><h1>' + (e.setId ? 'Edit study set' : 'New study set') + '</h1>' +
     '<div class="panel"><label class="field"><span>Title</span><input data-ed="title" value="' + esc(e.title) + '" maxlength="120" placeholder="e.g. Kelp forest vocabulary"></label>' +
     '<label class="field"><span>Description (optional)</span><input data-ed="description" value="' + esc(e.description) + '" maxlength="500"></label>' +
     '<div class="field"><span class="lbl-b">📁 Folders <span class="muted small">(tap to put the set in a folder; it can be in more than one)</span></span><div class="chip-row">' +
@@ -3260,12 +3403,77 @@ function viewEditor() {
     '<button class="btn ghost small" data-act="edQuizAll" data-v="1">Tick all</button><button class="btn ghost small" data-act="edQuizAll" data-v="0">Clear all</button></div>';
   if (e.imp) h += importHTML();
   h += '<p class="muted small">Drag a card by its ⠿ handle to move it, or use ⤒ ↑ ↓ ⤓. Click <strong>+</strong> between cards to add one there.</p>' +
+    fmtBarHTML() +
     '<div id="edCards">' + insertBtn(0) + e.cards.map(function (c, i) { return edCardHTML(c, i) + insertBtn(i + 1); }).join('') + '</div>' +
     '<button class="btn ghost" data-act="edAdd">+ Add card</button>' +
     '<div class="savebar"><button class="btn" data-act="edSave">💾 Save set</button><button class="btn ghost" data-act="edCancel">Cancel</button>' +
     '<span id="edMsg" class="muted" role="status">' + e.cards.length + ' cards' + (e.dirty ? ' · unsaved changes' : '') + '</span></div></main>';
   return h;
 }
+// Formatting buttons for card text. They act on the term/definition box you are typing in.
+// (mousedown is cancelled so the selected words stay selected when you click a button)
+var HL = { y: '#fff176', p: '#e1bee7', g: '#b9f6ca' };
+function fmtBarHTML() {
+  var b = function (cmd, label, title, extra) { return '<button type="button" class="fmt-btn" data-fmt="' + cmd + '" title="' + title + '" aria-label="' + title + '"' + (extra || '') + '>' + label + '</button>'; };
+  return '<div class="fmt-bar" role="toolbar" aria-label="Text formatting">' +
+    b('bold', '<b>B</b>', 'Bold (Ctrl+B)') + b('underline', '<u>U</u>', 'Underline (Ctrl+U)') +
+    b('superscript', 'x<sup>2</sup>', 'Superscript (raised, like cm³ or Ca²⁺)') + b('subscript', 'x<sub>2</sub>', 'Subscript (lowered, like H₂O)') +
+    b('degree', '°', 'Degree symbol (°C)') +
+    b('hl-y', '<span class="sw" style="background:' + HL.y + '"></span>', 'Yellow highlight') +
+    b('hl-p', '<span class="sw" style="background:' + HL.p + '"></span>', 'Purple highlight') +
+    b('hl-g', '<span class="sw" style="background:' + HL.g + '"></span>', 'Green highlight') +
+    b('clear', '✕ Clear', 'Remove formatting from the selected words') +
+    '<span class="muted small">Select words in a term or definition, then click a button.</span></div>';
+}
+function richActive() { var a = document.activeElement; return a && a.hasAttribute && a.hasAttribute('data-rich') ? a : null; }
+function applyFmt(cmd) {
+  var box = richActive(); if (!box) { toast('Click in a term or definition first, then select the words.'); return; }
+  try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
+  if (cmd === 'degree') document.execCommand('insertText', false, '°');
+  else if (cmd.indexOf('hl-') === 0) { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, HL[cmd.slice(3)]); document.execCommand('styleWithCSS', false, false); }
+  else if (cmd === 'clear') { document.execCommand('removeFormat'); document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, 'transparent'); document.execCommand('styleWithCSS', false, false); }
+  else document.execCommand(cmd);
+  richSave(box);
+}
+// Turn whatever the browser put in the box into the few tags Study Hub keeps.
+function richClean(root) {
+  var near = function (css) {
+    var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(css || ''); if (!m || m[4] === '0') return '';
+    var best = '', bd = 1e9;
+    Object.keys(HL).forEach(function (k) { var h = HL[k], r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), bl = parseInt(h.slice(5, 7), 16);
+      var d = Math.abs(r - m[1]) + Math.abs(g - m[2]) + Math.abs(bl - m[3]); if (d < bd) { bd = d; best = k; } });
+    return bd < 120 ? best : '';
+  };
+  var walk = function (node, first) {
+    var out = '';
+    node.childNodes.forEach(function (n, idx) {
+      if (n.nodeType === 3) { out += n.nodeValue.replace(/\u00a0/g, ' ').replace(/<(?=\/?(b|u|sup|sub|mark)\b)/gi, '‹'); return; }
+      if (n.nodeType !== 1) return;
+      var tag = n.tagName, inner = walk(n, false);
+      if (tag === 'BR') { out += '\n'; return; }
+      if ((tag === 'DIV' || tag === 'P') && (out || idx > 0)) out += '\n';
+      var wrap = [];
+      var st = n.style || {};
+      if (tag === 'B' || tag === 'STRONG' || /^(bold|[6-9]00)$/.test(st.fontWeight || '')) wrap.push(['<b>', '</b>']);
+      if (tag === 'U' || /underline/.test(st.textDecoration || st.textDecorationLine || '')) wrap.push(['<u>', '</u>']);
+      if (tag === 'SUP' || st.verticalAlign === 'super') wrap.push(['<sup>', '</sup>']);
+      if (tag === 'SUB' || st.verticalAlign === 'sub') wrap.push(['<sub>', '</sub>']);
+      var hl = tag === 'MARK' && /hl-([ypg])/.exec(n.className || '') ? /hl-([ypg])/.exec(n.className)[1] : near(st.backgroundColor);
+      if (hl) wrap.push(['<mark class="' + hl + '">', '</mark>']);
+      if (!plain(inner).replace(/\s/g, '')) { out += inner; return; }   // no empty formatting
+      wrap.forEach(function (w) { inner = w[0] + inner + w[1]; });
+      out += inner;
+    });
+    return out;
+  };
+  return walk(root, true).replace(/\n+$/, '').slice(0, 2000);
+}
+function richSave(box) {
+  var i = Number(box.getAttribute('data-i')), k = box.getAttribute('data-rich');
+  if (!S.ed || !S.ed.cards[i]) return;
+  S.ed.cards[i][k] = richClean(box); edDirty();
+}
+
 // "+" line between cards: adds a blank card at that spot
 function insertBtn(at) {
   return '<div class="ed-insert"><button type="button" data-act="edInsert" data-i="' + at + '" aria-label="Add a card here (position ' + (at + 1) + ')" title="Add a card here">+</button></div>';
@@ -3274,8 +3482,8 @@ function edCardHTML(c, i) {
   var img = c.imageId && S.images[c.imageId];
   var bad = S.edBad && S.edBad.indexOf(i) >= 0;
   return '<div class="ed-card' + (bad ? ' bad' : '') + '" data-row="' + i + '"><div class="ed-num"><span class="drag-handle ed-handle" draggable="true" data-drag-card="' + i + '" title="Drag to move" aria-hidden="true">⠿</span>' + (i + 1) + '</div>' +
-    '<label class="field" style="margin:0"><span>Term</span><textarea data-ed="term" data-i="' + i + '" rows="2" maxlength="2000">' + esc(c.term) + '</textarea></label>' +
-    '<label class="field" style="margin:0"><span>Definition</span><textarea data-ed="definition" data-i="' + i + '" rows="2" maxlength="2000">' + esc(c.definition) + '</textarea></label>' +
+    '<div class="field" style="margin:0"><span id="lblT' + i + '">Term</span><div class="rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lblT' + i + '" data-rich="term" data-i="' + i + '">' + esc(c.term) + '</div></div>' +
+    '<div class="field" style="margin:0"><span id="lblD' + i + '">Definition</span><div class="rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lblD' + i + '" data-rich="definition" data-i="' + i + '">' + esc(c.definition) + '</div></div>' +
     '<div class="ed-img">' + (S.edUploading === i ? '<span class="muted">Uploading…</span>' : img ? '<img src="' + esc(img) + '" alt="Card picture"><button class="btn ghost small" data-act="edImgDel" data-i="' + i + '">✕ Remove</button>'
       : '<button class="btn ghost small" data-act="edImg" data-i="' + i + '">🖼 Picture</button>') + '</div>' +
     '<div class="ed-tools"><div class="ed-moves">' +
@@ -3371,7 +3579,7 @@ function saveSet() {
   if (!cards.length) { toast('Add at least one card.'); return; }
   var m = $('#edMsg'); if (m) m.textContent = 'Saving…';
   callRetry('saveSet', [{ setId: e.setId, title: e.title, description: e.description, folders: e.folders, classIds: e.classIds, termLang: e.termLang, defLang: e.defLang, cards: cards }])
-    .then(function (r) { S.boot.teacher = r.teacher; S.ed = null; S.edBad = null; S.imp = null; S.view = 'teacher'; S.tTab = 'sets'; render(); toast('Saved ✓'); })
+    .then(function (r) { S.boot.teacher = r.teacher; S.ed = null; S.edBad = null; S.imp = null; toast('Saved ✓'); leaveEditor(); })
     .catch(function (err) { var mm = $('#edMsg'); if (mm) mm.textContent = 'Not saved: ' + errText(err); toast('Not saved: ' + errText(err)); });
 }
 function tCall(fn, args, after) {
@@ -3798,10 +4006,13 @@ var ACT = {
     if (S.prep && S.prep.active) return;
     if (S.savePending) { clearTimeout(S.saveTm); doSave(); }
     if (S.view === 'editor' && S.ed && S.ed.dirty) return ACT.edCancel();
+    if (S.preview) { S.view = 'home'; render(); return; }
     S.view = S.boot && S.boot.isTeacher ? 'teacher' : (S.boot && S.boot.student.classes.length ? 'home' : 'join'); render();
   },
-  refresh: function () { start(); },
-  showJoin: function () { S.joinStep = null; S.view = 'join'; render(); S.afterRender = null; var i = document.querySelector('[name=code]'); if (i) i.focus(); },
+  refresh: function () { if (S.preview) return startPreview(S.preview.classId); start(); },
+  preview: function (el) { startPreview(el.getAttribute('data-id')); },
+  previewExit: function () { endPreview(); },
+  showJoin: function () { if (S.preview) return toast('Not available in student preview.'); S.joinStep = null; S.view = 'join'; render(); S.afterRender = null; var i = document.querySelector('[name=code]'); if (i) i.focus(); },
   openSet: function (el) { openSet(el.getAttribute('data-id')); },
   leaveSet: function () {
     if (S.savePending) { clearTimeout(S.saveTm); doSave(); }
@@ -3831,6 +4042,14 @@ var ACT = {
   lnPick: function (el) { var i = Number(el.getAttribute('data-i')); S.ln.picked = i; lnAnswer(i === S.ln.q.correct); renderMode('#lnCont'); },
   lnHint: function () { var c = cardById(S.ln.q.cardId), a = sideText(c, S.ln.q.ansSide); var inp = $('#lnInput'); S.ln.typed = inp ? inp.value : ''; S.ln.hint = Math.min(a.length, S.ln.hint + Math.max(1, Math.ceil(a.length / 6))); renderMode('#lnInput'); },
   lnDontKnow: function () { var inp = $('#lnInput'); lnAnswer(false, inp ? inp.value : ''); renderMode('#lnCont'); },
+  tsRight: function (el) {
+    var ts = S.ts, q = ts && ts.qs[Number(el.getAttribute('data-q'))];
+    if (!q || q.ok) return;
+    q.ok = true; q.overridden = true; ts.score++; missAdd(q.cardId, -2);
+    var p = pct(ts.score, ts.total);
+    if (S.prog.testBest === '' || S.prog.testBest == null || p > Number(S.prog.testBest)) S.prog.testBest = p;
+    queueSave(true); renderMode();
+  },
   lnOverride: function () { var id = S.ln.q.cardId; missAdd(id, -1); S.ln.lastOk = true; S.ln.right++; S.prog.learn[id] = Math.min(2, (S.ln.prev || 0) + 1); queueSave(); syncTile(); renderMode('#lnCont'); },
   lnCont: function () { lnContinue(); renderMode(S.ln.phase === 'q' ? (S.ln.q.type === 'mc' ? '.opt' : '#lnInput') : '.btn.big'); },
   lnNext: function () { lnNewRound(); renderMode(S.ln.phase === 'q' ? (S.ln.q.type === 'mc' ? '.opt' : '#lnInput') : null); },
@@ -3866,6 +4085,24 @@ var ACT = {
     var go = function () { closeModal(); tCall('setClassArchived', [id, v], function () { S.view = 'teacher'; S.tTab = 'classes'; render(); }); };
     if (v) askConfirm('Archive this class? Students will not see it until you restore it.', 'Archive', 'Cancel', go, 'bad'); else go();
   },
+  classDelete: function (el) {
+    var id = el.getAttribute('data-id'), c = tData().classes.filter(function (x) { return x.classId === id; })[0];
+    if (!c) return;
+    var n = c.students || 0;
+    modal('<h2>Delete "' + esc(c.name) + '"?</h2>' +
+      '<p>This removes the class, its class code and its student list' + (n ? ' (' + n + ' student' + (n === 1 ? '' : 's') + ')' : '') + '. Students will no longer see it.</p>' +
+      '<p><strong>Your study sets are NOT deleted.</strong> They stay in your Study sets and folders. Students\' saved progress is kept too.</p>' +
+      '<p class="muted">This cannot be undone. If you might want the class back, use Archive instead.</p>' +
+      '<div class="row"><button class="btn danger" data-act="classDeleteYes" data-id="' + esc(id) + '">Yes, delete this class</button><button class="btn ghost" data-act="closeModal">No, keep it</button></div>', { tone: 'bad' });
+  },
+  classDeleteYes: function (el) {
+    var id = el.getAttribute('data-id'), setsBefore = tData().sets.length;
+    closeModal();
+    tCall('deleteClass', [id], function () {
+      S.view = 'teacher'; S.tTab = 'classes'; S.classId = ''; render();
+      toast(tData().sets.length === setsBefore ? 'Class deleted. All ' + setsBefore + ' study sets are still here.' : 'Class deleted.');
+    });
+  },
   renameClass: function () {
     var c = tData().classes.filter(function (x) { return x.classId === S.classId; })[0];
     modal('<h2>Rename class</h2><form data-form="renameClass"><label class="field"><span>Class name</span><input name="name" value="' + esc(c.name) + '" maxlength="80" required></label><div class="row"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" data-act="closeModal">Cancel</button></div></form>');
@@ -3895,8 +4132,8 @@ var ACT = {
         .then(function (b) { S.boot.teacher = b.teacher; render(); }).catch(function (e) { toast(errText(e)); });
     }, 'bad');
   },
-  newSet: function () { editSet(''); },
-  editSet: function (el) { editSet(el.getAttribute('data-id')); },
+  newSet: function () { S.edBack = ''; editSet(''); },
+  editSet: function (el) { S.edBack = el.getAttribute('data-back') === 'klass' ? S.classId : ''; editSet(el.getAttribute('data-id')); },
   setArchive: function (el) { tCall('setSetArchived', [el.getAttribute('data-id'), el.getAttribute('data-v') === '1']); },
   setDelete: function (el) {
     var id = el.getAttribute('data-id'), s = setById(id);
@@ -3915,7 +4152,7 @@ var ACT = {
   moveSet: function (el) { closeModal(); moveSet(el.getAttribute('data-id'), el.getAttribute('data-from'), el.getAttribute('data-v')); },
   edInsert: function (el) {
     var at = Number(el.getAttribute('data-i')); S.ed.cards.splice(at, 0, blankCard()); S.edBad = null; edDirty(); render();
-    var t = document.querySelector('[data-ed=term][data-i="' + at + '"]'); if (t) t.focus();
+    var t = document.querySelector('[data-rich=term][data-i="' + at + '"]'); if (t) t.focus();
   },
   edEnd: function (el) {
     var i = Number(el.getAttribute('data-i')), a = S.ed.cards, c = a.splice(i, 1)[0], top = el.getAttribute('data-v') === 'top';
@@ -3939,6 +4176,7 @@ var ACT = {
       '<div class="row"><button class="btn" type="submit">Add folder</button><button class="btn ghost" type="button" data-act="closeModal">Cancel</button></div></form>');
   },
   // v7
+  theme: function () { S.theme = S.theme === 'dark' ? 'light' : 'dark'; store('sh-theme', S.theme); applyTheme(); render(); },
   size: function (el) { S.size = Math.max(0, Math.min(4, S.size + Number(el.getAttribute('data-d')))); store('sh-size', String(S.size)); applySize(); render(); },
   dupSet: function (el) {
     el.disabled = true;
@@ -3946,7 +4184,7 @@ var ACT = {
       .catch(function (e) { el.disabled = false; toast(errText(e)); });
   },
   // v4: live game
-  goLive: function () { goLive(); },
+  goLive: function () { if (S.preview) return toast('The live game is not available in student preview.'); goLive(); },
   liveAns: function (el) {
     document.querySelectorAll('.live-opt').forEach(function (b) { b.disabled = true; });
     el.classList.add('sel');
@@ -3985,6 +4223,7 @@ var ACT = {
       '<div class="row" style="margin-top:14px"><button class="btn ghost" data-act="closeModal">' + t('close') + '</button></div>');
   },
   pickPeriod: function (el) {
+    if (S.preview) { closeModal(); return toast('Not saved in student preview.'); }
     var per = el.getAttribute('data-p');
     callRetry('setPeriod', [S.periodClass, per]).then(function (st) { S.boot.student = st; closeModal(); render(); toast(t('periodSaved', { p: per })); })
       .catch(function (x) { toast(errText(x)); });
@@ -4015,7 +4254,7 @@ var ACT = {
   },
   edQuizAll: function (el) { var v = el.getAttribute('data-v') === '1'; S.ed.cards.forEach(function (c) { c.quiz = v; }); edDirty(); render(); },
   // editor
-  edAdd: function () { S.ed.cards.push(blankCard()); edDirty(); render(); var all = document.querySelectorAll('[data-ed=term]'); if (all.length) all[all.length - 1].focus(); },
+  edAdd: function () { S.ed.cards.push(blankCard()); edDirty(); render(); var all = document.querySelectorAll('[data-rich=term]'); if (all.length) all[all.length - 1].focus(); },
   edDel: function (el) { var i = Number(el.getAttribute('data-i')); S.ed.cards.splice(i, 1); if (!S.ed.cards.length) S.ed.cards.push(blankCard()); S.edBad = null; edDirty(); render(); },
   edMove: function (el) {
     var i = Number(el.getAttribute('data-i')), d = Number(el.getAttribute('data-d')), j = i + d, a = S.ed.cards;
@@ -4034,7 +4273,7 @@ var ACT = {
   },
   edSave: function () { saveSet(); },
   edCancel: function () {
-    var leave = function () { closeModal(); S.ed = null; S.edBad = null; S.imp = null; S.view = 'teacher'; render(); };
+    var leave = function () { closeModal(); S.ed = null; S.edBad = null; S.imp = null; leaveEditor(); };
     if (S.ed && S.ed.dirty) askConfirm('Leave without saving? Your changes will be lost.', 'Leave', 'Keep editing', leave, 'bad'); else leave();
   }
 };
@@ -4067,7 +4306,9 @@ document.addEventListener('submit', function (e) {
   } else if (kind === 'lnWrite') {
     var inp = $('#lnInput'); if (!inp || !inp.value.trim()) return;
     var c = cardById(S.ln.q.cardId);
-    lnAnswer(closeEnough(inp.value, sideText(c, S.ln.q.ansSide)), inp.value); renderMode('#lnCont');
+    var right = exactAnswer(inp.value, sideText(c, S.ln.q.ansSide));
+    S.ln.almost = !right && closeEnough(inp.value, sideText(c, S.ln.q.ansSide));
+    lnAnswer(right, inp.value); renderMode('#lnCont');
   } else if (kind === 'makeTest') {
     var types = {}; form.querySelectorAll('[name=type]').forEach(function (x) { types[x.value] = x.checked; });
     if (!types.tf && !types.mc && !types.write && !types.match) { $('#tsErr').textContent = t('pickType'); return; }
@@ -4153,6 +4394,22 @@ function onField(e) {
   }
 }
 document.addEventListener('input', onField);
+document.addEventListener('input', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-rich')) richSave(e.target); });
+// Paste as plain text (formatting from web pages is not copied); Enter = new line
+document.addEventListener('paste', function (e) {
+  if (!e.target.closest || !e.target.closest('[data-rich]')) return;
+  e.preventDefault();
+  var txt = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+  document.execCommand('insertText', false, txt.replace(/\r/g, ''));
+});
+document.addEventListener('mousedown', function (e) { var b = e.target.closest && e.target.closest('[data-fmt]'); if (b) e.preventDefault(); });
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-fmt]'); if (b) applyFmt(b.getAttribute('data-fmt')); });
+document.addEventListener('keydown', function (e) {
+  var box = e.target.closest && e.target.closest('[data-rich]'); if (!box) return;
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); richSave(box); }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'u')) { e.preventDefault(); applyFmt(e.key === 'b' ? 'bold' : 'underline'); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'i') e.preventDefault();   // no italics (not kept)
+}, true);
 document.addEventListener('change', function (e) {
   if (e.target.getAttribute && e.target.getAttribute('data-act-change') === 'setStudentPeriod') {
     var sel = e.target;
@@ -4182,7 +4439,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && !$('#modal').hidden) { if (S.modalClosable) closeModal(); return; }
   if (!$('#modal').hidden || S.view !== 'set') return;
   var tag = (e.target.tagName || '').toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target.isContentEditable)) return;
   var num = Number(e.key);
   if (S.prep && S.prep.active) {
     if (S.prep.phase === 'q' && num >= 1 && num <= S.prep.qs[S.prep.i].options.length) { e.preventDefault(); prepPick(num - 1); }
@@ -4250,7 +4507,8 @@ function endDrag() {
 document.addEventListener('dragend', endDrag);
 
 
-applySize();
+applySize(); applyTheme();
+if (window.__demoDB) window.__S = S;   // demo + tests only (not in the real Apps Script page)
 start();
 })();
 </script>
