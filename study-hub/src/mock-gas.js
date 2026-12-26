@@ -38,6 +38,7 @@
       return out;
     };
     this.clearContent = function () { for (var i = 0; i < nr; i++) { var row = rows[r + i - 1]; if (row) for (var j = 0; j < nc; j++) row[c + j - 1] = ''; } return this; };
+    this.setValue = function (v) { return this.setValues([[v]]); };
     this.setFontWeight = this.setNumberFormat = function () { return this; };
   }
   function Sheet(name) {
@@ -45,6 +46,7 @@
     this.getLastRow = function () { for (var i = rows.length; i > 0; i--) if ((rows[i - 1] || []).some(function (v) { return v !== '' && v != null; })) return i; return 0; };
     this.getRange = function (r, c, nr, nc) { return new Range(rows, r, c, nr || 1, nc || 1); };
     this.setFrozenRows = function () {};
+    this.deleteRow = function (r) { rows.splice(r - 1, 1); };
   }
   window.SpreadsheetApp = { getActiveSpreadsheet: function () { return {
     getSheetByName: function (n) { return DB.sheets[n] ? new Sheet(n) : null; },

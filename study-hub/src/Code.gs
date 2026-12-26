@@ -182,6 +182,38 @@ function rewrite_(name, objs) {
   delete _cache[name];
 }
 
+// Add many rows at the end of a tab in one write (does not read the tab first).
+function append_(name, objs) {
+  if (!objs.length) return;
+  var sh = tab_(name), head = TABS[name];
+  sh.getRange(sh.getLastRow() + 1, 1, objs.length, head.length).setNumberFormat('@')
+    .setValues(objs.map(function (o) { return toArr_(name, o); }));
+  delete _cache[name];
+}
+
+// Pictures can be shared by several sets (copies, imports). The Images tab can hold many
+// megabytes, so these helpers read only the small id columns, never the picture data.
+function imageIndex_() {
+  var sh = tab_('Images'), n = sh.getLastRow() - 1, out = [];
+  if (n < 1) return out;
+  sh.getRange(2, 1, n, 3).getValues().forEach(function (r, i) {
+    out.push({ row: i + 2, imageId: String(r[0]), setId: String(r[1]), created: String(r[2]) });
+  });
+  return out;
+}
+// Remove pictures no card uses any more (plus pictures uploaded but never saved, after 1 day).
+function cleanImages_() {
+  var used = {};
+  rows_('Cards').forEach(function (c) { if (c.imageId) used[c.imageId] = 1; });
+  var dayAgo = new Date(Date.now() - 86400000).toISOString();
+  var drop = imageIndex_().filter(function (i) { return !used[i.imageId] && (i.setId || i.created < dayAgo); });
+  if (!drop.length) return;
+  var sh = tab_('Images');
+  drop.sort(function (a, b) { return b.row - a.row; });   // bottom first so row numbers stay right
+  drop.forEach(function (i) { sh.deleteRow(i.row); });
+  delete _cache.Images;
+}
+
 function now_() { return new Date().toISOString(); }
 function newId_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 10); }
 function clip_(s, n) { return String(s == null ? '' : s).trim().slice(0, n); }
@@ -669,18 +701,12 @@ function saveSet(s) {
     rewrite_('Cards', others.concat(cards.map(function (c, i) {
       return { setId: setId, cardId: c.cardId, order: i + 1, term: c.term, definition: c.definition, imageId: c.imageId, quiz: c.quiz, es: c.es, vi: c.vi };
     })));
-    // Pictures: link the ones this set uses, drop the ones it no longer uses
-    // (and leftovers from sets that were never saved, after 1 day).
+    // Pictures: new uploads get this set's id; pictures no card uses any more are removed.
     var used = {};
     cards.forEach(function (c) { if (c.imageId) used[c.imageId] = 1; });
-    var dayAgo = new Date(Date.now() - 86400000).toISOString();
-    var imgs = rows_('Images'), keep = [], changed = false;
-    imgs.forEach(function (i) {
-      if (used[i.imageId]) { if (i.setId !== setId) { i.setId = setId; changed = true; } keep.push(i); }
-      else if (i.setId === setId || (!i.setId && i.created < dayAgo)) changed = true; // drop it
-      else keep.push(i);
-    });
-    if (changed) rewrite_('Images', keep);
+    var ish = tab_('Images');
+    imageIndex_().forEach(function (i) { if (used[i.imageId] && !i.setId) ish.getRange(i.row, 2).setValue(setId); });
+    cleanImages_();
   });
   return { setId: setId, teacher: teacherData_() };
 }
@@ -695,15 +721,11 @@ function duplicateSet(setId) {
     var newSet = newId_();
     add_('Sets', { setId: newSet, title: (set.title + ' (copy)').slice(0, 120), description: set.description, termLang: set.termLang, defLang: set.defLang,
       updated: now_(), archived: '', folder: set.folder });
-    var imgs = {}, newImgs = [];
-    rows_('Images').forEach(function (i) { imgs[i.imageId] = i; });
+    // the copy shares the same pictures (a picture is only removed when no card uses it)
     var cards = rows_('Cards').filter(function (c) { return c.setId === setId; }).map(function (c) {
-      var img = '';
-      if (c.imageId && imgs[c.imageId]) { img = 'img' + newId_(); newImgs.push({ imageId: img, setId: newSet, created: now_(), data: imgs[c.imageId].data }); }
-      return { setId: newSet, cardId: newId_(), order: c.order, term: c.term, definition: c.definition, imageId: img, quiz: c.quiz, es: c.es, vi: c.vi };
+      return { setId: newSet, cardId: newId_(), order: c.order, term: c.term, definition: c.definition, imageId: c.imageId, quiz: c.quiz, es: c.es, vi: c.vi };
     });
-    rewrite_('Cards', rows_('Cards').concat(cards));
-    if (newImgs.length) rewrite_('Images', rows_('Images').concat(newImgs));
+    append_('Cards', cards);
     return { setId: newSet, teacher: teacherData_() };
   });
 }
@@ -726,7 +748,7 @@ function deleteSet(setId) {
     var not = function (r) { return r.setId !== setId; };
     rewrite_('Sets', rows_('Sets').filter(not));
     rewrite_('Cards', rows_('Cards').filter(not));
-    rewrite_('Images', rows_('Images').filter(not));
+    cleanImages_();
     rewrite_('Assign', rows_('Assign').filter(not));
     rewrite_('Progress', rows_('Progress').filter(not));
   });
@@ -1282,17 +1304,20 @@ function liveAnswer(classId, qid, optIndex) {
  *           cards: [{ t: term, d: definition, es, vi, img: 'data:image/jpeg;base64,...' }] }]
  * The page sends a few sets per call. Returns { added: n, teacher }.
  * ================================================================ */
-function importSets(list) {
+function importSets(list, lite) {
   needTeacher_();
   list = (list || []).slice(0, 25);
-  var added = 0;
+  var added = 0, imgMap = {};
   locked_(function () {
     var setsNew = [], cardsNew = [], imgsNew = [], assignNew = [], folders = [];
     var classIds = rows_('Classes').map(function (c) { return c.classId; });
+    var knownImg = {}, sameData = {};
+    if (list.some(function (s) { return (s.cards || []).some(function (c) { return /^img\w+$/.test(String(c.img || '')); }); }))
+      imageIndex_().forEach(function (i) { knownImg[i.imageId] = 1; });
     list.forEach(function (s) {
       var title = clip_(s && s.title, 120);
       var cards = (s.cards || []).map(function (c) {
-        return { term: clip_(c.t, MAX_TEXT), definition: clip_(c.d, MAX_TEXT), es: clip_(c.es, MAX_TEXT), vi: clip_(c.vi, MAX_TEXT), img: String(c.img || '') };
+        return { term: clip_(c.t, MAX_TEXT), definition: clip_(c.d, MAX_TEXT), es: clip_(c.es, MAX_TEXT), vi: clip_(c.vi, MAX_TEXT), img: String(c.img || ''), src: String(c.src || '').slice(0, 500) };
       }).filter(function (c) { return c.term || c.definition; }).slice(0, MAX_CARDS);
       if (!title || !cards.length) return;
       var setId = newId_(), fl = folderList_(s.folders || s.folder);
@@ -1300,8 +1325,11 @@ function importSets(list) {
       setsNew.push({ setId: setId, title: title, description: clip_(s.description, 500), termLang: 'en', defLang: 'en', updated: now_(), archived: '', folder: fl.join(', ') });
       cards.forEach(function (c, i) {
         var imgId = '';
-        if (/^data:image\/(jpeg|png|webp|gif);base64,/.test(c.img) && c.img.length <= MAX_IMAGE_CHARS) {
-          imgId = 'img' + newId_(); imgsNew.push({ imageId: imgId, setId: setId, created: now_(), data: c.img });
+        if (/^img\w+$/.test(c.img) && knownImg[c.img]) imgId = c.img;           // a picture sent in an earlier batch
+        else if (/^data:image\/(jpeg|png|webp|gif);base64,/.test(c.img) && c.img.length <= MAX_IMAGE_CHARS) {
+          imgId = sameData[c.img];                                             // same picture twice in this batch
+          if (!imgId) { imgId = sameData[c.img] = 'img' + newId_(); imgsNew.push({ imageId: imgId, setId: setId, created: now_(), data: c.img }); }
+          if (c.src) imgMap[c.src] = imgId;
         }
         // a card needs both sides; a picture-only side gets a short placeholder the teacher can edit
         cardsNew.push({ setId: setId, cardId: newId_(), order: i + 1, term: c.term || '(picture)', definition: c.definition || '(picture)', imageId: imgId, quiz: '', es: c.es, vi: c.vi });
@@ -1310,11 +1338,12 @@ function importSets(list) {
       added++;
     });
     if (!added) return;
-    rewrite_('Sets', rows_('Sets').concat(setsNew));
-    rewrite_('Cards', rows_('Cards').concat(cardsNew));
-    if (imgsNew.length) rewrite_('Images', rows_('Images').concat(imgsNew));
-    if (assignNew.length) rewrite_('Assign', rows_('Assign').concat(assignNew));
+    append_('Sets', setsNew);
+    append_('Cards', cardsNew);
+    append_('Images', imgsNew);
+    append_('Assign', assignNew);
     if (folders.length) saveFolders_(savedFolders_().concat(folders));
   });
-  return { added: added, teacher: teacherData_() };
+  // imgMap: picture web address → saved picture id, so the page can reuse it in later batches
+  return { added: added, imgMap: imgMap, teacher: lite ? null : teacherData_() };
 }

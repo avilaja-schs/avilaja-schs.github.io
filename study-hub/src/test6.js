@@ -48,10 +48,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let d = await db();
   const copyId = d.sheets.Sets.slice(1).find(r => r[1] === 'Kelp forest vocabulary (copy)')[0];
   const copyHold = d.sheets.Cards.slice(1).find(r => r[0] === copyId && r[3] === 'Holdfast');
-  ok(copyHold[5] && copyHold[5] !== imgId && d.sheets.Images.slice(1).some(r => r[0] === copyHold[5] && r[1] === copyId), 'picture copied for the new set (its own copy)');
+  ok(copyHold[5] === imgId && d.sheets.Images.slice(1).filter(r => r[0] === imgId).length === 1, 'copy shares the same picture (no second copy stored)');
   ok(!d.sheets.Assign.slice(1).some(r => r[1] === copyId), 'copy is not assigned to any class yet');
   await T.fill('[data-ed=title]', 'Kelp quiz Period 4'); await T.click('text=💾 Save set'); await T.waitForSelector('.list-row:has-text("Kelp quiz Period 4")');
-  ok(true, 'renamed copy saved');
+  d = await db();
+  ok(d.sheets.Images.slice(1).some(r => r[0] === imgId), 'renamed copy saved; shared picture still kept');
 
   // ---- student: missed cards + translations ----
   const M = await open('maria');

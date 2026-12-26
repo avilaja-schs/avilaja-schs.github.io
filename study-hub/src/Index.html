@@ -2031,8 +2031,15 @@ function bulkLoad(text, fileName) {
 // Pictures given as web addresses (e.g. Quizlet's o.quizlet.com) are downloaded and shrunk here,
 // 4 at a time, before the sets are sent. A picture that can't be downloaded is left out.
 function bulkFetchPictures(rows, done) {
-  var jobs = [];
-  rows.forEach(function (r) { r.cards.forEach(function (c) { if (c.img && /^https:\/\//.test(c.img)) jobs.push(c); }); });
+  // each web address is downloaded once, even if many cards use the same picture
+  var byUrl = {}, jobs = [];
+  rows.forEach(function (r) { r.cards.forEach(function (c) {
+    if (c.img && /^https:\/\//.test(c.img)) {
+      c.src = c.img;
+      if (!byUrl[c.img]) { byUrl[c.img] = { img: c.img, cards: [] }; jobs.push(byUrl[c.img]); }
+      byUrl[c.img].cards.push(c);
+    }
+  }); });
   if (!jobs.length) return done(0, 0);
   var next = 0, ok = 0, bad = 0, running = 0;
   var msg = function () { var m = $('#bulkMsg'); if (m) m.textContent = 'Copying pictures… ' + (ok + bad) + ' of ' + jobs.length; };
@@ -2042,7 +2049,8 @@ function bulkFetchPictures(rows, done) {
       (function (c) {
         fetch(c.img, { mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
           .then(function (blob) { return shrinkImage(blob); })
-          .then(function (data) { c.img = data; ok++; }, function () { c.img = ''; bad++; })
+          .then(function (data) { c.cards.forEach(function (k) { k.img = data; }); ok++; },
+                function () { c.cards.forEach(function (k) { k.img = ''; }); bad++; })
           .then(function () { running--; msg(); if (ok + bad === jobs.length) done(ok, bad); else pump(); });
       })(c);
     }
@@ -2056,25 +2064,37 @@ function bulkGo() {
     bulkFetchPictures(todo, function (ok, bad) { b.picsDone = true; b.picNote = ok || bad ? ok + ' pictures copied' + (bad ? ', ' + bad + ' could not be copied' : '') : ''; b.busy = false; bulkGo(); });
     return;
   }
-  // send a few sets at a time (Google limits how much one call can carry)
-  var chunks = [], cur = [], size = 0;
-  todo.forEach(function (r) {
-    var s = { title: r.title, folders: r.folders.split(',').map(function (f) { return f.trim(); }).filter(String), classIds: r.classIds,
-      cards: r.cards.map(function (c) { return { t: c.t, d: c.d, es: c.es || '', vi: c.vi || '', img: /^data:image\//.test(c.img) ? c.img : '' }; }) };
-    var n = JSON.stringify(s).length;
-    if (cur.length && (cur.length >= 5 || size + n > 900000)) { chunks.push(cur); cur = []; size = 0; }
-    cur.push(s); size += n;
-  });
-  if (cur.length) chunks.push(cur);
-  var i = 0, added = 0;
+  // send a few sets at a time (Google limits how much one call can carry).
+  // A picture already saved in an earlier batch is sent as its id, not again as data.
+  var imgMap = {}, pos = 0, added = 0, i = 0, chunks = [];
+  function payload(r) {
+    return { title: r.title, folders: r.folders.split(',').map(function (f) { return f.trim(); }).filter(String), classIds: r.classIds,
+      cards: r.cards.map(function (c) {
+        var img = c.src && imgMap[c.src] ? imgMap[c.src] : (/^data:image\//.test(c.img) ? c.img : '');
+        return { t: c.t, d: c.d, es: c.es || '', vi: c.vi || '', img: img, src: c.src || '' };
+      }) };
+  }
+  function nextChunk() {
+    var cur = [], size = 0;
+    while (pos < todo.length) {
+      var s = payload(todo[pos]), n = JSON.stringify(s).length;
+      if (cur.length && (cur.length >= 5 || size + n > 900000)) break;
+      cur.push(s); size += n; pos++;
+    }
+    return cur;
+  }
   (function next() {
+    if (i >= chunks.length && pos < todo.length) chunks.push(nextChunk());
     if (i >= chunks.length) {
       var note = b.picNote ? ' (' + b.picNote + ')' : '';
       b.busy = false; b.msg = '✅ Imported ' + added + ' sets.' + note; b.rows = []; b.text = ''; b.fileName = ''; b.picsDone = false; b.picNote = '';
       S.view = 'teacher'; S.tTab = 'sets'; S.folderFilter = ''; render(); toast('✅ Imported ' + added + ' sets' + note); return;
     }
     var m = $('#bulkMsg'); if (m) m.textContent = 'Importing… ' + added + ' of ' + todo.length + ' sets done';
-    callRetry('importSets', [chunks[i]]).then(function (r) { added += r.added; S.boot.teacher = r.teacher; i++; next(); })
+    var last = pos >= todo.length;
+    callRetry('importSets', [chunks[i], !last]).then(function (r) {
+      added += r.added; for (var k in (r.imgMap || {})) imgMap[k] = r.imgMap[k];
+      if (r.teacher) S.boot.teacher = r.teacher; i++; next(); })
       .catch(function (e) { b.busy = false; b.msg = 'Stopped after ' + added + ' sets: ' + errText(e) + '. Fix it and click Import again for the rest.';
         // drop the ones already imported so a retry does not make doubles
         var doneTitles = {}; chunks.slice(0, i).forEach(function (c) { c.forEach(function (s) { doneTitles[s.title] = 1; }); });
