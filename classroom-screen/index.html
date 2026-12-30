@@ -3259,12 +3259,21 @@ async function exportScreens(btn) {
   const out = { kind: 'classroom-screen-screens', v: 1, made: new Date().toISOString(), decks, templates,
     folders: set.folders || [], symbols: set.symbols || [], myWidgets: set.myWidgets || [], backgrounds: set.backgrounds || [], pics };
   const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+  const filename = 'My Classroom Screens ' + new Date().toISOString().slice(0, 10) + '.json';
+  const done = () => { btn.disabled = false; btn.textContent = '⬇ Save my screens to a file'; };
+  // In the claude.ai preview, pages can't download directly: it asks you to confirm the save instead.
+  let dl = null;
+  try { if (window.claude && typeof window.claude.use === 'function') dl = await window.claude.use('downloads'); } catch (e) { dl = null; }
+  if (dl) {
+    try { await dl.save({ filename, data: blob }); toast('Saved ' + decks.length + ' decks and ' + Object.keys(templates).length + ' templates to a file.'); }
+    catch (e) { toast(e && e.code === 'declined' ? 'Not saved.' : 'Couldn\'t save the file here (' + ((e && e.code) || 'error') + ').', true); }
+    done(); return;
+  }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'My Classroom Screens ' + new Date().toISOString().slice(0, 10) + '.json';
+  a.href = URL.createObjectURL(blob); a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  btn.disabled = false; btn.textContent = '⬇ Save my screens to a file';
+  done();
   toast('Saved ' + decks.length + ' decks and ' + Object.keys(templates).length + ' templates to your Downloads folder.');
 }
 function importScreensPick() {
