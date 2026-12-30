@@ -40,7 +40,7 @@
 
 // ---- Settings you can change ---------------------------------------------
 const CONFIG = {
-  VERSION: 36,        // Class Picker version (shown at the bottom of Class Picker)
+  VERSION: 37,        // Class Picker version (shown at the bottom of Class Picker)
   SCREEN_VERSION: 4,  // Classroom Screen version (shown at the bottom of its sidebar)
   APP_TITLE: 'Class Picker',
   HEADER_ROWS: 1,     // rows at the top that are headers, not students
