@@ -191,6 +191,9 @@ body.moving, body.moving * { user-select: none !important; }
 .tb-drop { position: fixed; z-index: 9450; background: #fff; color: #1e1b3a; border-radius: .7rem; padding: .45rem; box-shadow: 0 8px 24px rgba(0,0,0,.4);
            display: grid; grid-template-columns: repeat(6, 1.9rem); gap: .3rem; }
 .tb-drop.list { grid-template-columns: 1fr; min-width: 12rem; max-height: min(70vh, 30rem); overflow-y: auto; }
+.imp-row { display: flex; align-items: center; gap: .45rem; padding: .25rem 0; font-weight: 600; }
+.imp-row input { width: 1.2rem; height: 1.2rem; }
+.row-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tb-drop .fgroup { font-size: .72rem; font-weight: 800; color: #6b6690; text-transform: uppercase; letter-spacing: .04em; padding: .5rem .6rem .15rem; }
 #textbar input.num { width: 3.2rem; height: 2rem; border: 1.5px solid #d9d5ee; border-radius: .4rem; text-align: center; font: inherit; font-weight: 700; color: inherit; background: #fff; -moz-appearance: textfield; }
 #textbar input.num::-webkit-inner-spin-button { display: none; }
@@ -3159,7 +3162,144 @@ function openAppSettings(anchor) { openPop(anchor, (pop) => {
     b.onclick = () => { state.settings.hiddenTpl = []; saveSettings(); if (onHome()) renderHome(); closePop(); };
     pop.appendChild(b);
   }
+  // Move screens between copies of Classroom Screen (e.g. the preview → your real one in your Sheet)
+  pop.appendChild(el('label', { class: 'f' }, 'Move my screens'));
+  pop.appendChild(el('p', { class: 'hint' }, 'Save every deck, template, folder and picture to a file, then add them in your other Classroom Screen (for example from the preview to your real one). Adding never changes or deletes what is already there.'));
+  const row = el('div', { class: 'row-btns' });
+  const ex = el('button', { class: 'small-btn' }, '⬇ Save my screens to a file');
+  const im = el('button', { class: 'small-btn' }, '⬆ Add screens from a file');
+  ex.onclick = () => exportScreens(ex);
+  im.onclick = () => { closePop(); importScreensPick(); };
+  row.append(ex, im); pop.appendChild(row);
 }); }
+
+/* ---------- Move my screens (Jaime, Dec 29): save to a file here, add from the file in another copy ---------- */
+/** Every picture id used by these decks / templates / settings. */
+function picIdsIn(pages, settings) {
+  const ids = new Set();
+  const fromW = (w) => { if (w && w.type === 'pic' && w.d && w.d.picId) ids.add(w.d.picId); };
+  pages.forEach((p) => { if (p.bg && p.bg.type === 'pic' && p.bg.id) ids.add(p.bg.id); (p.widgets || []).forEach(fromW); });
+  (settings.backgrounds || []).forEach((id) => ids.add(id));
+  (settings.myWidgets || []).forEach((m) => fromW(m.w));
+  return Array.from(ids);
+}
+async function exportScreens(btn) {
+  const decks = Object.values(state.decks).map(clone);
+  const templates = clone(state.templates);
+  const set = state.settings;
+  const pages = decks.flatMap((d) => d.pages).concat(Object.values(templates));
+  const ids = picIdsIn(pages, set);
+  btn.disabled = true; btn.textContent = 'Getting pictures… 0 / ' + ids.length;
+  const pics = {};
+  for (let i = 0; i < ids.length; i++) {
+    try { const d = await picSrc(ids[i]); if (d) pics[ids[i]] = d; } catch (e) { /* missing picture: skipped */ }
+    btn.textContent = 'Getting pictures… ' + (i + 1) + ' / ' + ids.length;
+  }
+  const out = { kind: 'classroom-screen-screens', v: 1, made: new Date().toISOString(), decks, templates,
+    folders: set.folders || [], symbols: set.symbols || [], myWidgets: set.myWidgets || [], backgrounds: set.backgrounds || [], pics };
+  const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'My Classroom Screens ' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  btn.disabled = false; btn.textContent = '⬇ Save my screens to a file';
+  toast('Saved ' + decks.length + ' decks and ' + Object.keys(templates).length + ' templates to your Downloads folder.');
+}
+function importScreensPick() {
+  const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json';
+  f.onchange = () => { const file = f.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => importScreensAsk(String(r.result)); r.readAsText(file); };
+  f.click();
+}
+/** Shows what's in the file; you pick which decks and templates to add. */
+function importScreensAsk(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { data = null; }
+  if (!data || data.kind !== 'classroom-screen-screens' || !Array.isArray(data.decks)) { toast('That file is not a Classroom Screen screens file.', true); return; }
+  openPop($('qtSettings'), (pop) => {
+    pop.appendChild(el('h3', {}, 'Add screens from the file'));
+    pop.appendChild(el('p', { class: 'hint' }, 'Pick what to add. Nothing you have now will change or be deleted.'));
+    const boxes = [];
+    const tick = (label, kind, key) => {
+      const id = 'imp' + boxes.length, row = el('label', { class: 'imp-row', for: id });
+      const c = el('input', { type: 'checkbox', id }); c.checked = true; c.dataset.kind = kind; c.dataset.key = key;
+      row.append(c, document.createTextNode(' ' + label)); boxes.push(c); return row;
+    };
+    if (data.decks.length) {
+      pop.appendChild(el('label', { class: 'f' }, 'Decks'));
+      data.decks.forEach((d, i) => pop.appendChild(tick((d.name || 'Deck') + ' · ' + (d.pages || []).length + ' screen' + ((d.pages || []).length === 1 ? '' : 's'), 'deck', String(i))));
+    }
+    const tn = Object.keys(data.templates || {});
+    if (tn.length) {
+      pop.appendChild(el('label', { class: 'f' }, 'Templates'));
+      tn.forEach((n) => pop.appendChild(tick(n, 'tpl', n)));
+    }
+    const msg = el('div', { class: 'hint', 'aria-live': 'polite' });
+    const go = el('button', { class: 'small-btn go' }, 'Add them');
+    go.onclick = async () => {
+      go.disabled = true;
+      const pickDecks = boxes.filter((c) => c.checked && c.dataset.kind === 'deck').map((c) => data.decks[+c.dataset.key]);
+      const pickTpl = boxes.filter((c) => c.checked && c.dataset.kind === 'tpl').map((c) => c.dataset.key);
+      try {
+        const n = await importScreens(data, pickDecks, pickTpl, (t) => { msg.textContent = t; });
+        closePop(); if (onHome()) renderHome();
+        toast('Added ' + n.decks + ' decks and ' + n.tpl + ' templates.');
+      } catch (e) { msg.textContent = 'Something went wrong: ' + (e && e.message ? e.message : e); go.disabled = false; }
+    };
+    pop.append(msg, go);
+  });
+}
+/** Adds the chosen decks / templates (new ids, pictures copied into this Sheet, folders matched by name). */
+async function importScreens(data, decks, tplNames, say) {
+  const set = state.settings;
+  const pages = decks.flatMap((d) => d.pages || []).concat(tplNames.map((n) => data.templates[n]));
+  // 1. pictures: copy each one into this Sheet, remember its new id
+  const want = picIdsIn(pages, { backgrounds: data.backgrounds || [], myWidgets: data.myWidgets || [] }).filter((id) => data.pics && data.pics[id]);
+  const map = {};
+  for (let i = 0; i < want.length; i++) {
+    say('Copying pictures… ' + (i + 1) + ' / ' + want.length);
+    map[want[i]] = await call('saveScreenPic', data.pics[want[i]]);
+    picCache[map[want[i]]] = data.pics[want[i]];
+  }
+  const fixPage = (p) => {
+    p = clone(p);
+    if (p.bg && p.bg.type === 'pic') p.bg.id = map[p.bg.id] || p.bg.id;
+    p.widgets = (p.widgets || []).map((w) => { w.id = uid(); if (w.type === 'pic' && w.d && w.d.picId) w.d.picId = map[w.d.picId] || w.d.picId; return w; });
+    return p;
+  };
+  // 2. folders, matched by name (new ones are added)
+  const folderFor = (oldId) => {
+    if (!oldId) return '';
+    const f = (data.folders || []).find((x) => x.id === oldId); if (!f) return '';
+    set.folders = set.folders || [];
+    let mine = set.folders.find((x) => x.name.trim().toLowerCase() === f.name.trim().toLowerCase());
+    if (!mine) { mine = { id: newId('f'), name: f.name }; set.folders.push(mine); }
+    return mine.id;
+  };
+  // 3. decks (new ids, added at the top)
+  let top = topOrder();
+  decks.forEach((d) => {
+    const nd = { id: newId('d'), name: d.name || 'Deck', folder: folderFor(d.folder), pages: (d.pages || []).map(fixPage), page: 0, used: Date.now(), order: --top };
+    if (!nd.pages.length) return;
+    state.decks[nd.id] = nd; queueSave('deck:' + nd.id, true);
+  });
+  // 4. templates (a name you already use gets "(2)")
+  tplNames.forEach((n) => {
+    let name = n, k = 2;
+    while (state.templates[name]) name = n + ' (' + k++ + ')';
+    const t = fixPage(data.templates[n]); t.name = name;
+    state.templates[name] = t; queueSave('tpl:' + name, true);
+  });
+  // 5. my symbols, my widgets, my backgrounds (only ones not already here)
+  const haveSym = new Set((set.symbols || []).map((x) => JSON.stringify(x)));
+  set.symbols = (set.symbols || []).concat((data.symbols || []).filter((x) => !haveSym.has(JSON.stringify(x))));
+  const haveMine = new Set((set.myWidgets || []).map((m) => m.name));
+  set.myWidgets = (set.myWidgets || []).concat((data.myWidgets || []).filter((m) => !haveMine.has(m.name)).map((m) => { m = clone(m); m.id = newId('m'); if (m.w && m.w.type === 'pic' && m.w.d) m.w.d.picId = map[m.w.d.picId] || m.w.d.picId; return m; }));
+  set.backgrounds = Array.from(new Set((set.backgrounds || []).concat((data.backgrounds || []).map((id) => map[id]).filter(Boolean))));
+  saveSettings();
+  say('Saving to your Sheet…');
+  return { decks: decks.filter((d) => (d.pages || []).length).length, tpl: tplNames.length };
+}
 $('qtSettings').onclick = (e) => openAppSettings(e.currentTarget);
 
 // ---------- Dock ----------
