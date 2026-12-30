@@ -430,6 +430,23 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
                   border: 2px solid rgba(196,150,96,.55); border-radius: .8rem; padding: .3rem; min-height: 0; }
 .lab-map .wall { background: #4b4566; color: #f1edff; border-radius: .7rem; text-align: center; font: 800 max(11px, min(3.4cqh, 1.8cqw))/1.6 var(--name-font); position: relative; }
 .lab-map .wall .door { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); font-size: .75em; padding: 0 .5em; border: 2px dashed rgba(255,255,255,.45); border-radius: .4em; line-height: 1.4; }
+.grp-make { border: none; border-radius: .5em; background: var(--accent); color: var(--accent-ink); font-weight: 800; padding: .3em .7em; white-space: nowrap; }
+body.present .grp-make, body.present .grp-top .icon-btn { display: none; }
+/* 🎲 Make groups panel */
+.gm-seg { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--line); border-radius: .5rem; overflow: hidden; margin: .2rem 0 .5rem; }
+.gm-seg button { border: none; background: transparent; padding: .45rem .3rem; font-weight: 700; font-size: .85rem; color: var(--ink); }
+.gm-seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg-deep); }
+.gm-step { display: grid; grid-template-columns: 2.8rem 1fr 2.8rem; gap: .4rem; }
+.gm-step button, .gm-step input { height: 2.6rem; border: 1.5px solid var(--line); border-radius: .5rem; background: var(--bg-deep); color: var(--ink); font-size: 1.3rem; font-weight: 800; text-align: center; width: 100%; }
+.gm-hint { font: 700 .82rem/1.3 var(--mono); color: var(--muted); margin: .35rem 0 .6rem; }
+.gm-go { width: 100%; border: none; border-radius: .7rem; padding: .7rem; background: var(--accent); color: var(--accent-ink); font: 800 1.3rem/1.2 var(--name-font); box-shadow: 0 3px 0 #1f9f8c; }
+.gm-go:disabled { opacity: .5; }
+.gm-here { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 13rem; overflow: auto; margin: .3rem 0 .2rem; }
+.gm-here button { border: 1.5px solid var(--line); background: var(--bg-deep); color: var(--ink); border-radius: .45rem; padding: .25rem .5rem; font-weight: 700; font-size: .85rem; }
+.gm-here button[aria-pressed="true"] { background: #4a2420; border-color: #ffb4a8; color: #ffb4a8; text-decoration: line-through; }
+.gm-here button.busy { opacity: .6; }
+.gm-classes { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .4rem; }
+.gm-classes button[aria-pressed="true"] { background: var(--ink); color: var(--bg-deep); }
 .grp-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--muted); font-weight: 700; padding: 1rem; font-size: max(13px, min(5cqh, 2.6cqw)); }
 
 /* ---------- Bottom bar (Jaime, Dec 23: everything in one bar at the bottom) ----------
@@ -687,7 +704,7 @@ body.pen-on #penbar { display: flex; }
    Everything you build is saved in your Google Sheet ("_Screen" tab), so it's the
    same on any computer. Pictures are saved in the "_ScreenPics" tab.
    ========================================================================= */
-const PAGE_VERSION = 3;   // bump together with CONFIG.SCREEN_VERSION in Code.gs
+const PAGE_VERSION = 4;   // bump together with CONFIG.SCREEN_VERSION in Code.gs
 
 // ---------- Small helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -2398,15 +2415,18 @@ const TYPES = {
       body.innerHTML = '<div class="grp"><div class="grp-top"><span class="info">' + esc(info) + '</span>' +
         '<span class="seg" role="group" aria-label="How to show the groups"><button data-view="boxes" aria-pressed="' + (w.d.view !== 'map') + '">▦ Boxes</button>' +
         '<button data-view="map" aria-pressed="' + (w.d.view === 'map') + '">⚗ Lab map</button></span>' +
-        '<button class="icon-btn" data-refresh title="Get the newest groups from Class Picker" aria-label="Get the newest groups">⟳</button></div><div class="grp-area"></div></div>';
+        '<button class="icon-btn" data-refresh title="Get the newest groups from Class Picker" aria-label="Get the newest groups">⟳</button>' +
+        '<button class="grp-make" data-make title="Make new groups here (same rules and roles as Class Picker)">🎲 Make groups</button></div><div class="grp-area"></div></div>';
       const area = body.querySelector('.grp-area');
       body.querySelector('.grp-top').addEventListener('click', (e) => {
         const v = e.target.closest('[data-view]');
         if (v) { w.d.view = v.dataset.view; remount(w); saveBoard(); }
         if (e.target.closest('[data-refresh]')) refreshGroups(false);
+        const mk = e.target.closest('[data-make]');
+        if (mk) openGroupMaker(w, mk);
       });
       if (!snap || !snap.groups || !snap.groups.length) {
-        area.innerHTML = '<div class="grp-msg">No groups for ' + esc(cls || 'this class') + ' yet.<br>Make groups in Class Picker, then press ⟳.</div>';
+        area.innerHTML = '<div class="grp-msg">No groups for ' + esc(cls || 'this class') + ' yet.<br>Press 🎲 Make groups (or make them in Class Picker).</div>';
         return;
       }
       const roles = snap.roles || [];
@@ -2963,6 +2983,186 @@ async function refreshGroups(quiet) {
     if (!quiet) toast('Newest groups loaded.');
   } catch (e) { if (!quiet) toast('Couldn\'t get the groups. Check your internet.', true); }
   groupsBusy = false;
+}
+// While a screen with a Groups box is showing, check for newer groups every 8 seconds
+// (so groups made or changed in Class Picker show up here by themselves).
+setInterval(() => {
+  if (!state.loaded || document.hidden || onHome() || !board() || !page().widgets.some((w) => w.type === 'groups')) return;
+  refreshGroups(true);
+}, 8000);
+
+/* ---------- 🎲 Make groups right here (Jaime, Dec 29) ----------
+   Same way as Class Picker: the class list and today's absences come from your Sheet,
+   "keep apart / keep together" rules from the "_Rules" tab, roles from "_Settings".
+   The new groups go into the "_Groups" tab, so Class Picker shows them too. */
+const GM = {};                                    // class name → { students, rules, settings, today }
+const GM_DEFAULT_ROLES = ['Reader', 'Recorder', 'Timekeeper', 'Reporter'];
+function gmRand(n) {
+  if (window.crypto && crypto.getRandomValues) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+  return Math.floor(Math.random() * n);
+}
+function gmShuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = gmRand(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+/** Student ids the same way as Class Picker: the name, plus " #2", " #3" for a repeated name. */
+function gmKeys(students) {
+  const seen = {};
+  students.forEach((s) => { seen[s.name] = (seen[s.name] || 0) + 1; s.key = seen[s.name] === 1 ? s.name : s.name + ' #' + seen[s.name]; });
+  return students;
+}
+/** How many groups (same rule as Class Picker: no group smaller than asked, when possible). */
+function gmGroupCount(n, v, mode) {
+  if (mode === 'count') return Math.max(1, Math.min(v, n));
+  const fewer = Math.max(1, Math.floor(n / v));
+  if (Math.ceil(n / fewer) <= v + 1) return fewer;
+  return Math.max(1, Math.round(n / v));
+}
+/** Same as Class Picker's assignWithRules: even groups that follow the rules when possible. */
+function gmAssign(pool, k, rules) {
+  k = Math.max(1, Math.min(k, pool.length || 1));
+  const inPool = new Set(pool);
+  const active = rules.filter((r) => r.a !== r.b && inPool.has(r.a) && inPool.has(r.b));
+  const apart = active.filter((r) => r.type === 'apart'), together = active.filter((r) => r.type === 'together');
+  const parent = {}; pool.forEach((p) => (parent[p] = p));
+  const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+  together.forEach((r) => (parent[find(r.a)] = find(r.b)));
+  const unitMap = {}; pool.forEach((p) => (unitMap[find(p)] = unitMap[find(p)] || []).push(p));
+  const units = Object.values(unitMap), n = pool.length;
+  let best = null;
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const caps = gmShuffle(Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0)));
+    const groups = Array.from({ length: k }, () => []), where = {};
+    const order = gmShuffle(units).sort((a, b) => b.length - a.length);
+    for (const u of order) {
+      const clashes = (gi) => apart.filter((r) => (u.includes(r.a) && where[r.b] === gi) || (u.includes(r.b) && where[r.a] === gi)).length;
+      const room = (gi) => caps[gi] - groups[gi].length;
+      const all = groups.map((g, gi) => gi);
+      let cands = all.filter((gi) => room(gi) >= u.length && clashes(gi) === 0);
+      if (!cands.length) cands = all.filter((gi) => room(gi) >= u.length);
+      if (!cands.length) cands = all;
+      cands = gmShuffle(cands).sort((a, b) => clashes(a) - clashes(b) || room(b) - room(a));
+      u.forEach((key) => { groups[cands[0]].push(key); where[key] = cands[0]; });
+    }
+    const broken = apart.filter((r) => where[r.a] === where[r.b]).concat(together.filter((r) => where[r.a] !== where[r.b]));
+    const overflow = groups.reduce((t, g, gi) => t + Math.max(0, g.length - caps[gi]), 0);
+    const score = broken.length * 10 + overflow;
+    if (!best || score < best.score) best = { score, groups, broken };
+    if (score === 0) break;
+  }
+  best.groups = best.groups.map((g) => gmShuffle(g));
+  return best;
+}
+/** Opens the 🎲 Make groups panel for a Groups box. */
+function openGroupMaker(w, anchor) {
+  const cls = () => groupsClass(w);
+  let busy = false;
+  const draw = (pop) => {
+    pop.innerHTML = '';
+    const c = cls(), data = GM[c];
+    pop.appendChild(el('h3', {}, '🎲 Make groups'));
+    // class
+    if (state.classes.length > 1) {
+      const row = el('div', { class: 'gm-classes', role: 'group', 'aria-label': 'Class' });
+      state.classes.forEach((name) => {
+        const b = el('button', { class: 'small-btn', 'aria-pressed': String(name === c) }, esc(name));
+        b.onclick = () => { w.d.cls = name; saveBoard(); remount(w); load(); };
+        row.appendChild(b);
+      });
+      pop.appendChild(row);
+    }
+    if (!data) { pop.appendChild(el('p', { class: 'hint' }, 'Getting ' + esc(c || 'the class') + ' from your Sheet…')); return; }
+    const here = data.students.filter((s) => !s.absent);
+    // split by
+    const mode = w.d.mode === 'count' ? 'count' : 'size';
+    const num = Math.max(1, +w.d.num || (mode === 'count' ? 4 : 3));
+    const seg = el('div', { class: 'gm-seg', role: 'group', 'aria-label': 'How to split' });
+    [['size', 'Students per group'], ['count', 'Number of groups']].forEach(([m, label]) => {
+      const b = el('button', { 'aria-pressed': String(mode === m) }, label);
+      b.onclick = () => { w.d.mode = m; w.d.num = m === 'count' ? 4 : 3; saveBoard(); draw(pop); };
+      seg.appendChild(b);
+    });
+    pop.appendChild(seg);
+    const step = el('div', { class: 'gm-step' });
+    const minus = el('button', { 'aria-label': 'Less' }, '−'), plus = el('button', { 'aria-label': 'More' }, '+');
+    const input = el('input', { type: 'number', min: '1', inputmode: 'numeric', 'aria-label': mode === 'count' ? 'Number of groups' : 'Students per group' });
+    input.value = num;
+    const setNum = (v) => { w.d.num = Math.max(1, Math.min(40, Math.round(v) || 1)); saveBoard(); draw(pop); };
+    minus.onclick = () => setNum(num - 1); plus.onclick = () => setNum(num + 1);
+    input.onchange = () => setNum(+input.value);
+    step.append(minus, input, plus); pop.appendChild(step);
+    const k = here.length ? gmGroupCount(here.length, num, mode) : 0;
+    const small = k ? Math.floor(here.length / k) : 0, big = k ? Math.ceil(here.length / k) : 0;
+    pop.appendChild(el('div', { class: 'gm-hint' }, here.length
+      ? (mode === 'size' ? num + ' per group = ' : '') + k + ' group' + (k === 1 ? '' : 's') + ' (' + (small === big ? small : small + '–' + big) + ' each)' +
+        (data.rules.length ? ' · ' + data.rules.length + ' rule' + (data.rules.length === 1 ? '' : 's') : '')
+      : 'No one is marked here.'));
+    const go = el('button', { class: 'gm-go' }, busy ? 'Making…' : 'Make groups');
+    go.disabled = busy || !here.length;
+    go.onclick = () => make(pop);
+    pop.appendChild(go);
+    // who's here
+    pop.appendChild(el('label', { class: 'f' }, 'Who\'s here: ' + here.length + ' of ' + data.students.length + ' (tap a name to mark absent)'));
+    const list = el('div', { class: 'gm-here' });
+    data.students.forEach((st) => {
+      const b = el('button', { 'aria-pressed': String(!!st.absent), title: st.absent ? 'Absent: tap to mark here' : 'Here: tap to mark absent' }, esc(st.name));
+      if (st.busy) b.classList.add('busy');
+      b.onclick = () => toggleAbsent(st, pop);
+      list.appendChild(b);
+    });
+    pop.appendChild(list);
+    pop.appendChild(el('p', { class: 'hint' }, 'Absences save to your Sheet (same as Class Picker). Rules and roles come from Class Picker. The new groups show in Class Picker too.'));
+  };
+  const redraw = () => { if (!$('pop').classList.contains('hidden') && popAnchor === anchor) draw($('pop')); };
+  const load = async () => {
+    const c = cls(); if (!c) return;
+    redraw();
+    try {
+      const d = await call('getGroupMaker', c);
+      GM[c] = { students: gmKeys(d.students || []), rules: d.rules || [], settings: d.settings || {}, today: d.today, snapshot: d.snapshot };
+      if (d.snapshot) state.groups[c] = d.snapshot;
+    } catch (e) { toast('Couldn\'t get ' + c + ' from your Sheet: ' + ((e && e.message) || 'connection problem'), true); }
+    redraw();
+  };
+  async function toggleAbsent(st, pop) {
+    const c = cls(), want = !st.absent;
+    st.absent = want; st.busy = true; draw(pop);
+    try { const r = await call('setAbsent', c, st.row, st.name, want); if (r && r.row) st.row = r.row; }
+    catch (e) { st.absent = !want; toast('Couldn\'t save ' + st.name + ': ' + ((e && e.message) || 'connection problem'), true); }
+    st.busy = false; redraw();
+  }
+  async function make(pop) {
+    const c = cls(), data = GM[c];
+    if (!data || busy) return;
+    const here = data.students.filter((s) => !s.absent);
+    if (!here.length) return;
+    const mode = w.d.mode === 'count' ? 'count' : 'size', num = Math.max(1, +w.d.num || (mode === 'count' ? 4 : 3));
+    const res = gmAssign(here.map((s) => s.key), gmGroupCount(here.length, num, mode), data.rules);
+    const byKey = Object.fromEntries(data.students.map((s) => [s.key, s]));
+    const old = state.groups[c];
+    const roles = data.settings.rolesOn ? (data.settings.roles && data.settings.roles.length ? data.settings.roles : GM_DEFAULT_ROLES) : [];
+    const snap = {
+      cls: c, day: data.today || state.today, by: 'screen', roles,
+      groups: res.groups.map((keys, i) => {
+        const was = old && old.groups && old.groups[i] && old.groups[i].label;   // keep group names you gave in Class Picker
+        return { label: was && !/^Group \d+$/.test(was) ? was : 'Group ' + (i + 1), names: keys.map((k) => byKey[k].name), keys };
+      })
+    };
+    busy = true; draw(pop);
+    try {
+      const made = await call('saveGroupsSnapshot', snap);
+      state.groups[c] = Object.assign(snap, { made, savedAt: new Date().toISOString() });
+      page().widgets.filter((x) => x.type === 'groups' && groupsClass(x) === c).forEach(remount);
+      closePop();
+      toast(res.broken.length
+        ? 'New groups. Couldn\'t follow every rule: ' + res.broken.map((r) => (byKey[r.a] || {}).name + ' & ' + (byKey[r.b] || {}).name).join('; ') + '.'
+        : 'New groups for ' + c + '. Class Picker shows them too.', !!res.broken.length);
+    } catch (e) { toast('Couldn\'t save the groups: ' + ((e && e.message) || 'connection problem'), true); }
+    busy = false; redraw();
+  }
+  openPop(anchor, draw);
+  load();
 }
 
 // ---------- Spotlight ----------

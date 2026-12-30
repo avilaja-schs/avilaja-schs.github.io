@@ -41,7 +41,7 @@
 // ---- Settings you can change ---------------------------------------------
 const CONFIG = {
   VERSION: 36,        // Class Picker version (shown at the bottom of Class Picker)
-  SCREEN_VERSION: 3,  // Classroom Screen version (shown at the bottom of its sidebar)
+  SCREEN_VERSION: 4,  // Classroom Screen version (shown at the bottom of its sidebar)
   APP_TITLE: 'Class Picker',
   HEADER_ROWS: 1,     // rows at the top that are headers, not students
   NAME_COL: 1,        // A
@@ -50,11 +50,16 @@ const CONFIG = {
   SKIP_PREFIX: '_',   // tabs starting with this are not classes
   CHECKBOX_ROWS: 60,  // how many rows get a checkbox in new class tabs
 
-  // true  = every time you OPEN the app, everyone starts as "here" (all
-  //         absent boxes are cleared), so you never carry over yesterday's
-  //         absences by mistake. Refresh during class does NOT clear them.
+  // true  = everyone starts as "here" (all absent boxes are cleared), so you never
+  //         carry over yesterday's absences by mistake. Refresh does NOT clear them.
   // false = absences stay until the end of the day, then clear by themselves.
-  CLEAR_ABSENCES_ON_OPEN: true
+  CLEAR_ABSENCES_ON_OPEN: true,
+  // When the fresh start above happens:
+  //   'day'  = the FIRST time you open Class Picker or Classroom Screen each day (Dec 29:
+  //            so attendance and groups you made in Classroom Screen aren't wiped when you
+  //            open Class Picker later the same day).
+  //   'open' = EVERY time you open Class Picker (how it worked before Dec 29).
+  FRESH_START: 'day'
 };
 
 // ---- Privacy guard -----------------------------------------------------------
@@ -186,7 +191,7 @@ function dataSheet_(name, headers) {
  */
 function getData(startFresh) {
   teacherOnly_();
-  const clearAll = !!startFresh && CONFIG.CLEAR_ABSENCES_ON_OPEN;
+  const clearAll = !!startFresh && CONFIG.CLEAR_ABSENCES_ON_OPEN && freshStartDue_();
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -442,6 +447,7 @@ const picsSheet_ = () => dataSheet_(PICS_SHEET, ['Picture id (do not edit)', 'Ad
 /** Everything the Classroom Screen needs when it opens. */
 function getScreenData() {
   teacherOnly_();
+  markFreshDone_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const classes = ss.getSheets().filter(isClassSheet_).map(function (s) { return s.getName(); });
   const boards = {}, templates = {}, decks = {};
@@ -523,6 +529,48 @@ function getScreenPic(id) {
   return (sh && readBlob_(sh, String(id))) || '';
 }
 
+// ---- Fresh start once a day ------------------------------------------------
+/**
+ * True if today's fresh start (everyone "here") hasn't happened yet, and marks it done.
+ * With FRESH_START: 'open' it's always true (the old way). Classroom Screen also marks it
+ * done when it opens, so attendance taken there first is kept when Class Picker opens.
+ */
+function freshStartDue_() {
+  if (CONFIG.FRESH_START === 'open') return true;
+  const props = PropertiesService.getScriptProperties(), today = todayKey_();
+  if (props.getProperty('freshDay') === today) return false;
+  props.setProperty('freshDay', today);
+  return true;
+}
+/** Classroom Screen opened: today's fresh start counts as done (old days' absences still clear by date). */
+function markFreshDone_() {
+  if (CONFIG.FRESH_START === 'open') return;
+  try { PropertiesService.getScriptProperties().setProperty('freshDay', todayKey_()); } catch (e) { /* not important */ }
+}
+
+// ---- Making groups in Classroom Screen ----------------------------------------
+/**
+ * Everything the Classroom Screen needs to make groups for one class, the same way
+ * Class Picker does: the students (with today's absences), the rules and the roles.
+ */
+function getGroupMaker(className) {
+  teacherOnly_();
+  const sheet = getClassSheet_(String(className));
+  const today = todayKey_();
+  const students = [];
+  readRows_(sheet).forEach(function (r, i) {
+    const name = String(r[0]).trim();
+    if (!name) return;
+    students.push({ row: i + CONFIG.HEADER_ROWS + 1, name: name, absent: isChecked_(r[1]) && dateKey_(r[2]) === today });
+  });
+  return {
+    today: today, students: students,
+    rules: readRules_()[className] || [],
+    settings: readSettings_(),
+    snapshot: readAllGroups_()[className] || null
+  };
+}
+
 // ---- Groups from Class Picker ("_Groups" tab) ------------------------------
 // Class Picker (ScreenSync.html) sends the groups every time they change:
 //   { cls, day, groups: [{ label, names: [...] }], roles: [...] }
@@ -537,14 +585,18 @@ function saveGroupsSnapshot(snap) {
       cls: String(snap.cls), day: String(snap.day || todayKey_()),
       savedAt: new Date().toISOString(),
       groups: snap.groups.slice(0, 40).map(function (g) {
-        return { label: String(g.label || '').slice(0, 40), names: (g.names || []).slice(0, 12).map(String) };
+        const out = { label: String(g.label || '').slice(0, 40), names: (g.names || []).slice(0, 12).map(String) };
+        if (Array.isArray(g.keys)) out.keys = g.keys.slice(0, 12).map(function (k) { return String(k).slice(0, 80); });
+        return out;
       }),
-      roles: (snap.roles || []).slice(0, 8).map(String)
+      roles: (snap.roles || []).slice(0, 8).map(String),
+      by: snap.by === 'screen' ? 'screen' : 'picker',   // which page made this change
+      made: Date.now()                                    // newer changes win, on both pages
     };
     let row = findKeyRow_(sh, clean.cls);
     if (row < 0) row = sh.getLastRow() + 1;
     sh.getRange(row, 1, 1, 3).setValues([[clean.cls, new Date(), JSON.stringify(clean)]]);
-    return true;
+    return clean.made;
   } finally {
     lock.releaseLock();
   }

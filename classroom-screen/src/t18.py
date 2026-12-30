@@ -1,0 +1,65 @@
+# Make groups in Classroom Screen; groups go both ways with Class Picker (stand-in with the same storage).
+import asyncio, os, json
+from playwright.async_api import async_playwright
+H=os.path.dirname(os.path.abspath(__file__)); res=[]
+def check(n,ok,info=''): res.append(ok); print(('PASS ' if ok else 'FAIL ')+n, '' if ok else info)
+FONTS=lambda r: r.fulfill(body='',content_type='text/css') if ('fonts.g' in r.request.url or 'qrcode' in r.request.url) else r.continue_()
+SHARED="window.__sharedSheet=true;"
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch(); ctx=await b.new_context(viewport={'width':1366,'height':768}); errs=[]
+    await ctx.add_init_script(SHARED)
+    S=await ctx.new_page(); S.on('pageerror', lambda e: errs.append('S '+str(e)))
+    await S.route('**/*', FONTS); await S.goto('file://'+H+'/Screen.h.html'); await S.wait_for_selector('.scr'); await S.wait_for_timeout(300)
+    await S.evaluate("localStorage.clear(); localStorage.setItem('mockShared', JSON.stringify({groups:{}, roster:{}}))")
+    await S.locator('.tpl-card.scratch').click(); await S.wait_for_timeout(300)
+    await S.evaluate("(()=>{page().widgets=[W('groups',.3,.03,.66,.8,{})];renderBoard()})()"); await S.wait_for_timeout(300)
+    check('Groups box has a 🎲 Make groups button', await S.locator('#board .grp-make').count()==1)
+    await S.click('#board .grp-make'); await S.wait_for_timeout(400)
+    txt=await S.locator('#pop').inner_text()
+    check('panel shows class, split, number, hint and who is here', 'Students per group' in txt and 'who\'s here: 14 of 14' in txt.lower() and '3 per group = 4 groups (3–4 each)' in txt, txt[:300])
+    # mark 2 absent
+    await S.locator('#pop .gm-here button', has_text='Ben T.').click(); await S.wait_for_timeout(200)
+    await S.locator('#pop .gm-here button', has_text='Hoa P.').click(); await S.wait_for_timeout(200)
+    check('absences saved to the Sheet', await S.evaluate("__db.absentCalls")==2 and 'who\'s here: 12 of 14' in (await S.locator('#pop').inner_text()).lower())
+    await S.locator('#pop .gm-step button[aria-label="More"]').click(); await S.wait_for_timeout(100)
+    check('+ changes to 4 per group (3 groups)', '4 per group = 3 groups (4 each)' in await S.locator('#pop').inner_text())
+    await S.locator('#pop .gm-go').click(); await S.wait_for_timeout(500)
+    boxes=await S.locator('#board .gbox:not(.empty)').count()
+    names=[x.split('\n')[0] for x in await S.locator('#board .gbox .nm').all_inner_texts()]
+    flat=' '.join(names)
+    check('3 groups appear right away', boxes==3, boxes)
+    check('12 students, absent ones left out', len(names)==12 and 'Ben T.' not in flat and 'Hoa P.' not in flat, names)
+    check('roles from Class Picker shown (3 roles: 4th student in a group has none)', await S.locator('#board .gbox .rl').count()==9, await S.locator('#board .gbox .rl').count())
+    snap=await S.evaluate("JSON.parse(localStorage.getItem('mockShared')).groups['Period 1']")
+    check('saved to the Sheet with student ids, by Classroom Screen, with a time', snap['by']=='screen' and snap['made']>0 and all(len(g['keys'])==len(g['names']) for g in snap['groups']), snap)
+    # rules: keep apart Ana & Carlos, keep together Dana & Emi (100 tries)
+    ok=await S.evaluate("""(()=>{let bad=0;for(let t=0;t<100;t++){const r=gmAssign(['Ana G.','Ben T.','Carlos M.','Dana L.','Emi N.','Farah K.','Gabe R.','Hoa P.','Isaac W.'],3,[{a:'Ana G.',b:'Carlos M.',type:'apart'},{a:'Dana L.',b:'Emi N.',type:'together'}]);const w={};r.groups.forEach((g,i)=>g.forEach(k=>w[k]=i));if(w['Ana G.']===w['Carlos M.']||w['Dana L.']!==w['Emi N.']||r.groups.some(g=>g.length!==3))bad++;}return bad})()""")
+    check('rules followed every time (100 tries)', ok==0, ok)
+    check('group counts match Class Picker (14 kids, 3 per group → 4 groups; 11 kids, 4 → 3)', await S.evaluate("gmGroupCount(14,3,'size')===4 && gmGroupCount(11,4,'size')===3 && gmGroupCount(25,4,'size')===6 && gmGroupCount(10,4,'count')===4"))
+    # ---- Class Picker (stand-in) picks them up
+    P=await ctx.new_page(); P.on('pageerror', lambda e: errs.append('P '+str(e)))
+    await P.goto('file://'+H+'/picker-stub.html'); await P.wait_for_timeout(3500)
+    pg=json.loads(await P.locator('#groups').inner_text())
+    check('Class Picker shows the groups made in Classroom Screen', len(pg)==3 and sum(len(g) for g in pg)==12, pg)
+    check('…same groups, same order', pg==[g['keys'] for g in snap['groups']], (pg, [g['keys'] for g in snap['groups']]))
+    check('…re-read absences first, and said so', await P.evaluate("loads")>=2 and any('Classroom Screen' in t for t in await P.evaluate("toasts")))
+    check('…and did not send them straight back', await P.evaluate("__db.calls.filter(c=>c==='saveGroupsSnapshot').length")==0)
+    # ---- Class Picker makes new groups → Classroom Screen shows them by itself
+    await P.evaluate("makeGroups()"); await P.wait_for_timeout(2000)
+    snap2=await S.evaluate("JSON.parse(localStorage.getItem('mockShared')).groups['Period 1']")
+    check('Class Picker\'s new groups saved to the Sheet (by picker)', snap2['by']=='picker' and snap2['made']>snap['made'])
+    await S.wait_for_timeout(8600)
+    n2=await S.locator('#board .gbox:not(.empty)').count()
+    check('Classroom Screen shows Class Picker\'s new groups by itself (within 8 s)', n2==3 and (await S.locator('#board .gbox .nm').all_inner_texts())[0].split('\n')[0]==snap2['groups'][0]['names'][0] and await S.evaluate("state.groups['Period 1'].by")=='picker')
+    # ---- Classroom Screen again → Class Picker updates while open (no reload)
+    await S.click('#board .grp-make'); await S.wait_for_timeout(500); await S.locator('#pop .gm-go').click(); await S.wait_for_timeout(500)
+    snap3=await S.evaluate("JSON.parse(localStorage.getItem('mockShared')).groups['Period 1']")
+    await P.wait_for_timeout(7000)
+    pg3=json.loads(await P.locator('#groups').inner_text())
+    check('open Class Picker updates by itself when Classroom Screen makes groups', pg3==[g['keys'] for g in snap3['groups']], (pg3, snap3['groups']))
+    check('↶ Undo in Class Picker would bring the old groups back', await P.evaluate("undoStack.length")>=2)
+    check('no page errors', not errs, errs)
+    await S.click('#board .grp-make'); await S.wait_for_timeout(400); await S.screenshot(path='/tmp/gm.png')
+    await b.close()
+asyncio.run(main()); print(f'{sum(res)}/{len(res)} passed')

@@ -53,7 +53,7 @@ check('teacher: ?page=vote → Vote', run("doGet({parameter:{page:'vote'}}).file
 activeEmail = 'student@student.esuhsd.org';
 check('student: plain link → Vote only', run("doGet({parameter:{}}).file") === 'Vote');
 check('student: ?page=screen → Vote only', run("doGet({parameter:{page:'screen'}}).file") === 'Vote');
-for (const fn of ["getData(false)", "getScreenData()", "saveScreenItem('settings','{}')", "getScreenPic('x')", "saveGroupsSnapshot({cls:'a',groups:[]})", "getPollResults('x')", "setAbsent('Period 1',2,'a',true)", "saveSettings({})", "getAppUrl()"]) {
+for (const fn of ["getGroupMaker('Period 1')", "getData(false)", "getScreenData()", "saveScreenItem('settings','{}')", "getScreenPic('x')", "saveGroupsSnapshot({cls:'a',groups:[]})", "getPollResults('x')", "setAbsent('Period 1',2,'a',true)", "saveSettings({})", "getAppUrl()"]) {
   let threw = false; try { run(fn); } catch (e) { threw = /Only the teacher/.test(e.message); }
   check('student blocked: ' + fn.split('(')[0], threw);
 }
@@ -100,4 +100,27 @@ run('closePoll()');
 activeEmail = 'student@student.esuhsd.org';
 check('closed poll hidden from students', run('getVotePoll()') === null);
 threw = false; try { run(`castVote('p2','dev1',0)`); } catch (e) { threw = /closed/.test(e.message); } check('vote on closed poll refused', threw);
+// ---- Dec 29: make groups in Classroom Screen + fresh start once a day
+activeEmail = 'teacher@esuhsd.org';
+const p1 = sheets.find((s) => s.name === 'Period 1');
+p1.rows = [['Student name', 'Absent?', 'Date'], ['Ana G.', false, ''], ['Ben T.', false, ''], ['Ana G.', false, '']];
+delete props.freshDay;
+const today = run('todayKey_()');
+run(`setAbsent('Period 1', 3, 'Ben T.', true)`);
+let gm = run(`getGroupMaker('Period 1')`);
+check('group maker: students with today\'s absences', gm.students.length === 3 && gm.students[1].absent === true && gm.students[0].absent === false, gm.students);
+let snapMade = run(`saveGroupsSnapshot({cls:'Period 1',day:'${today}',by:'screen',groups:[{label:'Group 1',names:['Ana G.','Ana G.'],keys:['Ana G.','Ana G. #2']}],roles:[]})`);
+gm = run(`getGroupMaker('Period 1')`);
+check('snapshot keeps student ids, who made it, and a time stamp', typeof snapMade === 'number' && gm.snapshot.by === 'screen' && gm.snapshot.made === snapMade && gm.snapshot.groups[0].keys[1] === 'Ana G. #2', gm.snapshot);
+// fresh start: first open of the day clears absences, a second open the same day keeps them
+let d1 = run('getData(true)');
+check('first open of the day: everyone here (fresh start)', d1.cleared === true && !d1.classes[0].students.some((s) => s.absent));
+run(`setAbsent('Period 1', 3, 'Ben T.', true)`);
+let d2b = run('getData(true)');
+check('second open the same day: absences kept', d2b.cleared === false && d2b.classes[0].students[1].absent === true);
+delete props.freshDay;                                   // a new day…
+run('getScreenData()');                                   // …Classroom Screen opened first
+run(`setAbsent('Period 1', 3, 'Ben T.', true)`);
+let d3 = run('getData(true)');
+check('Classroom Screen opened first: Class Picker keeps that attendance', d3.cleared === false && d3.classes[0].students[1].absent === true);
 console.log(`${pass}/${pass + fail} passed`);

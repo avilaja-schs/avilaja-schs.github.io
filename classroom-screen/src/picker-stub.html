@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><script src="mock.js"></script></head><body>
+<div id="groups"></div><div id="toast"></div>
+<footer><a id="sheetLink" href="#">📄 Open my Google Sheet</a></footer>
+<script>
+/* A stand-in for Class Picker's Index.html: same names and storage as the real page (v36). */
+const $ = (id) => document.getElementById(id);
+function call(fn, ...a) { return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a)); }
+const store = { get(k, d) { const v = localStorage.getItem('cp:' + k); return v === null ? d : JSON.parse(v); }, set(k, v) { localStorage.setItem('cp:' + k, JSON.stringify(v)); } };
+const state = { today: '2026-12-21', classes: [], cls: 'Period 1', view: 'groups', loadedAt: 0 };
+function addKeys(classes) { classes.forEach((c) => { const seen = {}; c.students.forEach((s) => { seen[s.name] = (seen[s.name] || 0) + 1; s.key = seen[s.name] === 1 ? s.name : s.name + ' #' + seen[s.name]; }); }); }
+const currentClass = () => state.classes.find((c) => c.name === state.cls) || null;
+const dayKey = (what) => what + ':' + state.cls + ':' + state.today;
+const undoStack = []; function pushUndo() { undoStack.push({ groups: store.get(dayKey('groups'), null) }); }
+const getGroups = () => store.get(dayKey('groups'), null);
+const saveGroups = (g) => store.set(dayKey('groups'), g);
+const getLocks = () => store.get(dayKey('locks'), []);
+const saveLocks = (l) => store.set(dayKey('locks'), l);
+const getGroupNames = () => store.get('groupNames:' + state.cls, []);
+const saveGroupNames = (n) => store.set('groupNames:' + state.cls, n);
+const groupLabel = (i) => getGroupNames()[i] || ('Group ' + (i + 1));
+const rolesOn = () => true; const getRoles = () => ['Protocol', 'Lead', 'Video/Material'];
+function hereIn(list, byKey) { return list.filter((k) => byKey[k] && !byKey[k].absent); }
+const byKeyNow = () => Object.fromEntries((currentClass() ? currentClass().students : []).map((s) => [s.key, s]));
+let selected = null;
+function placeUngrouped() { const g = getGroups(); if (!g || !currentClass()) return []; const byKey = byKeyNow(); const inG = new Set(g.flat()); currentClass().students.filter((s) => !s.absent && !inG.has(s.key)).forEach((s) => { let b = 0; g.forEach((x, i) => { if (hereIn(x, byKey).length < hereIn(g[b], byKey).length) b = i; }); g[b].push(s.key); }); saveGroups(g); return []; }
+let renders = 0, toasts = [];
+function toast(m) { toasts.push(m); }
+function renderGroups() { renders++; const g = getGroups(), byKey = byKeyNow(); $('groups').textContent = g ? JSON.stringify(g.map((x) => hereIn(x, byKey))) : 'none'; }
+let loads = 0;
+async function load(quiet) { loads++; const d = await call('getPickerData'); addKeys(d.classes); state.classes = d.classes; state.loadedAt = Date.now(); renderGroups(); }
+function makeGroups() { const here = currentClass().students.filter((s) => !s.absent).map((s) => s.key); const g = [[], [], []]; here.forEach((k, i) => g[i % 3].push(k)); pushUndo(); saveGroups(g); renderGroups(); }
+load(true);
+</script>
+<script src="../ScreenSync.js.html"></script>
+</body></html>

@@ -1,12 +1,17 @@
 <!-- ScreenSync.html — a small add-on for Class Picker (Code.gs adds it to the end of Index.html).
      1. Every time the groups change, it copies them (names, group titles, roles) into the
         "_Groups" tab of your Sheet, so the Classroom Screen's Groups widget can show them.
-     2. It adds a "📺 Classroom Screen" button next to "Open my Google Sheet".
+     2. Groups made in the Classroom Screen come back here: every few seconds it checks the
+        "_Groups" tab, and if there are newer groups for the class on screen, it shows them
+        (↶ Undo puts your old ones back).
+     3. It adds a "📺 Classroom Screen" button next to "Open my Google Sheet".
      It does not change anything else in Class Picker. -->
 <script>
 (function () {
   if (typeof renderGroups !== 'function' || typeof google === 'undefined' || !google.script) return;
   let timer = null, lastSent = '';
+  let newest = {};          // class name → time stamp of the newest groups this page has (sent or shown)
+  let applying = false;
 
   /** Today's groups for the class on screen: present students only, in Class Picker's order. */
   function snapshot() {
@@ -14,18 +19,23 @@
     if (!groups || !currentClass()) return null;
     const byKey = byKeyNow();
     return {
-      cls: state.cls, day: state.today,
-      groups: groups.map((list, i) => ({ label: groupLabel(i), names: hereIn(list, byKey).map((k) => byKey[k].name) })),
+      cls: state.cls, day: state.today, by: 'picker',
+      groups: groups.map((list, i) => {
+        const keys = hereIn(list, byKey);
+        return { label: groupLabel(i), names: keys.map((k) => byKey[k].name), keys: keys };
+      }),
       roles: rolesOn() ? getRoles() : []
     };
   }
   function send() {
+    if (applying) return;
     const s = snapshot();
     if (!s) return;
     const text = JSON.stringify(s);
     if (text === lastSent) return;                       // nothing changed since the last copy
+    const cls = s.cls;
     google.script.run
-      .withSuccessHandler(() => { lastSent = text; })
+      .withSuccessHandler((made) => { lastSent = text; if (typeof made === 'number') newest[cls] = Math.max(newest[cls] || 0, made); })
       .withFailureHandler(() => { /* try again on the next change */ })
       .saveGroupsSnapshot(s);
   }
@@ -35,9 +45,62 @@
   renderGroups = function () {
     const result = original.apply(this, arguments);
     clearTimeout(timer);
-    timer = setTimeout(send, 1500);
+    if (!applying) timer = setTimeout(send, 1500);
     return result;
   };
+
+  /** Shows groups made somewhere else (the Classroom Screen) for the class on screen. */
+  function applySnapshot(snap) {
+    const c = currentClass();
+    if (!c || !snap || snap.cls !== state.cls || snap.day !== state.today) return;
+    const byKey = byKeyNow();
+    // Student ids (keys) come with the groups; older copies only have names.
+    const nameToKey = {};
+    c.students.forEach((s) => { if (!(s.name in nameToKey)) nameToKey[s.name] = s.key; });
+    const groups = snap.groups.map((g) => (g.keys || []).filter((k) => byKey[k]).length === (g.keys || []).length && g.keys
+      ? g.keys.slice()
+      : (g.names || []).map((n) => nameToKey[n]).filter(Boolean));
+    if (!groups.length) return;
+    applying = true;
+    try {
+      pushUndo();                                         // ↶ Undo brings your old groups back
+      saveGroups(groups);
+      saveLocks([]);
+      saveGroupNames(snap.groups.map((g, i) => (g.label && g.label !== 'Group ' + (i + 1) ? g.label : '')));
+      selected = null;
+      placeUngrouped();                                   // anyone here but not in a group joins the smallest
+      original();
+      const now = snapshot();
+      lastSent = now ? JSON.stringify(now) : lastSent;    // don't send it straight back
+    } finally { applying = false; }
+    toast('Groups updated from the Classroom Screen.');
+  }
+
+  /** Every few seconds (and when you come back to this tab): newer groups from the Sheet? */
+  let asking = false;
+  function check() {
+    if (asking || document.hidden || !state.cls || !state.today) return;
+    asking = true;
+    google.script.run
+      .withSuccessHandler((res) => {
+        asking = false;
+        const snap = res && res.groups && res.groups[state.cls];
+        if (!snap || !snap.made || snap.day !== state.today) return;
+        const cls = state.cls;
+        if (snap.made <= (newest[cls] || 0)) return;
+        newest[cls] = snap.made;
+        if (snap.by !== 'screen' && getGroups()) return;   // our own copy (already showing)
+        // Groups from the Classroom Screen: re-read absences first (they may have changed there too).
+        if (snap.by === 'screen' && typeof load === 'function') {
+          Promise.resolve(load(true)).then(() => applySnapshot(snap)).catch(() => applySnapshot(snap));
+        } else applySnapshot(snap);                       // e.g. you reopened Class Picker: today's groups come back
+      })
+      .withFailureHandler(() => { asking = false; })
+      .getGroupsSnapshots();
+  }
+  setInterval(check, 6000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  setTimeout(check, 2500);
 
   // "📺 Classroom Screen" button at the bottom of the page.
   google.script.run.withSuccessHandler((url) => {

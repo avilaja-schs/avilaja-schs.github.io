@@ -16,7 +16,7 @@
     getScreenData: () => ({ today, classes: db.classes, boards: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('class:')).map(([k, v]) => [k.slice(6), v])),
       templates: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('tpl:')).map(([k, v]) => [k.slice(4), v])), settings: db.items.settings || null,
       decks: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('deck:')).map(([k, v]) => [k.slice(5), v])),
-      groups: db.groups, version: 3, appUrl: 'https://script.google.com/macros/s/TEST/exec' }),
+      groups: db.groups, version: 4, appUrl: 'https://script.google.com/macros/s/TEST/exec' }),
     saveScreenItem: (k, j) => { if (j.length > 400000) throw new Error('too big'); db.items[k] = j; persist(); return true; },
     deleteScreenItem: (k) => { delete db.items[k]; return true; },
     saveScreenPic: (d) => { const id = 'p' + Object.keys(db.pics).length + Date.now(); db.pics[id] = d; persist(); return id; },
@@ -35,7 +35,15 @@
       return { now, seq: all[wid].seq };
     },
     getAppUrl: () => 'https://script.google.com/macros/s/TEST/exec',
-    saveGroupsSnapshot: (s) => { db.groups[s.cls] = Object.assign({ savedAt: new Date().toISOString() }, s); return true; }
+    saveGroupsSnapshot: (s) => { const made = Date.now(); db.groups[s.cls] = Object.assign({ savedAt: new Date().toISOString() }, JSON.parse(JSON.stringify(s)), { made, by: s.by === 'screen' ? 'screen' : 'picker' }); db.snapsSaved = (db.snapsSaved || 0) + 1; return made; },
+    // making groups in the Classroom Screen: a pretend class list (14 students), with rules and roles
+    getPickerData: () => { const r = api.getGroupMaker('Period 1'); return { today, classes: [{ name: 'Period 1', students: r.students }] }; },
+    getGroupMaker: (cls) => {
+      db.roster = db.roster || {};
+      if (!db.roster[cls]) db.roster[cls] = ['Ana G.', 'Ben T.', 'Carlos M.', 'Dana L.', 'Emi N.', 'Farah K.', 'Gabe R.', 'Hoa P.', 'Isaac W.', 'Jada S.', 'Khoa V.', 'Luis A.', 'Maya C.', 'Nico F.'].map((name, i) => ({ row: i + 2, name, absent: false }));
+      return { today, students: JSON.parse(JSON.stringify(db.roster[cls])), rules: (db.rules || {})[cls] || [], settings: db.gmSettings || { rolesOn: true, roles: ['Protocol', 'Lead', 'Video/Material'] }, snapshot: db.groups[cls] || null };
+    },
+    setAbsent: (cls, row, name, absent) => { const s = ((db.roster || {})[cls] || []).find((x) => x.name === name); if (s) s.absent = !!absent; db.absentCalls = (db.absentCalls || 0) + 1; return { row, absent: !!absent }; }
   };
   function runner(ok, fail) {
     return new Proxy({}, { get(_, name) {
@@ -43,7 +51,13 @@
       if (name === 'withFailureHandler') return (f) => runner(ok, f);
       return (...args) => setTimeout(() => {
         db.calls.push(name);
-        try { if (db.fail) throw new Error('offline'); const r = api[name](...JSON.parse(JSON.stringify(args))); ok && ok(JSON.parse(JSON.stringify(r === undefined ? null : r))); }
+        try {
+          if (db.fail) throw new Error('offline');
+          if (window.__sharedSheet) { const sh = JSON.parse(localStorage.getItem('mockShared') || 'null'); if (sh) { db.groups = sh.groups; db.roster = sh.roster; } }
+          const r = api[name](...JSON.parse(JSON.stringify(args)));
+          if (window.__sharedSheet) localStorage.setItem('mockShared', JSON.stringify({ groups: db.groups, roster: db.roster || {} }));
+          ok && ok(JSON.parse(JSON.stringify(r === undefined ? null : r)));
+        }
         catch (e) { fail && fail(e); }
       }, 25);
     } });
