@@ -965,6 +965,8 @@ async function load() {
     if (state.settings.look) applyLook(state.settings.look);
     Object.keys(data.templates || {}).forEach((n) => { const p = parse(data.templates[n], null); if (p && p.widgets) state.templates[n] = p; });
     Object.keys(data.decks || {}).forEach((id) => { const d = parse(data.decks[id], null); if (d) { d.id = id; state.decks[id] = fixBoard(d); } });
+    state.loaded = true;                 // the Sheet is loaded: saving is safe from here on
+    loadTries = 0;
     // First time: start with three folders and one deck. (Screens made in version 1, saved
     // per class period, become one deck each.)
     if (!Object.keys(state.decks).length) {
@@ -984,9 +986,18 @@ async function load() {
     if (state.folder && !folderName(state.folder)) state.folder = '';
     showHome();
   } catch (err) {
-    $('loading').textContent = 'Could not load your Sheet: ' + (err && err.message ? err.message : err);
+    // Couldn't reach the Sheet (often a short internet hiccup). Nothing is saved until it loads
+    // (see queueSave), so your screens and settings can't be overwritten. Try again by itself.
+    loadTries++;
+    const msg = 'Could not load your Sheet: ' + (err && err.message ? err.message : err);
+    $('loading').classList.remove('hidden');
+    $('loading').innerHTML = esc(msg) + (loadTries < 5 ? '<br>Trying again…' : '') +
+      '<br><button class="small-btn go" id="loadAgain" style="margin-top:.6rem">Try again</button>';
+    $('loadAgain').onclick = () => { loadTries = 0; $('loading').textContent = 'Loading…'; load(); };
+    if (loadTries < 5) setTimeout(load, 2000 * loadTries);
   }
 }
+let loadTries = 0;
 
 // ---------- Saving (to your Google Sheet) ----------
 // Each change waits 1.2 seconds (so typing doesn't save every letter), then saves.
@@ -998,6 +1009,7 @@ function setSaveState() {
   el.textContent = saveFailed ? '⚠ Not saved. Check your internet; it will try again.' : (saving || Object.keys(pending).length ? 'Saving…' : 'All changes saved ✓');
 }
 function queueSave(key, now) {
+  if (!state.loaded) return;            // never save before your Sheet has loaded (it would overwrite it)
   clearTimeout(pending[key]);
   pending[key] = setTimeout(() => doSave(key), now ? 0 : 1200);
   setSaveState();
