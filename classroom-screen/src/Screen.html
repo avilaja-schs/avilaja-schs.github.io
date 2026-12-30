@@ -421,6 +421,19 @@ body.moving iframe { pointer-events: none; }   /* so dragging over a video doesn
 .gbox .nm { display: block; max-width: 100%; font: 800 1em/1.12 var(--name-font); white-space: nowrap; text-shadow: 0 0 2px rgba(0,0,0,.85), 0 2px 4px rgba(0,0,0,.35); }
 .gbox .rl { display: block; font: 700 .42em/1.1 var(--mono); letter-spacing: .1em; text-transform: uppercase; margin-bottom: .2em; }
 .gbox.empty { background: transparent; border: 2px dashed var(--line); color: var(--muted); }
+/* Editing groups (Jaime, Dec 29): tap a name, then another name (swap) or another group (move); ✕ = absent */
+.gbox .nm { position: relative; cursor: pointer; border-radius: .25em; touch-action: none; user-select: none; }
+.gbox .nm.sel { outline: .12em solid #fff; outline-offset: .04em; background: rgba(0,0,0,.18); }
+.gbox .nm .nx { position: absolute; left: 100%; margin-left: .12em; top: .6em; transform: translateY(-50%); display: none; border: none; border-radius: 50%;
+  width: 1.25em; height: 1.25em; font: 800 .55em/1 system-ui, sans-serif; background: #fff; color: #b42318; box-shadow: 0 1px 4px rgba(0,0,0,.4); padding: 0; cursor: pointer; }
+.gbox .nm.sel .nx { display: grid; place-items: center; }
+.grp.picking .gbox:not(.empty) { cursor: copy; }
+.grp.picking .gbox.drop, .gbox.drop { outline: .2em dashed #fff; outline-offset: -.3em; }
+.gbox .nm.drop { outline: .12em dashed #fff; }
+.grp-ghost { position: fixed; z-index: 9800; pointer-events: none; padding: .2em .6em; border-radius: .5em; background: #fff; color: #1e1b3a;
+  font: 800 1.2rem/1.2 var(--name-font); box-shadow: 0 6px 18px rgba(0,0,0,.4); transform: translate(-50%, -120%); }
+body.present .gbox .nm { cursor: default; }
+.grp-hint { font-size: .75em; color: var(--muted); margin-left: .3rem; }
 .lab-map { position: absolute; inset: 0; display: flex; flex-direction: column; gap: .4rem; }
 .lab-map .teacher { display: flex; gap: .4rem; flex: 0 0 22%; }
 .lab-map .teacher .gbox { flex: 1; }
@@ -2444,8 +2457,9 @@ const TYPES = {
       const roles = snap.roles || [];
       const box = (g, i) => {
         if (!g) return '<div class="gbox empty"><span class="gl" style="background:transparent;color:inherit">Empty</span></div>';
-        return '<div class="gbox" style="--gc:' + GROUP_COLORS[i % GROUP_COLORS.length] + '"><span class="gl">' + esc(g.label) + '</span>' +
-          g.names.map((n, j) => '<span class="nm">' + esc(n) + (roles[j] ? '<span class="rl">' + esc(roles[j]) + '</span>' : '') + '</span>').join('') + '</div>';
+        return '<div class="gbox" data-g="' + i + '" style="--gc:' + GROUP_COLORS[i % GROUP_COLORS.length] + '"><span class="gl">' + esc(g.label) + '</span>' +
+          g.names.map((n, j) => '<span class="nm" data-g="' + i + '" data-j="' + j + '">' + esc(n) + (roles[j] ? '<span class="rl">' + esc(roles[j]) + '</span>' : '') +
+            '<button class="nx" data-absent title="Not here today (marks absent in your Sheet)" aria-label="Mark ' + esc(n) + ' absent">✕</button></span>').join('') + '</div>';
       };
       const groups = snap.groups;
       if (w.d.view === 'map') {
@@ -2459,6 +2473,7 @@ const TYPES = {
       } else {
         area.innerHTML = '<div class="gboxes">' + groups.map(box).join('') + '</div>';
       }
+      groupEditing(w, body, area, cls, snap);
       // Make every name as big as its box allows, on one line. (Boxes view: pick the number of
       // columns that suits the widget's shape: wide widget = more columns.)
       node._fit = () => {
@@ -2989,7 +3004,9 @@ async function refreshGroups(quiet) {
   try {
     const res = await call('getGroupsSnapshots');
     const before = JSON.stringify(state.groups);
-    state.groups = res.groups || {};
+    const mine = {};                       // classes with your own changes still being saved: keep them
+    Object.keys(GEDIT).forEach((c) => { if (GEDIT[c].timer || GEDIT[c].saving || Date.now() - GEDIT[c].at < 4000) mine[c] = state.groups[c]; });
+    state.groups = Object.assign(res.groups || {}, mine);
     state.today = res.today || state.today;
     if (board() && !onHome() && (!quiet || JSON.stringify(state.groups) !== before)) page().widgets.filter((w) => w.type === 'groups').forEach(remount);
     if (!quiet) toast('Newest groups loaded.');
@@ -3002,6 +3019,126 @@ setInterval(() => {
   if (!state.loaded || document.hidden || onHome() || !board() || !page().widgets.some((w) => w.type === 'groups')) return;
   refreshGroups(true);
 }, 8000);
+
+/* ---------- Move, swap and remove names in the Groups box (Jaime, Dec 29) ----------
+   Like Class Picker: tap a name, then tap another name (swap) or another group (move there);
+   or drag a name onto a name / a group. The ✕ on a tapped name marks them absent in your Sheet
+   (they leave the groups). Changes are saved to the "_Groups" tab, so Class Picker shows them too. */
+const GEDIT = {};                                   // class → { timer, saving, at } (your changes being saved)
+let gSel = null;                                    // { cls, g, j }: the name you tapped first
+function groupEditing(w, body, area, cls, snap) {
+  if (gSel && gSel.cls === cls) {
+    const el0 = area.querySelector('.nm[data-g="' + gSel.g + '"][data-j="' + gSel.j + '"]');
+    if (el0) { el0.classList.add('sel'); body.querySelector('.grp').classList.add('picking'); } else gSel = null;
+  }
+  const groups = snap.groups;
+  groups.forEach((g) => { if (!g.keys || g.keys.length !== g.names.length) g.keys = g.names.slice(); });
+  const changed = (msg) => {
+    gSel = null;
+    snap.savedAt = new Date().toISOString();
+    snap.by = 'screen';
+    saveGroupEdits(cls);
+    page().widgets.filter((x) => x.type === 'groups' && groupsClass(x) === cls).forEach(remount);
+    if (msg) toast(msg);
+  };
+  const swap = (a, b) => {
+    const A = groups[a.g], B = groups[b.g];
+    [A.names[a.j], B.names[b.j]] = [B.names[b.j], A.names[a.j]];
+    [A.keys[a.j], B.keys[b.j]] = [B.keys[b.j], A.keys[a.j]];
+    changed();
+  };
+  const move = (a, gi) => {
+    if (a.g === gi) { gSel = null; remount(w); return; }
+    const name = groups[a.g].names.splice(a.j, 1)[0], key = groups[a.g].keys.splice(a.j, 1)[0];
+    groups[gi].names.push(name); groups[gi].keys.push(key);
+    changed();
+  };
+  const absent = async (a) => {
+    const name = groups[a.g].names[a.j], key = groups[a.g].keys[a.j];
+    groups[a.g].names.splice(a.j, 1); groups[a.g].keys.splice(a.j, 1);
+    changed(name + ' marked absent. To bring them back: 🎲 Make groups → tap their name.');
+    try {
+      if (!GM[cls]) {                                   // need their row in the Sheet
+        const d = await call('getGroupMaker', cls);
+        GM[cls] = { students: gmKeys(d.students || []), rules: d.rules || [], settings: d.settings || {}, today: d.today };
+      }
+      const st = GM[cls].students.find((s) => s.key === key) || GM[cls].students.find((s) => s.name === name);
+      if (st) { const r = await call('setAbsent', cls, st.row, st.name, true); st.absent = true; if (r && r.row) st.row = r.row; }
+    } catch (e) { toast('Couldn\'t mark ' + name + ' absent in your Sheet: ' + ((e && e.message) || 'connection problem'), true); }
+  };
+  const at = (el0) => ({ cls, g: +el0.dataset.g, j: +el0.dataset.j });
+  const tapName = (a) => {
+    if (gSel && gSel.cls === cls && gSel.g === a.g && gSel.j === a.j) { gSel = null; remount(w); return; }   // tapped twice: cancel
+    if (gSel && gSel.cls === cls) { swap(gSel, a); return; }                                                  // 2nd name: swap
+    gSel = a; remount(w);                                                                                      // 1st name: pick
+  };
+  const looking = () => document.body.classList.contains('present');   // present mode: look only
+  // Tap / drag with the mouse or a finger.
+  let drag = null;
+  area.addEventListener('pointerdown', (e) => {
+    if (looking()) return;
+    const x = e.target.closest('[data-absent]');
+    if (x) { e.preventDefault(); e.stopPropagation(); const nm = x.closest('.nm'); absent(at(nm)); return; }
+    const nm = e.target.closest('.nm');
+    if (!nm) return;
+    e.preventDefault();
+    drag = { from: at(nm), sx: e.clientX, sy: e.clientY, ghost: null, name: nm.firstChild.textContent };
+    area.setPointerCapture && area.setPointerCapture(e.pointerId);
+  });
+  const target = (e) => {
+    const el0 = document.elementFromPoint(e.clientX, e.clientY);
+    if (!el0 || !area.contains(el0)) return null;
+    return el0.closest('.nm') || el0.closest('.gbox:not(.empty)');
+  };
+  area.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (!drag.ghost && Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 8) return;
+    if (!drag.ghost) { drag.ghost = el('div', { class: 'grp-ghost' }, esc(drag.name)); document.body.appendChild(drag.ghost); }
+    drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+    area.querySelectorAll('.drop').forEach((d) => d.classList.remove('drop'));
+    const t = target(e); if (t) t.classList.add('drop');
+  });
+  const end = (e) => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    area.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
+    if (d.ghost) {
+      d.ghost.remove();
+      const t = target(e);
+      if (!t) return;
+      if (t.classList.contains('nm')) { const b = at(t); if (b.g !== d.from.g || b.j !== d.from.j) swap(d.from, b); }
+      else move(d.from, +t.dataset.g);
+      return;
+    }
+    tapName(d.from);                                                 // no drag: it was a tap
+  };
+  area.addEventListener('pointerup', end);
+  area.addEventListener('pointercancel', () => { if (drag && drag.ghost) drag.ghost.remove(); drag = null; });
+  // With a name picked, tapping a group (not on a name) moves them there.
+  area.addEventListener('click', (e) => {
+    if (looking() || !gSel || gSel.cls !== cls || e.target.closest('.nm')) return;
+    const box = e.target.closest('.gbox:not(.empty)');
+    if (box) move(gSel, +box.dataset.g);
+  });
+}
+/** Saves your changes to the groups (¾ second after the last one) so Class Picker gets them. */
+function saveGroupEdits(cls) {
+  const ed = GEDIT[cls] = GEDIT[cls] || { timer: null, saving: false, at: 0 };
+  ed.at = Date.now();
+  clearTimeout(ed.timer);
+  ed.timer = setTimeout(async () => {
+    ed.timer = null;
+    const snap = state.groups[cls]; if (!snap) return;
+    ed.saving = true;
+    try {
+      const made = await call('saveGroupsSnapshot', { cls, day: snap.day || state.today, by: 'screen', roles: snap.roles || [],
+        groups: snap.groups.map((g) => ({ label: g.label, names: g.names, keys: g.keys })) });
+      if (typeof made === 'number') snap.made = made;
+    } catch (e) { toast('Couldn\'t save the group change. Check your internet.', true); }
+    ed.saving = false; ed.at = Date.now();
+  }, 750);
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && gSel) { const c = gSel.cls; gSel = null; page() && page().widgets.filter((x) => x.type === 'groups' && groupsClass(x) === c).forEach(remount); } });
 
 /* ---------- 🎲 Make groups right here (Jaime, Dec 29) ----------
    Same way as Class Picker: the class list and today's absences come from your Sheet,
@@ -3137,10 +3274,23 @@ function openGroupMaker(w, anchor) {
     } catch (e) { toast('Couldn\'t get ' + c + ' from your Sheet: ' + ((e && e.message) || 'connection problem'), true); }
     redraw();
   };
+  const data = () => GM[cls()] || {};
   async function toggleAbsent(st, pop) {
     const c = cls(), want = !st.absent;
     st.absent = want; st.busy = true; draw(pop);
-    try { const r = await call('setAbsent', c, st.row, st.name, want); if (r && r.row) st.row = r.row; }
+    try {
+      const r = await call('setAbsent', c, st.row, st.name, want); if (r && r.row) st.row = r.row;
+      // Today's groups follow (like Class Picker): absent → out of their group; back → into the smallest group.
+      const snap = state.groups[c];
+      if (snap && snap.groups && snap.groups.length && (!snap.day || snap.day === (data().today || state.today))) {
+        snap.groups.forEach((g) => { if (!g.keys || g.keys.length !== g.names.length) g.keys = g.names.slice(); });
+        const where = snap.groups.findIndex((g) => g.keys.includes(st.key));
+        if (want && where >= 0) { const j = snap.groups[where].keys.indexOf(st.key); snap.groups[where].keys.splice(j, 1); snap.groups[where].names.splice(j, 1); }
+        if (!want && where < 0) { let b = 0; snap.groups.forEach((g, i) => { if (g.keys.length < snap.groups[b].keys.length) b = i; }); snap.groups[b].keys.push(st.key); snap.groups[b].names.push(st.name); }
+        snap.savedAt = new Date().toISOString(); saveGroupEdits(c);
+        page().widgets.filter((x) => x.type === 'groups' && groupsClass(x) === c).forEach(remount);
+      }
+    }
     catch (e) { st.absent = !want; toast('Couldn\'t save ' + st.name + ': ' + ((e && e.message) || 'connection problem'), true); }
     st.busy = false; redraw();
   }
