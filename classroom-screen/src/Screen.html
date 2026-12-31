@@ -189,7 +189,19 @@ body.moving, body.moving * { user-select: none !important; }
 #textbar .ink { width: 1.3rem; height: 1.3rem; border-radius: 50%; border: 2px solid #1e1b3a; display: block; }
 #textbar .mark { border-bottom: 4px solid #ffd84a; line-height: 1; padding: 0 .1rem; }
 .tb-drop { position: fixed; z-index: 9450; background: #fff; color: #1e1b3a; border-radius: .7rem; padding: .45rem; box-shadow: 0 8px 24px rgba(0,0,0,.4);
-           display: grid; grid-template-columns: repeat(6, 1.9rem); gap: .3rem; }
+           display: grid; grid-template-columns: repeat(8, 1.9rem); gap: .3rem; }
+.tb-drop .any { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; border-top: 1px solid #e4e1f3; padding-top: .45rem; margin-top: .15rem; }
+.tb-drop .any .lbl { grid-column: 1 / -1; font-size: .72rem; font-weight: 800; color: #6b6690; text-transform: uppercase; letter-spacing: .04em; width: 100%; }
+.tb-drop .any input[type=color] { width: 2.6rem; height: 2.1rem; padding: 0; border: 1.5px solid #d9d5ee; border-radius: .4rem; background: #fff; cursor: pointer; }
+.tb-drop .any input.hex { width: 6.2rem; height: 2.1rem; border: 1.5px solid #d9d5ee; border-radius: .4rem; padding: 0 .4rem; font: 700 .95rem ui-monospace, monospace; color: #1e1b3a; text-transform: uppercase; }
+.tb-drop .any input.hex.bad { border-color: #ef4444; background: #fff1f2; }
+.tb-drop .any .go { height: 2.1rem; border: none; border-radius: .4rem; background: #7c3aed; color: #fff; font-weight: 800; padding: 0 .7rem; }
+.tb-drop .recent { grid-column: 1 / -1; display: flex; gap: .3rem; flex-wrap: wrap; align-items: center; font-size: .72rem; color: #6b6690; font-weight: 800; }
+.tb-drop.align-drop { grid-template-columns: repeat(3, auto); }
+.tb-drop .al { display: flex; flex-direction: column; align-items: center; gap: .15rem; border: 1.5px solid transparent; background: transparent; border-radius: .5rem; padding: .35rem .6rem; color: #1e1b3a; font-weight: 700; font-size: .8rem; }
+.tb-drop .al:hover, .tb-drop .al[aria-pressed="true"] { background: #ece9fb; border-color: #c4b5fd; }
+.tb-drop .al svg { width: 1.6rem; height: 1.6rem; }
+.tb-drop .note { grid-column: 1 / -1; font-size: .78rem; color: #6b6690; max-width: 16rem; }
 .tb-drop.list { grid-template-columns: 1fr; min-width: 12rem; max-height: min(70vh, 30rem); overflow-y: auto; }
 .imp-row { display: flex; align-items: center; gap: .45rem; padding: .25rem 0; font-weight: 600; }
 .imp-row input { width: 1.2rem; height: 1.2rem; }
@@ -695,7 +707,7 @@ body.pen-on #penbar { display: flex; }
   <button data-tb="strikeThrough" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button>
   <button data-tb="superscript" aria-label="Superscript" title="Superscript, like x²">x²</button>
   <button data-tb="subscript" aria-label="Subscript" title="Subscript, like H₂O">x₂</button><span class="sep"></span>
-  <button data-tb="align" aria-label="Align" title="Left / center / right">≡</button>
+  <button data-tb="align" aria-haspopup="true" aria-label="Align" title="Align left / center / right (highlight lines first to align just those)">≡ ▾</button>
   <button data-tb="insertUnorderedList" aria-label="Bullet list" title="Bullet list">•≡</button>
   <button data-tb="insertOrderedList" aria-label="Numbered list" title="Numbered list 1. 2. 3.">1≡</button>
   <button data-tb="link" aria-label="Insert link" title="Link: select words first">🔗</button><span class="sep"></span>
@@ -1889,7 +1901,7 @@ document.addEventListener('paste', (e) => {
 
 // ---------- Text box cleaning (keeps formatting from the toolbar; links only to http(s) pages) ----------
 const OK_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SUB', 'SUP', 'UL', 'OL', 'LI', 'A', 'BR', 'DIV', 'P', 'SPAN']);
-const OK_STYLE = ['color', 'background-color', 'font-weight', 'font-style', 'text-decoration'];
+const OK_STYLE = ['color', 'background-color', 'font-weight', 'font-style', 'text-decoration', 'text-align'];   // text-align = lines aligned on their own
 function cleanHTML(html) {
   const t = document.createElement('template');
   t.innerHTML = String(html || '');
@@ -2677,8 +2689,16 @@ const FONT_GROUPS = [
   ['Handwritten / fun', ['Patrick Hand', 'Caveat', 'Permanent Marker', 'Pacifico']]
 ];
 const FONTS = FONT_GROUPS.flatMap((g) => g[1]);
-const TB_INK = ['#1e1b3a', '#ffffff', '#ef4444', '#f97316', '#eab308', '#22c55e', '#0ea5e9', '#2563eb', '#7c3aed', '#db2777', '#ffd84a', '#5eead4'];
-const TB_HI = ['#ffd84a', '#fde68a', '#5eead4', '#bbf7d0', '#bfdbfe', '#ff4fa3', '#fbcfe8', '#c4b5fd', '#fdba74', '#3b1a78', '#ffffff', 'none'];
+// Word colors and highlight colors (8 per row). The "Any color" row under them has a color wheel + a code box.
+const TB_INK = ['#000000', '#1e1b3a', '#4b5563', '#9ca3af', '#ffffff', '#f1edff', '#7f1d1d', '#b91c1c',
+  '#ef4444', '#f97316', '#fb923c', '#eab308', '#ffd84a', '#facc15', '#65a30d', '#22c55e',
+  '#15803d', '#0d9488', '#5eead4', '#0ea5e9', '#2563eb', '#1e3a8a', '#7c3aed', '#a855f7',
+  '#c026d3', '#db2777', '#ff7ab8', '#f9a8d4', '#92400e', '#d6a77a', '#0a7584', '#3b1a78'];
+const TB_HI = ['none', '#ffd84a', '#fde68a', '#fef9c3', '#facc15', '#fdba74', '#fed7aa', '#fca5a5',
+  '#fecaca', '#ff4fa3', '#fbcfe8', '#f5d0fe', '#c4b5fd', '#ddd6fe', '#bfdbfe', '#93c5fd',
+  '#5eead4', '#99f6e4', '#bbf7d0', '#86efac', '#d9f99d', '#e5e7eb', '#ffffff', '#000000',
+  '#1e1b3a', '#3b1a78', '#7c3aed', '#be185d', '#b91c1c', '#c2410c', '#15803d', '#1e3a8a'];
+const RECENT_KEY = 'cs:recentColors';   // the last 8 "Any color" picks, kept in this browser
 let tbW = null, savedRange = null, drop = null;
 const tbTxt = () => tbW && nodeOf(tbW) && nodeOf(tbW).querySelector('.txt');
 function showTextbar(w) {
@@ -2811,7 +2831,7 @@ function tbExec(cmd, val) {
   const t = tbTxt(); if (!t) return;
   if (document.activeElement !== t) t.focus();
   if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); savedRange = null; }
-  document.execCommand('styleWithCSS', false, cmd === 'foreColor' || cmd === 'hiliteColor');
+  document.execCommand('styleWithCSS', false, cmd === 'foreColor' || cmd === 'hiliteColor' || /^justify/.test(cmd));   // CSS so colors and line alignment survive saving
   document.execCommand(cmd, false, val);
   syncText();
 }
@@ -2824,7 +2844,7 @@ function openDrop(btn, fill, list) {
   closeDrop();
   if (wasOpen) return;
   drop = el('div', { class: 'tb-drop' + (list ? ' list' : '') });
-  drop.addEventListener('mousedown', (e) => e.preventDefault());
+  drop.addEventListener('mousedown', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });   // keep the highlighted words selected (but let you type a color code)
   fill(drop);
   document.body.appendChild(drop);
   btn.setAttribute('aria-expanded', 'true');
@@ -2833,19 +2853,77 @@ function openDrop(btn, fill, list) {
   const below = r.bottom + 6, above = r.top - drop.offsetHeight - 6;
   drop.style.top = clamp(below + drop.offsetHeight > innerHeight - 8 && above >= 8 ? above : below, 8, Math.max(8, innerHeight - drop.offsetHeight - 8)) + 'px';
 }
+/** Color drop-down: swatches, your recent colors, and "Any color" (color wheel + code like #FF8800). */
 function colorDrop(btn, colors, cmd) {
-  openDrop(btn, (box) => colors.forEach((c) => {
-    const b = el('button', { class: 'sw' + (c === 'none' ? ' none' : ''), 'aria-label': c === 'none' ? 'No highlight' : c });
-    if (c !== 'none') b.style.background = c;
-    b.onclick = () => { closeDrop(); tbExec(cmd, c === 'none' ? 'transparent' : c); if (cmd === 'foreColor') $('tbInk').style.background = c; };
-    box.appendChild(b);
-  }));
+  const r = selRange() || (getSelection().rangeCount ? getSelection().getRangeAt(0) : null);
+  const keep = r ? r.cloneRange() : null;      // the words you highlighted, so they stay highlighted while you pick
+  const use = (c) => {
+    closeDrop();
+    if (keep) savedRange = keep.cloneRange();
+    tbExec(cmd, c === 'none' ? 'transparent' : c);
+    if (cmd === 'foreColor') $('tbInk').style.background = c;
+  };
+  openDrop(btn, (box) => {
+    colors.forEach((c) => {
+      const b = el('button', { class: 'sw' + (c === 'none' ? ' none' : ''), 'aria-label': c === 'none' ? 'No highlight' : c, title: c === 'none' ? 'No highlight' : c.toUpperCase() });
+      if (c !== 'none') b.style.background = c;
+      b.onclick = () => use(c);
+      box.appendChild(b);
+    });
+    let recent = []; try { recent = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (e) {}
+    if (recent.length) {
+      const row = el('div', { class: 'recent' }, 'Recent:');
+      recent.forEach((c) => { const b = el('button', { class: 'sw', 'aria-label': c, title: c.toUpperCase() }); b.style.background = c; b.onclick = () => use(c); row.appendChild(b); });
+      box.appendChild(row);
+    }
+    const any = el('div', { class: 'any' });
+    any.innerHTML = '<span class="lbl">Any color</span><input type="color" aria-label="Color wheel" title="Color wheel" value="#ff8800">' +
+      '<input class="hex" type="text" maxlength="7" aria-label="Color code" title="Type a color code, like #FF8800" placeholder="#FF8800" value="#FF8800"><button class="go" type="button">Use</button>';
+    const wheel = any.querySelector('input[type=color]'), hex = any.querySelector('.hex');
+    const norm = (v) => { v = v.trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map((x) => x + x).join(''); return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null; };
+    const pick = () => {
+      const c = norm(hex.value); hex.classList.toggle('bad', !c); if (!c) { hex.focus(); return; }
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify([c].concat(recent.filter((x) => x !== c)).slice(0, 8))); } catch (e) {}
+      use(c);
+    };
+    wheel.addEventListener('input', () => { hex.value = wheel.value.toUpperCase(); hex.classList.remove('bad'); });
+    wheel.addEventListener('change', pick);                       // closing the color wheel uses that color
+    hex.addEventListener('input', () => { const c = norm(hex.value); hex.classList.toggle('bad', !c && hex.value.length >= 4); if (c) wheel.value = c; });
+    hex.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); pick(); } if (e.key === 'Escape') closeDrop(); });
+    any.querySelector('.go').onclick = pick;
+    box.appendChild(any);
+  });
+}
+/** Align drop-down: Left / Center / Right. Words highlighted → only those lines; nothing highlighted → the whole box. */
+const ALIGN_ICONS = { left: 'M3 6h18M3 10h12M3 14h18M3 18h12', center: 'M3 6h18M6 10h12M3 14h18M6 18h12', right: 'M3 6h18M9 10h12M3 14h18M9 18h12' };
+function alignDrop(btn, w, t) {
+  const r = selRange(), keep = r ? r.cloneRange() : null;
+  openDrop(btn, (box) => {
+    ['left', 'center', 'right'].forEach((k) => {
+      const b = el('button', { class: 'al', 'aria-pressed': String(!keep && (w.d.align || 'left') === k), 'aria-label': 'Align ' + k });
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="' + ALIGN_ICONS[k] + '"/></svg>' + k[0].toUpperCase() + k.slice(1);
+      b.onclick = () => {
+        closeDrop();
+        if (keep) {                                                  // only the highlighted lines
+          savedRange = keep.cloneRange();
+          tbExec({ left: 'justifyLeft', center: 'justifyCenter', right: 'justifyRight' }[k]);
+          toast('Highlighted lines: ' + k);
+        } else {                                                     // the whole box
+          w.d.align = k; t.style.textAlign = k;
+          t.querySelectorAll('[style*="text-align"]').forEach((n) => n.style.removeProperty('text-align'));   // lines follow the box again
+          syncText(); toast('Whole box: ' + k);
+        }
+      };
+      box.appendChild(b);
+    });
+    box.appendChild(el('div', { class: 'note' }, keep ? 'Changes only the lines you highlighted.' : 'Changes the whole box. Highlight some lines first to align just those.'));
+  });
 }
 $('textbar').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tb]');
   if (!b || !tbW) return;
   const w = tbW, t = tbTxt(), a = b.dataset.tb;
-  if (a !== 'color' && a !== 'hilite' && a !== 'font') closeDrop();
+  if (a !== 'color' && a !== 'hilite' && a !== 'font' && a !== 'align') closeDrop();
   if (['bold', 'italic', 'underline', 'strikeThrough', 'superscript', 'subscript', 'insertUnorderedList', 'insertOrderedList', 'undo', 'redo'].includes(a)) { tbExec(a); return; }
   if ((a === 'smaller' || a === 'bigger') && selRange()) {      // words highlighted: change only them
     setSelSize(Math.round(selSize()) + (a === 'bigger' ? 1 : -1)); return;
@@ -2857,10 +2935,7 @@ $('textbar').addEventListener('click', (e) => {
     $('tbSize').value = Math.round(w.d.size); saveBoard(); placeTextbar(); return;
   }
   if (a === 'fit') { fitText(w); saveBoard(); placeTextbar(); return; }
-  if (a === 'align') {
-    w.d.align = { left: 'center', center: 'right', right: 'left' }[w.d.align || 'left'];
-    t.style.textAlign = w.d.align; saveBoard(); toast('Text: ' + w.d.align); return;
-  }
+  if (a === 'align') { alignDrop(b, w, t); return; }
   if (a === 'color') { colorDrop(b, TB_INK, 'foreColor'); return; }
   if (a === 'hilite') { colorDrop(b, TB_HI, 'hiliteColor'); return; }
   if (a === 'font') {

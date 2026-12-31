@@ -93,7 +93,7 @@ async def main():
         await txt.evaluate('e=>e.focus()'); await page.keyboard.type('Lead enter data --> yellkey.com/love')
         check('text toolbar shows while typing', await page.locator('#textbar').is_visible())
         await page.keyboard.press('Control+a')
-        await page.click('#textbar [data-tb="hilite"]'); await page.locator('.tb-drop .sw').nth(0).click()       # highlight yellow
+        await page.click('#textbar [data-tb="hilite"]'); await page.locator('.tb-drop .sw[title="#FFD84A"]').first.click()       # highlight yellow
         await page.wait_for_timeout(1500)
         html = await page.evaluate('JSON.parse(__db.items["deck:" + state.deckId]).pages[0].widgets.find(w=>w.type=="text" && w.d.html.includes("yellkey")).d.html')
         check('text saved with highlight', 'yellkey.com/love' in html and 'background-color' in html, html)
