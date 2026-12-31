@@ -1,0 +1,1506 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Cell Cycle Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Lexend:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a learning tool for 9th grade Biology (EL / SPED friendly)
+   IDEA a stained microscope slide: hematoxylin purple nuclei, eosin pink cytoplasm, mom red / dad blue chromosomes
+   PICTURE the live dividing cell drawn large, with a cell-cycle wheel beside it
+   COLOUR white ground, deep hematoxylin purple band and ink, peach-pink cytoplasm, red and blue chromosomes, yellow only for test prep
+   TYPE Lexend (headings) + Atkinson Hyperlegible Next (text: clear letter shapes)
+   LAYOUT laptop: scene ~62% left, wheel + stage card right; phone: title, scene, controls, card */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15101e);--ink:light-dark(#24173a,#efe8fb);--muted:light-dark(#5b4e6f,#bcb0d2);
+--band:light-dark(#3b2160,#251639);--line:light-dark(#ddd3ea,#3a2d52);--panel:light-dark(#f7f3fb,#1e172a);
+--accent:light-dark(#6a36b0,#b98ef2);--slide:light-dark(#fbf9fd,#1b1526);
+--cyto:light-dark(#fde8df,#3b2530);--mem:light-dark(#d9826a,#c47a63);--pcyto:light-dark(#eef6dc,#222d1b);
+--wall:light-dark(#7aa246,#6f9442);--wallin:light-dark(#4f7a2a,#8fbf5a);--nuc:light-dark(#efe5fb,#2e2342);--env:light-dark(#7b52b3,#a985dd);
+--spin:light-dark(#2e9a72,#5fcfa3);--cen:light-dark(#e08a1e,#f2a447);--mito:light-dark(#f0b08b,#86503a);--chl:light-dark(#4f9a3a,#5aa944);
+--ok:light-dark(#137a42,#58d394);--bad:light-dark(#c0283c,#ff7486);--okbg:light-dark(#e3f6ea,#173325);--badbg:light-dark(#fde6e9,#3a1820);
+--prepbg:light-dark(#fff4c2,#332b0c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+body.prepmode{background:var(--prepbg)}
+h1,h2,h3{font-family:Lexend,"Atkinson Hyperlegible Next",Verdana,sans-serif;letter-spacing:-.01em;line-height:1.12;margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #f4a23c;outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.hdr{background:var(--band);color:#fff;padding-block:22px 0}
+body.prepmode .hdr{background:#e6b400;color:#241a00}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.hrow h1{font-size:clamp(30px,4.4vw,46px)}
+.sub{margin:6px 0 0;font-size:17px;opacity:.9;max-width:62ch}
+.prepbtn{background:#ffd84a;color:#2a1d00;border:2px solid #b38f00;border-radius:10px;font-weight:800;min-height:46px;padding:6px 16px;cursor:pointer;letter-spacing:.02em}
+.prepbtn:hover{background:#ffe06e}
+.langs{margin-left:auto;display:inline-flex;border:1px solid rgba(255,255,255,.55);border-radius:10px;overflow:hidden}
+.langs button{background:transparent;border:0;color:inherit;min-height:44px;padding:4px 14px;cursor:pointer}
+.langs button+button{border-left:1px solid rgba(255,255,255,.55)}
+.langs [aria-pressed=true]{background:#fff;color:var(--band);font-weight:700}
+body.prepmode .langs{border-color:#241a00}body.prepmode .langs [aria-pressed=true]{background:#241a00;color:#ffd84a}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:18px}
+.tabs button{background:transparent;border:0;color:inherit;opacity:.85;min-height:48px;padding:8px 16px;border-radius:12px 12px 0 0;cursor:pointer;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+body.prepmode .tabs button[aria-selected=true]{background:var(--prepbg)}
+.tabs button:disabled{opacity:.4;cursor:not-allowed}
+main{padding-block:22px 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}.side .wheel{order:2}}
+.fig{position:relative;aspect-ratio:16/10;background:var(--slide);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{min-height:46px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--accent)}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme=dark] .btn.go{color:#1a0f2a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.go{color:#1a0f2a}}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.warn[aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn svg{width:18px;height:18px;fill:currentColor}
+.speed{display:inline-flex;align-items:center;gap:8px;padding:0 6px;font-weight:600}
+.speed input{width:110px;accent-color:var(--accent);height:30px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{min-height:44px;padding:6px 12px;border-radius:22px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:15px;font-weight:600}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.done{border-color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.card h2{font-size:clamp(24px,2.6vw,30px)}
+.en{font-size:15px;color:var(--muted);margin-top:2px}
+.stepno{font-size:15px;color:var(--muted);font-weight:600;margin:0 0 4px}
+.card p{margin:10px 0 0}
+.look{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg);border-left:5px solid var(--accent)}
+.look b{display:block;font-size:15px}
+.side{display:grid;gap:16px}
+.wheel svg{width:100%;max-width:300px;display:block;margin:0 auto}
+.wheel .arc{cursor:pointer}
+.wheel .arc:hover path{opacity:.85}
+.note{font-size:14px;color:var(--muted);margin:8px 0 0}
+.ck{border-radius:12px;padding:12px 14px;margin-top:12px;border:2px solid}
+.ck.ok{background:var(--okbg);border-color:var(--ok)}.ck.bad{background:var(--badbg);border-color:var(--bad)}
+.ck h3{font-size:18px}.ck p{margin:6px 0 0}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:15px;font-weight:600;margin-top:10px}
+.legend i{display:inline-block;width:26px;height:9px;border-radius:5px;margin-right:6px;vertical-align:middle}
+.terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:8px;margin-top:12px}
+.terms button{min-height:48px;text-align:left;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+.terms button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.warnnote{margin-top:14px;padding:12px 14px;border-radius:12px;background:#fff3c4;color:#3a2c00;border:1.5px solid #e0b400;font-size:16px}
+.tbl{overflow-x:auto;margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-family:Lexend,sans-serif;font-size:17px}
+tbody th{color:var(--muted);font-weight:600;white-space:nowrap}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media(max-width:700px){.pair{grid-template-columns:minmax(0,1fr)}}
+.pair h3{font-size:20px;margin-bottom:8px}.pair p{margin:8px 0 0}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}tbody th{white-space:normal}}
+.qgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}
+.qgrid.nopic{grid-template-columns:minmax(0,1fr);max-width:760px}
+@media(max-width:880px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+.qpic{aspect-ratio:16/10;background:var(--slide);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.qpic svg{width:100%;height:100%;display:block}
+.qhead{font-weight:700;color:var(--muted);margin:0 0 6px}
+.qprompt{font-size:clamp(22px,2.4vw,28px)}
+.qsub{font-size:19px;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);margin:12px 0 0}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:16px}
+.choice{min-height:58px;text-align:left;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);cursor:pointer;font-size:17px;font-weight:600}
+.choice:hover:not(:disabled){border-color:var(--accent)}
+.choice.right{border-color:var(--ok);background:var(--okbg)}.choice.wrong{border-color:var(--bad);background:var(--badbg)}
+.choice:disabled{cursor:default}
+.msg{margin-top:14px;padding:10px 14px;border-radius:12px;font-weight:700}
+.msg.ok{background:var(--okbg);color:var(--ok)}.msg.bad{background:var(--badbg);color:var(--bad)}.msg.info{background:var(--panel)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.intro{max-width:640px}.intro h2{font-size:32px}.intro p{font-size:19px}
+.hintbox{margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--panel);border:1px dashed var(--accent)}
+#pop{position:fixed;inset:0;background:rgba(20,10,35,.55);display:grid;place-items:center;padding:16px;z-index:50}
+#popBox{background:var(--bg);color:var(--ink);border-radius:18px;padding:22px;max-width:560px;width:100%;max-height:92vh;overflow:auto;border:4px solid var(--line)}
+#popBox.ok{border-color:var(--ok)}#popBox.bad{border-color:var(--bad)}#popBox.gold{border-color:#e0a800}
+#popBox h2{font-size:26px}#popBox label{display:block;margin-top:12px;font-weight:600}
+#popBox input{display:block;width:100%;font:inherit;font-size:17px;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);margin-top:4px}
+#popBox img{width:100%;border-radius:8px;margin-top:12px}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:60;width:100%;height:100%}
+footer{padding-block:18px 30px;font-size:14px;color:var(--muted);border-top:1px solid var(--line)}
+/* svg parts */
+.cy{fill:var(--cyto)}.mem ellipse{fill:none;stroke:var(--mem);stroke-width:8}
+.wall rect{fill:none;stroke:var(--wall);stroke-width:16}.pmem rect{fill:none;stroke:var(--wallin);stroke-width:2.5}.pcy{fill:var(--pcyto)}
+.mito{fill:var(--mito)}.chl{fill:var(--chl)}
+.cplate{stroke:var(--wall);stroke-width:9;stroke-linecap:round}.ves{fill:var(--wall)}
+.nf{fill:var(--nuc)}.ne{fill:none;stroke:var(--env);stroke-width:4}.nl{fill:var(--env)}
+.sp path,.sp line{stroke:var(--spin);stroke-width:1.6;fill:none}
+.cen rect{fill:var(--cen)}
+.cr{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.glow{fill:none;stroke:#ffd84a;stroke-linecap:round;stroke-linejoin:round}
+.cm{fill:#241238}.gband{fill:#fff}
+.al{font:800 10px "Atkinson Hyperlegible Next",Verdana,sans-serif;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.mp{stroke:var(--muted);stroke-width:2;stroke-dasharray:7 7}
+.ring{fill:none;stroke:#e6a800;stroke-width:1.8;stroke-dasharray:5 3}
+.lab{font:600 18px "Atkinson Hyperlegible Next",Verdana,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--slide);stroke-width:5px;stroke-linejoin:round}
+.lab.sm{font-size:16px;fill:var(--muted)}
+.lead{stroke:var(--muted);stroke-width:1.4}.dot{fill:var(--ink)}
+.inset{fill:var(--slide);stroke:var(--accent);stroke-width:3}
+.dnal{fill:none;stroke:#3a2a55;stroke-width:3}.hist{fill:#b98ef2;stroke:#6a36b0;stroke-width:2}.dwrap{fill:none;stroke:#3a2a55;stroke-width:3}
+:root[data-theme=dark] .dnal,:root[data-theme=dark] .dwrap{stroke:#e8dcfb}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .dnal,:root:not([data-theme=light]) .dwrap{stroke:#e8dcfb}}
+.hx line{stroke:var(--env);stroke-width:7;stroke-linecap:round}.hx.back line{opacity:.45}
+.rung line{stroke-width:6}
+.bl{font:800 15px "Atkinson Hyperlegible Next",Verdana,sans-serif;fill:var(--ink)}
+.wheel text{font-family:"Atkinson Hyperlegible Next",Verdana,sans-serif}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+@media print{.hdr .tabs,.ctrl,.chips{display:none}}
+</style>
+
+<!-- ===== TOOL KIT v1 START (same block in every tool; only the data-* settings on #kit-bar change) =====
+     data-repo  = this tool's GitHub repo (for the teacher-only Edit code link)
+     data-adopt = the tool's own controls to move into the bar (CSS selectors); a selector ending in "+" also hides the spot it came from
+     data-dark  = tool (tool has its own dark button) | kit (bar adds one) | none (tool has no dark mode) | always (tool is always dark) -->
+<style id="kit-v1-css">
+#kit-bar { --kit-bg: #0a7584; --kit-ink: #ffffff; --kit-line: rgba(255,255,255,0.55); --kit-edit-bg: #ece3f7; --kit-edit-ink: #3b2160;
+  background: var(--kit-bg); color: var(--kit-ink); font-family: "Lexend", "Segoe UI", system-ui, sans-serif; font-size: 0.9rem; line-height: 1.3; text-align: left;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-sizing: border-box; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #kit-bar:not([data-dark="none"]) { --kit-bg: #0e3a44; --kit-ink: #e2eff2; --kit-line: rgba(226,239,242,0.45); --kit-edit-bg: #3a2a55; --kit-edit-ink: #eadcff; } }
+:root[data-theme="dark"] #kit-bar:not([data-dark="none"]), #kit-bar[data-dark="always"] { --kit-bg: #0e3a44; --kit-ink: #e2eff2; --kit-line: rgba(226,239,242,0.45); --kit-edit-bg: #3a2a55; --kit-edit-ink: #eadcff; }
+#kit-bar * { box-sizing: border-box; }
+#kit-bar .kit-row { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#kit-bar .kit-home { color: var(--kit-ink); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--kit-line); }
+#kit-bar .kit-home:hover { background: rgba(255,255,255,0.12); }
+#kit-bar .kit-spacer { flex: 1; }
+#kit-slot { display: contents; }
+#kit-bar button { background: transparent !important; color: var(--kit-ink) !important; border: 1px solid var(--kit-line) !important;
+  font: inherit !important; font-weight: 400 !important; min-height: 34px; padding: 4px 12px !important; border-radius: 8px !important; cursor: pointer; margin: 0 !important; box-shadow: none !important; }
+#kit-bar .kit-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--kit-line); border-radius: 8px; overflow: hidden; background: transparent; margin: 0; padding: 0; }
+#kit-bar .kit-seg button { border: 0 !important; border-radius: 0 !important; }
+#kit-bar .kit-seg button + button { border-left: 1px solid var(--kit-line) !important; }
+#kit-bar .kit-seg [aria-pressed="true"] { background: var(--kit-ink) !important; color: var(--kit-bg) !important; font-weight: 500 !important; }
+#kit-bar .kit-edit { display: none; background: var(--kit-edit-bg); color: var(--kit-edit-ink); text-decoration: none; font-weight: 500;
+  min-height: 34px; padding: 6px 12px; border-radius: 8px; align-items: center; gap: 6px; }
+#kit-bar.kit-teacher .kit-edit { display: inline-flex; }
+#kit-bar a:focus-visible, #kit-bar button:focus-visible { outline: 3px solid #f4a23c !important; outline-offset: 2px; }
+@media print { #kit-bar { display: none; } }
+</style>
+<div id="kit-bar" data-repo="avilaja-schs.github.io/edit/main/cell-cycle-lab/index.html?" data-adopt="" data-dark="kit">
+  <div class="kit-row">
+    <a class="kit-home" href="https://avilaja-schs.github.io/"><span aria-hidden="true">&#8592;</span> All tools</a>
+    <span class="kit-spacer"></span>
+    <span id="kit-slot"></span>
+    <a class="kit-edit" id="kit-edit" target="_blank" rel="noopener" title="Teacher only: opens this tool's code on GitHub"><span aria-hidden="true">&#9998;</span> Edit code</a>
+  </div>
+</div>
+<script id="kit-v1-js">
+(function () {
+  var KEY = "avila-teacher", CODE = "scavila", THEME = "avila-theme";
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  var root = document.documentElement;
+  // kit dark button: apply the saved choice before the page draws
+  var barEarly = document.getElementById("kit-bar");
+  // stretch the bar edge to edge even when the tool's page has its own margins/padding
+  if (barEarly && document.body) {
+    var cs = getComputedStyle(document.body), n = function (v) { return parseFloat(v) || 0; };
+    var t = n(cs.marginTop) + n(cs.paddingTop), l = n(cs.marginLeft) + n(cs.paddingLeft), r = n(cs.marginRight) + n(cs.paddingRight);
+    if (t || l || r) barEarly.style.margin = (-t) + "px " + (-r) + "px " + t + "px " + (-l) + "px";
+  }
+  if (barEarly && barEarly.getAttribute("data-dark") === "kit") { var saved = store(THEME); if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved); }
+  function start() {
+    var bar = document.getElementById("kit-bar"); if (!bar) return;
+    var slot = document.getElementById("kit-slot");
+    // "All tools": came here from the class site (Home, Biology or Marine Biology)? go back to that same page
+    var homeLink = bar.querySelector(".kit-home");
+    if (homeLink) homeLink.addEventListener("click", function (e) {
+      try {
+        var ref = document.referrer ? new URL(document.referrer) : null;
+        if (ref && ref.host === location.host && /^\/(biology\/|marine-biology\/)?(index\.html)?$/.test(ref.pathname) && history.length > 1) { e.preventDefault(); history.back(); }
+      } catch (x) {}
+    });
+    document.getElementById("kit-edit").href = "https://github.com/avilaja-schs/" + bar.getAttribute("data-repo") + "/edit/main/index.html";
+    // move the tool's own controls into the bar; their click handlers come along with them
+    (bar.getAttribute("data-adopt") || "").split(/\s+/).forEach(function (entry) {
+      if (!entry) return;
+      var hideFrom = entry.slice(-1) === "+", sel = hideFrom ? entry.slice(0, -1) : entry, el;
+      try { el = document.querySelector(sel); } catch (e) { return; }
+      if (!el) return;
+      var from = el.parentElement;
+      if (el.tagName !== "BUTTON" && el.querySelectorAll("button").length > 1) el.classList.add("kit-seg");
+      slot.appendChild(el);
+      if (hideFrom && from && from !== document.body) from.style.display = "none";
+    });
+    if (bar.getAttribute("data-dark") === "kit") {
+      var b = document.createElement("button"); b.type = "button"; b.id = "kit-theme";
+      var isDark = function () { var t = root.getAttribute("data-theme"); return t ? t === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); };
+      var label = function () { b.textContent = isDark() ? "☀ Light mode" : "☾ Dark mode"; };
+      b.addEventListener("click", function () { var next = isDark() ? "light" : "dark"; root.setAttribute("data-theme", next); store(THEME, next); label(); });
+      label(); slot.insertBefore(b, slot.firstChild);
+    }
+    var on = store(KEY) === "1";
+    function show() { bar.classList.toggle("kit-teacher", on); }
+    show();
+    // typing the teacher code anywhere turns the Edit link on; typing it again turns it off
+    var typed = "";
+    document.addEventListener("keydown", function (e) {
+      if (!e.key || e.key.length !== 1) return;
+      typed = (typed + e.key.toLowerCase()).slice(-CODE.length);
+      if (typed === CODE) { on = !on; store(KEY, on ? "1" : null); typed = ""; show(); }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+<!-- ===== TOOL KIT v1 END ===== -->
+
+
+<header class="hdr band">
+  <div class="wrap">
+    <div class="hrow">
+      <h1 data-t="title">Cell Cycle Lab</h1>
+      <button class="prepbtn" id="prepBtn" data-t="prep">TEST PREP</button>
+      <div class="langs" role="group" aria-label="Language">
+        <button data-lang="en" aria-pressed="true">English</button><button data-lang="es" aria-pressed="false">Español</button><button data-lang="vi" aria-pressed="false">Tiếng Việt</button>
+      </div>
+    </div>
+    <p class="sub" data-t="sub"></p>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="cycle" data-t="tCycle" aria-selected="true">Cell cycle</button>
+      <button role="tab" data-tab="meiosis" data-t="tMeiosis" aria-selected="false">Meiosis</button>
+      <button role="tab" data-tab="dna" data-t="tDna" aria-selected="false">DNA words</button>
+      <button role="tab" data-tab="compare" data-t="tCompare" aria-selected="false">Mitosis vs meiosis</button>
+      <button role="tab" data-tab="practice" data-t="tPractice" aria-selected="false">Practice</button>
+      <button role="tab" data-tab="test" data-t="tTest" aria-selected="false">Test</button>
+    </nav>
+  </div>
+</header>
+
+<main class="band">
+<div class="wrap">
+
+  <!-- CELL CYCLE (MITOSIS) -->
+  <section id="v-cycle" class="view">
+    <div class="grid">
+      <div>
+        <div class="fig"><svg id="mitSvg" viewBox="-320 -200 640 400" role="img" aria-label="Animated cell going through the cell cycle"></svg></div>
+        <div class="ctrl">
+          <button class="btn go" id="mPlay"></button>
+          <button class="btn" id="mBack" data-t="back"></button>
+          <button class="btn" id="mNext" data-t="next"></button>
+          <label class="speed"><span data-t="speed"></span><input type="range" id="mSpeed" min="0.5" max="2" step="0.25" value="1"><span id="mSpeedV">1×</span></label>
+        </div>
+        <div class="ctrl">
+          <button class="btn" id="mAnimal" aria-pressed="true" data-t="animal"></button>
+          <button class="btn" id="mPlant" aria-pressed="false" data-t="plant"></button>
+          <button class="btn" id="mLabels" aria-pressed="true" data-t="labels"></button>
+          <button class="btn warn" id="mProblem" aria-pressed="false" data-t="problem"></button>
+        </div>
+        <div class="chips" id="mChips"></div>
+      </div>
+      <div class="side">
+        <div class="card wheel">
+          <svg id="wheel" viewBox="-135 -135 270 270" aria-label="Cell cycle wheel"></svg>
+          <p class="note" data-t="wheelNote"></p>
+        </div>
+        <div class="card" aria-live="polite" id="mCard"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MEIOSIS -->
+  <section id="v-meiosis" class="view" hidden>
+    <div class="grid">
+      <div>
+        <div class="fig"><svg id="meiSvg" viewBox="-320 -200 640 400" role="img" aria-label="Animated cell going through meiosis"></svg></div>
+        <div class="ctrl">
+          <button class="btn go" id="ePlay"></button>
+          <button class="btn" id="eBack" data-t="back"></button>
+          <button class="btn" id="eNext" data-t="next"></button>
+          <label class="speed"><span data-t="speed"></span><input type="range" id="eSpeed" min="0.5" max="2" step="0.25" value="1"><span id="eSpeedV">1×</span></label>
+        </div>
+        <div class="ctrl">
+          <button class="btn" id="eShuffle" data-t="shuffle"></button>
+          <button class="btn" id="eCross" aria-pressed="true" data-t="cross"></button>
+          <button class="btn" id="eLabels" aria-pressed="true" data-t="labels"></button>
+        </div>
+        <div class="legend"><span><i style="background:#d62f5a"></i><span data-t="mom"></span></span><span><i style="background:#2266d4"></i><span data-t="dad"></span></span></div>
+        <div class="chips" id="eChips"></div>
+      </div>
+      <div class="side">
+        <div class="card" aria-live="polite" id="eCard"></div>
+        <div class="card"><p id="lineup" style="margin:0;font-weight:600"></p><p class="note" data-t="assort"></p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DNA WORDS -->
+  <section id="v-dna" class="view" hidden>
+    <div class="grid">
+      <div>
+        <div class="fig"><svg id="dnaSvg" viewBox="-320 -200 640 400" role="img" aria-label="DNA vocabulary picture"></svg></div>
+        <div class="terms" id="termBtns"></div>
+        <div class="ctrl"><button class="btn go" id="story" data-t="playStory"></button></div>
+      </div>
+      <div class="side">
+        <div class="card" aria-live="polite" id="dCard"></div>
+        <div class="warnnote" data-t="sisNote"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPARE -->
+  <section id="v-compare" class="view" hidden>
+    <div class="pair">
+      <div class="card"><h3 data-t="mitRes"></h3><div class="qpic" id="cmpMit"></div><p data-t="mitCap"></p></div>
+      <div class="card"><h3 data-t="meiRes"></h3><div class="qpic" id="cmpMei"></div><p data-t="meiCap"></p></div>
+    </div>
+    <div class="tbl"><table id="cmpTbl"></table></div>
+  </section>
+
+  <!-- PRACTICE / TEST / TEST PREP share this box -->
+  <section id="v-quiz" class="view" hidden><div id="quizBox"></div></section>
+
+</div>
+</main>
+<footer class="band"><div class="wrap" data-t="sources"></div></footer>
+
+<div id="pop" hidden><div id="popBox" role="dialog" aria-modal="true"></div></div>
+<canvas id="confetti" hidden></canvas>
+
+<script>
+/* =====================================================================
+   CELL CYCLE LAB — all student words in English, Spanish and Vietnamese.
+   To fix a word: find it here and change it in all three languages.
+   t(en, es, vi) makes one translated phrase.
+   Facts checked against OpenStax Biology 2e, sections 10.1–10.3 and 11.1.
+   ===================================================================== */
+const t = (en, es, vi) => ({en, es, vi});
+
+const T = {
+  title: t('Cell Cycle Lab', 'Laboratorio del ciclo celular', 'Phòng thí nghiệm chu kỳ tế bào'),
+  sub: t('Watch a cell copy its DNA and divide. Then see how meiosis makes sex cells.',
+         'Mira cómo una célula copia su ADN y se divide. Luego mira cómo la meiosis forma células sexuales.',
+         'Xem tế bào sao chép DNA và phân chia. Sau đó xem giảm phân tạo ra tế bào sinh dục như thế nào.'),
+  tCycle: t('Cell cycle', 'Ciclo celular', 'Chu kỳ tế bào'),
+  tMeiosis: t('Meiosis', 'Meiosis', 'Giảm phân'),
+  mitosis: t('Mitosis', 'Mitosis', 'Nguyên phân'),
+  tDna: t('DNA words', 'Palabras del ADN', 'Từ vựng DNA'),
+  tCompare: t('Mitosis vs meiosis', 'Mitosis vs. meiosis', 'Nguyên phân và giảm phân'),
+  tPractice: t('Practice', 'Práctica', 'Luyện tập'),
+  tTest: t('Test', 'Prueba', 'Kiểm tra'),
+  prep: t('TEST PREP', 'PREPARACIÓN', 'ÔN THI'),
+  leave: t('Leave test prep', 'Salir de la preparación', 'Thoát ôn thi'),
+  play: t('Play', 'Reproducir', 'Phát'), pause: t('Pause', 'Pausa', 'Tạm dừng'),
+  back: t('Back', 'Atrás', 'Lùi'), next: t('Next', 'Siguiente', 'Tiếp'),
+  again: t('Play again', 'Otra vez', 'Phát lại'), speed: t('Speed', 'Velocidad', 'Tốc độ'),
+  animal: t('Animal cell', 'Célula animal', 'Tế bào động vật'), plant: t('Plant cell', 'Célula vegetal', 'Tế bào thực vật'),
+  labels: t('Labels', 'Etiquetas', 'Nhãn'),
+  problem: t('Cause a problem', 'Causar un problema', 'Gây ra sự cố'),
+  problemOn: t('The next checkpoint will find a problem.', 'El próximo punto de control encontrará un problema.', 'Điểm kiểm soát tiếp theo sẽ phát hiện sự cố.'),
+  fix: t('Fix it and continue', 'Arreglar y continuar', 'Sửa và tiếp tục'),
+  read: t('Read aloud', 'Leer en voz alta', 'Đọc to'),
+  lookFor: t('Look for:', 'Busca:', 'Hãy tìm:'),
+  step: t('Step {0} of {1}', 'Paso {0} de {1}', 'Bước {0} / {1}'),
+  ckPass: t('✓ {0}: passed', '✓ {0}: aprobado', '✓ {0}: đã qua'),
+  ckFail: t('✗ {0}: STOP', '✗ {0}: ALTO', '✗ {0}: DỪNG'),
+  wheelNote: t('M phase is drawn bigger so you can see it. In fast-dividing human cells: G1 about 9 h, S about 10 h, G2 about 4.5 h, M about 30 min. Cells that stop dividing rest in G0.',
+               'La fase M está dibujada más grande para que se vea. En células humanas que se dividen rápido: G1 unas 9 h, S unas 10 h, G2 unas 4.5 h, M unos 30 min. Las células que dejan de dividirse descansan en G0.',
+               'Pha M được vẽ to hơn để dễ thấy. Ở tế bào người phân chia nhanh: G1 khoảng 9 giờ, S khoảng 10 giờ, G2 khoảng 4,5 giờ, M khoảng 30 phút. Tế bào ngừng phân chia sẽ nghỉ ở G0.'),
+  interphase: t('Interphase', 'Interfase', 'Kỳ trung gian'),
+  mphase: t('M phase', 'Fase M', 'Pha M'),
+  mom: t('From mom', 'De la madre', 'Từ mẹ'), dad: t('From dad', 'Del padre', 'Từ bố'),
+  shuffle: t('New line-up', 'Nuevo alineamiento', 'Xếp hàng mới'),
+  cross: t('Crossing over', 'Entrecruzamiento', 'Trao đổi chéo'),
+  left: t('left', 'izquierda', 'trái'), right: t('right', 'derecha', 'phải'),
+  lineup: t("Line-up now: mom's long chromosome is on the {0}. Mom's short one is on the {1}.",
+            'Ahora: el cromosoma largo de la madre está a la {0}. El corto está a la {1}.',
+            'Bây giờ: NST dài của mẹ ở bên {0}. NST ngắn của mẹ ở bên {1}.'),
+  assort: t('This cell has 2 pairs, so line-up alone can make 2 × 2 = 4 kinds of gametes. Humans have 23 pairs: 2²³ = 8,388,608 kinds, before crossing over adds even more.',
+            'Esta célula tiene 2 pares, así que solo el alineamiento puede formar 2 × 2 = 4 tipos de gametos. Los humanos tienen 23 pares: 2²³ = 8,388,608 tipos, y el entrecruzamiento agrega todavía más.',
+            'Tế bào này có 2 cặp, nên chỉ riêng cách xếp hàng đã tạo được 2 × 2 = 4 loại giao tử. Người có 23 cặp: 2²³ = 8.388.608 loại, chưa kể trao đổi chéo còn tạo thêm.'),
+  crossOff: t('Crossing over is off, so no pieces are swapped.', 'El entrecruzamiento está apagado, así que no se intercambian partes.', 'Trao đổi chéo đang tắt nên không có đoạn nào được trao đổi.'),
+  playStory: t('Play the story', 'Ver la historia', 'Xem cả câu chuyện'),
+  sisNote: t('Watch out: “sister chromosomes” is not a science term. The matching mom-and-dad pair is called homologous chromosomes. The two identical copies stuck together are sister chromatids.',
+             'Cuidado: “cromosomas hermanos” no es un término científico. La pareja de la madre y el padre se llama cromosomas homólogos. Las dos copias idénticas unidas son cromátidas hermanas.',
+             'Lưu ý: “NST chị em” không phải là thuật ngữ khoa học. Cặp NST của mẹ và bố gọi là NST tương đồng. Hai bản sao giống hệt dính nhau là nhiễm sắc tử chị em.'),
+  bases: t('Base pairs: A with T, G with C', 'Pares de bases: A con T, G con C', 'Cặp bazơ: A với T, G với C'),
+  mitRes: t('End of mitosis', 'Final de la mitosis', 'Kết thúc nguyên phân'),
+  meiRes: t('End of meiosis', 'Final de la meiosis', 'Kết thúc giảm phân'),
+  mitCap: t('2 identical cells. Each is diploid: 2n = 4, same as the parent.', '2 células idénticas. Cada una es diploide: 2n = 4, igual que la célula madre.', '2 tế bào giống hệt nhau. Mỗi tế bào lưỡng bội: 2n = 4, giống tế bào mẹ.'),
+  meiCap: t('4 different cells. Each is haploid: n = 2, half of the parent.', '4 células diferentes. Cada una es haploide: n = 2, la mitad de la célula madre.', '4 tế bào khác nhau. Mỗi tế bào đơn bội: n = 2, một nửa tế bào mẹ.'),
+  sources: t('Facts checked with OpenStax Biology 2e (10.1–10.3, 11.1), free at openstax.org.', 'Datos revisados con OpenStax Biology 2e (10.1–10.3, 11.1), gratis en openstax.org.', 'Kiến thức đã đối chiếu với OpenStax Biology 2e (10.1–10.3, 11.1), miễn phí tại openstax.org.'),
+  // quiz
+  qStageM: t('Which stage of mitosis is this?', '¿Qué etapa de la mitosis es esta?', 'Đây là kỳ nào của nguyên phân?'),
+  qStageMe: t('Which stage of meiosis is this?', '¿Qué etapa de la meiosis es esta?', 'Đây là kỳ nào của giảm phân?'),
+  qVocab: t('Which word matches this meaning?', '¿Qué palabra corresponde a esta definición?', 'Từ nào khớp với nghĩa này?'),
+  qPic: t('What does the yellow ring show?', '¿Qué muestra el círculo amarillo?', 'Vòng màu vàng chỉ cái gì?'),
+  qn: t('Question {0} of {1}', 'Pregunta {0} de {1}', 'Câu {0} / {1}'),
+  right: t('Correct!', '¡Correcto!', 'Đúng rồi!'), wrong: t('Not quite.', 'No exactamente.', 'Chưa đúng.'),
+  why: t('Why:', 'Por qué:', 'Vì sao:'),
+  answerWas: t('The answer was: {0}', 'La respuesta era: {0}', 'Đáp án là: {0}'),
+  newQ: t('Next question', 'Siguiente pregunta', 'Câu tiếp theo'),
+  streak: t('Correct in a row: {0}', 'Correctas seguidas: {0}', 'Đúng liên tiếp: {0}'),
+  hint: t('Hint', 'Pista', 'Gợi ý'),
+  hStageM: t('Is there a nucleus? Where are the chromosomes: in the middle, moving apart, or at the ends? How many cells?', '¿Hay núcleo? ¿Dónde están los cromosomas: en el centro, separándose o en los extremos? ¿Cuántas células hay?', 'Còn nhân không? NST ở đâu: ở giữa, đang tách ra, hay ở hai đầu? Có mấy tế bào?'),
+  hStageMe: t('Count the cells (1, 2 or 4). Are the chromosomes in pairs (red next to blue) or in a single line?', 'Cuenta las células (1, 2 o 4). ¿Los cromosomas están en pares (rojo junto a azul) o en una sola fila?', 'Đếm số tế bào (1, 2 hay 4). NST xếp theo cặp (đỏ cạnh xanh) hay một hàng?'),
+  hWords: t('One copy = chromatid. Two copies joined = sister chromatids. A mom-and-dad pair = homologous chromosomes.', 'Una copia = cromátida. Dos copias unidas = cromátidas hermanas. Pareja de la madre y el padre = cromosomas homólogos.', 'Một bản = nhiễm sắc tử. Hai bản dính nhau = nhiễm sắc tử chị em. Cặp của mẹ và bố = NST tương đồng.'),
+  tsIntro: t('Answer 2 questions. Get both right to pass.', 'Contesta 2 preguntas. Acierta las dos para aprobar.', 'Trả lời 2 câu. Đúng cả hai là đạt.'),
+  prIntro: t('10 questions. You can miss 1. Get 9 or 10 right to earn your certificate.', '10 preguntas. Puedes fallar 1. Acierta 9 o 10 para ganar tu certificado.', '10 câu. Được sai 1 câu. Đúng 9 hoặc 10 câu để nhận giấy chứng nhận.'),
+  startTest: t('Start test', 'Empezar prueba', 'Bắt đầu kiểm tra'),
+  pass: t('You passed! 2 / 2', '¡Aprobaste! 2 / 2', 'Bạn đã đạt! 2 / 2'),
+  fail: t('Not this time', 'Esta vez no', 'Lần này chưa được'),
+  tryAgain: t('Try again', 'Intentar otra vez', 'Thử lại'), close: t('Close', 'Cerrar', 'Đóng'),
+  prMiss: t("That's your 1 miss. One more miss ends the test prep.", 'Ese es tu 1 error. Un error más termina la preparación.', 'Đó là lần sai duy nhất. Sai thêm một lần là kết thúc.'),
+  prEnd: t('Test prep ended: 2 misses', 'Preparación terminada: 2 errores', 'Kết thúc ôn thi: sai 2 câu'),
+  prPass: t('You got {0} / 10!', '¡Sacaste {0} / 10!', 'Bạn được {0} / 10!'),
+  name: t('Your name', 'Tu nombre', 'Tên của bạn'), period: t('Period', 'Periodo', 'Tiết'),
+  makeCert: t('Make my certificate', 'Crear mi certificado', 'Tạo giấy chứng nhận'),
+  certTitle: t('Certificate of Mastery', 'Certificado de dominio', 'Giấy chứng nhận thành thạo'),
+  certLine: t('passed the Cell Cycle & Meiosis test prep with', 'aprobó la preparación de Ciclo celular y meiosis con', 'đã vượt qua bài ôn thi Chu kỳ tế bào và Giảm phân với'),
+  copyCert: t('Copy certificate', 'Copiar certificado', 'Sao chép giấy chứng nhận'),
+  copied: t('Copied! Paste it into your Google Doc.', '¡Copiado! Pégalo en tu Google Doc.', 'Đã sao chép! Dán vào Google Doc của bạn.'),
+  copyFail: t('Your browser blocked copying. Right-click the certificate and choose Copy image.', 'Tu navegador bloqueó la copia. Haz clic derecho en el certificado y elige Copiar imagen.', 'Trình duyệt chặn sao chép. Nhấp chuột phải vào giấy chứng nhận và chọn Sao chép hình ảnh.'),
+  prSure: t('Leave test prep? Your progress will be lost.', '¿Salir de la preparación? Perderás tu progreso.', 'Thoát ôn thi? Bài làm sẽ bị mất.'),
+  stay: t('Stay', 'Quedarme', 'Ở lại')
+};
+
+/* Words drawn on the pictures (labels). Keep them short. */
+const LAB = {
+  nucleus: t('nucleus', 'núcleo', 'nhân'), chromatin: t('chromatin', 'cromatina', 'chất nhiễm sắc'),
+  chromatin2: t('chromatin (copied)', 'cromatina (copiada)', 'chất nhiễm sắc (đã nhân đôi)'),
+  centrosome: t('centrosome', 'centrosoma', 'trung thể'), centrosome2: t('2 centrosomes', '2 centrosomas', '2 trung thể'),
+  nucleolus: t('nucleolus', 'nucléolo', 'nhân con'), membrane: t('cell membrane', 'membrana celular', 'màng tế bào'),
+  wall: t('cell wall', 'pared celular', 'thành tế bào'), chromosome: t('chromosome', 'cromosoma', 'nhiễm sắc thể'),
+  spindle: t('spindle fiber', 'fibra del huso', 'sợi thoi'), kinetochore: t('kinetochore', 'cinetocoro', 'thể động'),
+  plate: t('metaphase plate', 'placa metafásica', 'mặt phẳng xích đạo'), pole: t('pole', 'polo', 'cực'),
+  furrow: t('cleavage furrow', 'surco de división', 'rãnh phân cắt'), cellplate: t('cell plate', 'placa celular', 'vách ngăn'),
+  envelope: t('nuclear envelope', 'envoltura nuclear', 'màng nhân'), daughter: t('daughter cell', 'célula hija', 'tế bào con'),
+  tetrad: t('tetrad (homologous pair)', 'tétrada (par homólogo)', 'thể bốn (cặp tương đồng)'),
+  crossing: t('crossing over', 'entrecruzamiento', 'trao đổi chéo'),
+  homSep: t('homologs separate', 'los homólogos se separan', 'NST tương đồng tách nhau'),
+  sisSep: t('sister chromatids separate', 'las cromátidas hermanas se separan', 'nhiễm sắc tử chị em tách nhau'),
+  n2: t('n = 2 (haploid)', 'n = 2 (haploide)', 'n = 2 (đơn bội)'),
+  oneDNA: t('1 chromosome = 1 long DNA molecule', '1 cromosoma = 1 molécula larga de ADN', '1 NST = 1 phân tử DNA dài'),
+  oneChromatid: t('one chromatid', 'una cromátida', 'một nhiễm sắc tử'),
+  sisterChromatid: t('sister chromatid', 'cromátida hermana', 'nhiễm sắc tử chị em'),
+  centromere: t('centromere', 'centrómero', 'tâm động'),
+  fromMom: t('from mom', 'de la madre', 'từ mẹ'), fromDad: t('from dad', 'del padre', 'từ bố'),
+  recombinant: t('new mixes of genes', 'nuevas mezclas de genes', 'tổ hợp gen mới'),
+  nucleosome: t('nucleosome', 'nucleosoma', 'nucleosome'), dnaHist: t('DNA + histones', 'ADN + histonas', 'DNA + histone'),
+  basepair: t('base pair', 'par de bases', 'cặp bazơ'), backbone: t('sugar-phosphate backbone', 'esqueleto azúcar-fosfato', 'khung đường-phosphate')
+};
+
+/* Stages. n = name, d = what happens, k = what to look for. */
+const STG = {
+  g1: {n: t('G1 phase (growth)', 'Fase G1 (crecimiento)', 'Pha G1 (sinh trưởng)'), c: t('G1', 'G1', 'G1'),
+    d: t('The new cell grows. It makes proteins and organelles and stores energy. Its DNA is loose chromatin, spread out in the nucleus.',
+         'La nueva célula crece. Produce proteínas y organelos y guarda energía. Su ADN es cromatina suelta, extendida en el núcleo.',
+         'Tế bào mới lớn lên. Nó tạo protein, bào quan và dự trữ năng lượng. DNA ở dạng chất nhiễm sắc lỏng, trải khắp nhân.'),
+    k: t('A bigger cell. Thin, loose chromatin. One copy of each chromosome.', 'Una célula más grande. Cromatina delgada y suelta. Una copia de cada cromosoma.', 'Tế bào to hơn. Chất nhiễm sắc mảnh, lỏng. Mỗi NST có một bản.')},
+  s: {n: t('S phase (DNA copying)', 'Fase S (copia del ADN)', 'Pha S (nhân đôi DNA)'), c: t('S', 'S', 'S'),
+    d: t('The cell copies all of its DNA. Now each chromosome has two identical sister chromatids. The centrosome is copied too.',
+         'La célula copia todo su ADN. Ahora cada cromosoma tiene dos cromátidas hermanas idénticas. El centrosoma también se copia.',
+         'Tế bào nhân đôi toàn bộ DNA. Giờ mỗi NST có hai nhiễm sắc tử chị em giống hệt nhau. Trung thể cũng nhân đôi.'),
+    k: t('The chromatin doubles. Two centrosomes.', 'La cromatina se duplica. Dos centrosomas.', 'Chất nhiễm sắc tăng gấp đôi. Hai trung thể.')},
+  g2: {n: t('G2 phase (getting ready)', 'Fase G2 (preparación)', 'Pha G2 (chuẩn bị)'), c: t('G2', 'G2', 'G2'),
+    d: t('The cell keeps growing and makes the proteins it needs to divide. It checks that the DNA copy is finished and correct.',
+         'La célula sigue creciendo y produce las proteínas que necesita para dividirse. Revisa que la copia del ADN esté completa y correcta.',
+         'Tế bào tiếp tục lớn và tạo protein cần cho phân chia. Nó kiểm tra DNA đã sao chép xong và đúng chưa.'),
+    k: t('The biggest cell. Still loose chromatin, now doubled.', 'La célula más grande. La cromatina sigue suelta, ahora doble.', 'Tế bào lớn nhất. Chất nhiễm sắc vẫn lỏng, đã gấp đôi.')},
+  pro: {n: t('Prophase', 'Profase', 'Kỳ đầu'),
+    d: t('Chromatin coils up tight into chromosomes you can see. Each one is X-shaped: two sister chromatids. The nucleolus disappears. Centrosomes move apart and the spindle starts to form.',
+         'La cromatina se enrolla y forma cromosomas visibles. Cada uno tiene forma de X: dos cromátidas hermanas. El nucléolo desaparece. Los centrosomas se separan y empieza a formarse el huso.',
+         'Chất nhiễm sắc co xoắn lại thành NST nhìn thấy được. Mỗi NST hình chữ X: hai nhiễm sắc tử chị em. Nhân con biến mất. Hai trung thể tách ra và thoi phân bào bắt đầu hình thành.'),
+    k: t('Thick X-shaped chromosomes inside the nucleus.', 'Cromosomas gruesos en forma de X dentro del núcleo.', 'NST dày hình chữ X bên trong nhân.')},
+  prometa: {n: t('Prometaphase', 'Prometafase', 'Kỳ tiền giữa'),
+    d: t('The nuclear envelope breaks apart. Spindle fibers grab each chromosome at its kinetochore, on the centromere. Chromosomes start moving to the middle.',
+         'La envoltura nuclear se rompe. Las fibras del huso agarran cada cromosoma por su cinetocoro, en el centrómero. Los cromosomas empiezan a moverse al centro.',
+         'Màng nhân tan rã. Sợi thoi bám vào mỗi NST ở thể động (kinetochore) trên tâm động. NST bắt đầu di chuyển vào giữa.'),
+    k: t('No nucleus. Spindle fibers attached to chromosomes.', 'No hay núcleo. Fibras del huso unidas a los cromosomas.', 'Không còn nhân. Sợi thoi gắn vào NST.')},
+  meta: {n: t('Metaphase', 'Metafase', 'Kỳ giữa'),
+    d: t('Chromosomes line up single file across the middle of the cell (the metaphase plate). Each sister chromatid is attached to a fiber from the opposite pole.',
+         'Los cromosomas se alinean en fila en el centro de la célula (la placa metafásica). Cada cromátida hermana está unida a una fibra del polo opuesto.',
+         'Các NST xếp thành một hàng ở giữa tế bào (mặt phẳng xích đạo). Mỗi nhiễm sắc tử chị em gắn với sợi thoi từ cực đối diện.'),
+    k: t('Chromosomes in one line in the middle.', 'Cromosomas en una fila en el centro.', 'NST xếp một hàng ở giữa.')},
+  ana: {n: t('Anaphase', 'Anafase', 'Kỳ sau'),
+    d: t('Sister chromatids are pulled apart to opposite poles. Each chromatid is now its own chromosome. The cell gets longer.',
+         'Las cromátidas hermanas se separan hacia polos opuestos. Cada cromátida ahora es su propio cromosoma. La célula se alarga.',
+         'Các nhiễm sắc tử chị em bị kéo về hai cực đối diện. Mỗi nhiễm sắc tử giờ là một NST riêng. Tế bào dài ra.'),
+    k: t('V-shaped chromosomes moving away from the middle.', 'Cromosomas en forma de V alejándose del centro.', 'NST hình chữ V di chuyển ra xa khỏi giữa.')},
+  telo: {n: t('Telophase', 'Telofase', 'Kỳ cuối'),
+    d: t('Chromosomes reach the poles and start to loosen. A new nuclear envelope forms around each set. Now there are two nuclei.',
+         'Los cromosomas llegan a los polos y empiezan a soltarse. Se forma una nueva envoltura nuclear alrededor de cada grupo. Ahora hay dos núcleos.',
+         'NST đến hai cực và bắt đầu duỗi xoắn. Màng nhân mới hình thành quanh mỗi nhóm. Giờ có hai nhân.'),
+    k: t('Two nuclei, one at each end.', 'Dos núcleos, uno en cada extremo.', 'Hai nhân, mỗi đầu một nhân.')},
+  cyto: {n: t('Cytokinesis', 'Citocinesis', 'Phân chia tế bào chất'),
+    d: t('The cytoplasm divides. In animal cells a ring of proteins pinches the cell in two at the cleavage furrow. Result: 2 identical daughter cells with the same chromosomes as the parent.',
+         'El citoplasma se divide. En células animales, un anillo de proteínas estrangula la célula en dos por el surco de división. Resultado: 2 células hijas idénticas con los mismos cromosomas que la célula madre.',
+         'Tế bào chất phân chia. Ở tế bào động vật, một vòng protein thắt tế bào làm đôi tại rãnh phân cắt. Kết quả: 2 tế bào con giống hệt nhau, có bộ NST như tế bào mẹ.'),
+    dPlant: t("The cytoplasm divides. Plant cells have a stiff wall, so they can't pinch. Vesicles build a cell plate across the middle that becomes a new cell wall. Result: 2 identical daughter cells.",
+              'El citoplasma se divide. Las células vegetales tienen pared rígida y no pueden estrangularse. Vesículas forman una placa celular en el centro que se convierte en una nueva pared celular. Resultado: 2 células hijas idénticas.',
+              'Tế bào chất phân chia. Tế bào thực vật có thành cứng nên không thắt lại được. Các túi nhỏ tạo vách ngăn ở giữa, trở thành thành tế bào mới. Kết quả: 2 tế bào con giống hệt nhau.'),
+    k: t('A pinch in the middle, then two cells.', 'Un estrechamiento en el centro, luego dos células.', 'Chỗ thắt ở giữa, rồi thành hai tế bào.'),
+    kPlant: t('A new wall growing across the middle.', 'Una pared nueva creciendo en el centro.', 'Vách mới mọc ngang giữa tế bào.')},
+  // meiosis
+  mi: {n: t('Interphase', 'Interfase', 'Kỳ trung gian'),
+    d: t('Before meiosis the cell copies its DNA in S phase, just like before mitosis. Each chromosome now has two sister chromatids. Red = from mom, blue = from dad.',
+         'Antes de la meiosis la célula copia su ADN en la fase S, igual que antes de la mitosis. Cada cromosoma ahora tiene dos cromátidas hermanas. Rojo = de la madre, azul = del padre.',
+         'Trước giảm phân, tế bào nhân đôi DNA ở pha S, giống như trước nguyên phân. Mỗi NST giờ có hai nhiễm sắc tử chị em. Đỏ = từ mẹ, xanh = từ bố.'),
+    k: t('Loose chromatin that doubles.', 'Cromatina suelta que se duplica.', 'Chất nhiễm sắc lỏng tăng gấp đôi.')},
+  p1: {n: t('Prophase I', 'Profase I', 'Kỳ đầu I'),
+    d: t('Chromosomes condense. Each chromosome finds its homolog (its matching partner) and they pair up side by side. This is synapsis. Each pair has 4 chromatids and is called a tetrad.',
+         'Los cromosomas se condensan. Cada cromosoma encuentra a su homólogo (su pareja) y se juntan lado a lado. Esto es la sinapsis. Cada par tiene 4 cromátidas y se llama tétrada.',
+         'NST co xoắn. Mỗi NST tìm NST tương đồng (bạn cùng cặp) và bắt cặp sát nhau. Đây là tiếp hợp. Mỗi cặp có 4 nhiễm sắc tử, gọi là thể bốn (tetrad).'),
+    k: t('Matching chromosomes in pairs: red next to blue.', 'Cromosomas parejos juntos: rojo junto a azul.', 'NST tương đồng bắt cặp: đỏ cạnh xanh.')},
+  co: {n: t('Prophase I: crossing over', 'Profase I: entrecruzamiento', 'Kỳ đầu I: trao đổi chéo'), c: t('Crossing over', 'Entrecruzamiento', 'Trao đổi chéo'),
+    d: t('Non-sister chromatids of a homologous pair swap matching pieces of DNA. Now some chromatids are part mom and part dad. This makes new mixes of genes.',
+         'Las cromátidas no hermanas de un par homólogo intercambian partes iguales de ADN. Ahora algunas cromátidas son en parte de la madre y en parte del padre. Esto forma nuevas mezclas de genes.',
+         'Các nhiễm sắc tử không chị em của cặp tương đồng trao đổi các đoạn DNA tương ứng. Giờ một số nhiễm sắc tử có phần của mẹ và phần của bố. Điều này tạo ra tổ hợp gen mới.'),
+    k: t('Chromatids with red AND blue parts.', 'Cromátidas con partes rojas Y azules.', 'Nhiễm sắc tử có cả phần đỏ VÀ xanh.')},
+  m1: {n: t('Metaphase I', 'Metafase I', 'Kỳ giữa I'),
+    d: t("Homologous pairs line up across the middle, two by two. Which side mom's or dad's chromosome faces is random for each pair. This is independent assortment. Press New line-up to see it change.",
+         'Los pares homólogos se alinean en el centro, de dos en dos. El lado hacia donde mira el cromosoma de la madre o del padre es al azar en cada par. Esto es la distribución independiente. Presiona Nuevo alineamiento para verlo cambiar.',
+         'Các cặp tương đồng xếp thành hai hàng ở giữa. Mỗi cặp, NST của mẹ hay bố quay về phía nào là ngẫu nhiên. Đây là phân li độc lập. Nhấn Xếp hàng mới để xem thay đổi.'),
+    k: t('Pairs in the middle (a double line).', 'Pares en el centro (fila doble).', 'Các cặp ở giữa (hàng đôi).')},
+  a1: {n: t('Anaphase I', 'Anafase I', 'Kỳ sau I'),
+    d: t('Homologous chromosomes separate and go to opposite poles. Sister chromatids stay together.',
+         'Los cromosomas homólogos se separan y van a polos opuestos. Las cromátidas hermanas siguen juntas.',
+         'Các NST tương đồng tách nhau, đi về hai cực. Các nhiễm sắc tử chị em vẫn dính nhau.'),
+    k: t('X-shaped chromosomes moving apart (still X).', 'Cromosomas en X que se separan (siguen en X).', 'NST hình X tách ra (vẫn còn hình X).')},
+  t1: {n: t('Telophase I & cytokinesis', 'Telofase I y citocinesis', 'Kỳ cuối I và phân chia tế bào chất'), c: t('Telophase I', 'Telofase I', 'Kỳ cuối I'),
+    d: t('The cell splits into two. Each new cell has one chromosome from each pair, so it is haploid (n). Each chromosome still has two chromatids. The DNA is NOT copied again.',
+         'La célula se divide en dos. Cada célula nueva tiene un cromosoma de cada par, así que es haploide (n). Cada cromosoma aún tiene dos cromátidas. El ADN NO se copia otra vez.',
+         'Tế bào chia làm hai. Mỗi tế bào mới có một NST của mỗi cặp nên là đơn bội (n). Mỗi NST vẫn có hai nhiễm sắc tử. DNA KHÔNG nhân đôi lại.'),
+    k: t('Two cells, each with 2 X-shaped chromosomes.', 'Dos células, cada una con 2 cromosomas en X.', 'Hai tế bào, mỗi tế bào có 2 NST hình X.')},
+  p2: {n: t('Prophase II', 'Profase II', 'Kỳ đầu II'),
+    d: t('In both cells, chromosomes condense again and a new spindle forms.', 'En ambas células, los cromosomas se condensan otra vez y se forma un nuevo huso.', 'Ở cả hai tế bào, NST co xoắn lại và thoi phân bào mới hình thành.'),
+    k: t('Two cells, new spindles.', 'Dos células, husos nuevos.', 'Hai tế bào, thoi mới.')},
+  m2: {n: t('Metaphase II', 'Metafase II', 'Kỳ giữa II'),
+    d: t('Chromosomes line up single file across the middle of each cell, like in mitosis.', 'Los cromosomas se alinean en fila en el centro de cada célula, como en la mitosis.', 'NST xếp một hàng ở giữa mỗi tế bào, giống nguyên phân.'),
+    k: t('A single line in each of two cells.', 'Una fila en cada una de las dos células.', 'Một hàng trong mỗi tế bào.')},
+  a2: {n: t('Anaphase II', 'Anafase II', 'Kỳ sau II'),
+    d: t('Sister chromatids finally separate and move to opposite poles.', 'Por fin, las cromátidas hermanas se separan y van a polos opuestos.', 'Cuối cùng các nhiễm sắc tử chị em tách ra, đi về hai cực.'),
+    k: t('Single chromatids moving apart in two cells.', 'Cromátidas sueltas separándose en dos células.', 'Các nhiễm sắc tử đơn tách ra trong hai tế bào.')},
+  t2: {n: t('Telophase II & cytokinesis', 'Telofase II y citocinesis', 'Kỳ cuối II và phân chia tế bào chất'), c: t('Telophase II', 'Telofase II', 'Kỳ cuối II'),
+    d: t('Nuclei form and the cells split. Result: 4 haploid cells (n), and every one is genetically different. In animals these become gametes: sperm or eggs. (In females, usually only one of the four becomes an egg.)',
+         'Se forman núcleos y las células se dividen. Resultado: 4 células haploides (n), y todas son genéticamente diferentes. En los animales se convierten en gametos: espermatozoides u óvulos. (En las hembras, normalmente solo una de las cuatro se vuelve óvulo.)',
+         'Nhân hình thành và tế bào phân chia. Kết quả: 4 tế bào đơn bội (n), tất cả đều khác nhau về di truyền. Ở động vật, chúng thành giao tử: tinh trùng hoặc trứng. (Ở con cái, thường chỉ một trong bốn tế bào thành trứng.)'),
+    k: t('Four small cells, all different.', 'Cuatro células pequeñas, todas diferentes.', 'Bốn tế bào nhỏ, đều khác nhau.')}
+};
+
+/* Checkpoints */
+const CK = {
+  g1: {n: t('G1 checkpoint', 'Punto de control G1', 'Điểm kiểm soát G1'),
+    ask: t('Is the cell big enough? Is there enough energy? Is the DNA damaged?', '¿La célula es suficientemente grande? ¿Hay suficiente energía? ¿El ADN está dañado?', 'Tế bào đủ lớn chưa? Đủ năng lượng chưa? DNA có bị hư không?'),
+    bad: t("DNA damage found! The cell stops and tries to repair it. If it can't, the cell may rest in G0 or destroy itself (apoptosis) so the damage is not passed on.",
+           '¡Se encontró daño en el ADN! La célula se detiene e intenta repararlo. Si no puede, puede quedarse en G0 o destruirse (apoptosis) para no pasar el daño.',
+           'Phát hiện DNA bị hư! Tế bào dừng lại để sửa. Nếu không sửa được, tế bào có thể nghỉ ở G0 hoặc tự hủy (apoptosis) để không truyền lỗi.')},
+  g2: {n: t('G2 checkpoint', 'Punto de control G2', 'Điểm kiểm soát G2'),
+    ask: t('Was all the DNA copied? Is the copy damaged?', '¿Se copió todo el ADN? ¿La copia está dañada?', 'Toàn bộ DNA đã được sao chép chưa? Bản sao có bị hư không?'),
+    bad: t('Some DNA is not copied yet. The cell waits and finishes copying or repairs the DNA before mitosis.', 'Parte del ADN aún no se ha copiado. La célula espera y termina de copiarlo o lo repara antes de la mitosis.', 'Một phần DNA chưa được sao chép. Tế bào chờ, sao chép xong hoặc sửa DNA rồi mới nguyên phân.')},
+  m: {n: t('Spindle (M) checkpoint', 'Punto de control del huso (M)', 'Điểm kiểm soát thoi (M)'),
+    ask: t('Is every chromosome attached to spindle fibers from both poles?', '¿Cada cromosoma está unido a fibras del huso de ambos polos?', 'Mỗi NST đã gắn với sợi thoi từ cả hai cực chưa?'),
+    bad: t('One chromosome is not attached. The cell waits. If it went on, a daughter cell could get the wrong number of chromosomes.', 'Un cromosoma no está unido. La célula espera. Si siguiera, una célula hija podría recibir un número incorrecto de cromosomas.', 'Một NST chưa gắn vào thoi. Tế bào chờ. Nếu tiếp tục, tế bào con có thể nhận sai số lượng NST.')}
+};
+
+/* DNA words. n = name, d = full meaning, s = short meaning without the word (used in quizzes). */
+const TERM = {
+  dna: {n: t('DNA', 'ADN', 'DNA'),
+    d: t('DNA (deoxyribonucleic acid) is the molecule that carries genes. Two strands twist into a double helix. Bases pair up: A with T, G with C.',
+         'El ADN (ácido desoxirribonucleico) es la molécula que lleva los genes. Dos cadenas se enrollan en una doble hélice. Las bases se emparejan: A con T, G con C.',
+         'DNA (axit deoxyribonucleic) là phân tử mang gen. Hai mạch xoắn thành chuỗi xoắn kép. Các bazơ bắt cặp: A với T, G với C.'),
+    s: t('The molecule that carries genes: two strands twisted into a double helix.', 'La molécula que lleva los genes: dos cadenas enrolladas en doble hélice.', 'Phân tử mang gen: hai mạch xoắn thành chuỗi xoắn kép.')},
+  chromatin: {n: t('Chromatin', 'Cromatina', 'Chất nhiễm sắc'),
+    d: t('Chromatin is DNA wrapped around proteins called histones, like beads on a string. In interphase it stays loose, so the cell can read its genes.',
+         'La cromatina es ADN enrollado en proteínas llamadas histonas, como cuentas en un hilo. En la interfase está suelta, así la célula puede leer sus genes.',
+         'Chất nhiễm sắc là DNA quấn quanh các protein histone, như chuỗi hạt. Ở kỳ trung gian nó lỏng ra để tế bào đọc được gen.'),
+    s: t('DNA and histone proteins, loose and spread out during interphase.', 'ADN y proteínas histonas, sueltos y extendidos durante la interfase.', 'DNA và protein histone, lỏng và trải rộng trong kỳ trung gian.')},
+  chromosome: {n: t('Chromosome', 'Cromosoma', 'Nhiễm sắc thể'),
+    d: t('A chromosome is one long DNA molecule packed with proteins. Before a cell divides, it coils up tight so you can see it. Human body cells have 46 chromosomes (23 pairs).',
+         'Un cromosoma es una molécula larga de ADN empacada con proteínas. Antes de que la célula se divida, se enrolla mucho y se puede ver. Las células del cuerpo humano tienen 46 cromosomas (23 pares).',
+         'Nhiễm sắc thể là một phân tử DNA dài được đóng gói cùng protein. Trước khi tế bào phân chia, nó co xoắn chặt nên nhìn thấy được. Tế bào cơ thể người có 46 NST (23 cặp).'),
+    s: t('One long DNA molecule coiled up tight with proteins. Human body cells have 46.', 'Una molécula larga de ADN muy enrollada con proteínas. Las células del cuerpo humano tienen 46.', 'Một phân tử DNA dài co xoắn chặt với protein. Tế bào cơ thể người có 46 cái.')},
+  chromatid: {n: t('Chromatid', 'Cromátida', 'Nhiễm sắc tử'),
+    d: t('A chromatid is one of the two identical halves of a copied chromosome. The ring shows one chromatid.',
+         'Una cromátida es una de las dos mitades idénticas de un cromosoma copiado. El círculo muestra una cromátida.',
+         'Nhiễm sắc tử là một trong hai nửa giống hệt nhau của một NST đã nhân đôi. Vòng tròn chỉ một nhiễm sắc tử.'),
+    s: t('One of the two identical halves of a copied chromosome.', 'Una de las dos mitades idénticas de un cromosoma copiado.', 'Một trong hai nửa giống hệt nhau của một NST đã nhân đôi.')},
+  sisters: {n: t('Sister chromatids', 'Cromátidas hermanas', 'Nhiễm sắc tử chị em'),
+    d: t('Sister chromatids are the two identical copies made in S phase. They are joined at the centromere. They separate in anaphase of mitosis and in anaphase II of meiosis.',
+         'Las cromátidas hermanas son las dos copias idénticas hechas en la fase S. Están unidas en el centrómero. Se separan en la anafase de la mitosis y en la anafase II de la meiosis.',
+         'Nhiễm sắc tử chị em là hai bản sao giống hệt nhau tạo ra ở pha S. Chúng dính nhau ở tâm động. Chúng tách ra ở kỳ sau của nguyên phân và kỳ sau II của giảm phân.'),
+    s: t('Two identical copies of a chromosome, joined at the centromere.', 'Dos copias idénticas de un cromosoma, unidas en el centrómero.', 'Hai bản sao giống hệt của một NST, dính nhau ở tâm động.')},
+  centromere: {n: t('Centromere', 'Centrómero', 'Tâm động'),
+    d: t('The centromere is the pinched spot that holds sister chromatids together. Spindle fibers attach here, at the kinetochore.',
+         'El centrómero es la parte estrecha que mantiene unidas las cromátidas hermanas. Las fibras del huso se unen aquí, en el cinetocoro.',
+         'Tâm động là chỗ thắt giữ hai nhiễm sắc tử chị em với nhau. Sợi thoi bám vào đây, ở thể động (kinetochore).'),
+    s: t('The pinched spot that holds two copies together, where spindle fibers attach.', 'La parte estrecha que une las dos copias, donde se unen las fibras del huso.', 'Chỗ thắt giữ hai bản sao với nhau, nơi sợi thoi bám vào.')},
+  homologs: {n: t('Homologous chromosomes', 'Cromosomas homólogos', 'Nhiễm sắc thể tương đồng'),
+    d: t('Homologous chromosomes are a matching pair: same size, same genes in the same places. One came from mom and one from dad. Their genes can be different versions (alleles), like A and a.',
+         'Los cromosomas homólogos son una pareja: mismo tamaño, mismos genes en los mismos lugares. Uno vino de la madre y otro del padre. Sus genes pueden ser versiones diferentes (alelos), como A y a.',
+         'NST tương đồng là một cặp tương ứng: cùng kích thước, cùng gen ở cùng vị trí. Một chiếc từ mẹ, một chiếc từ bố. Gen của chúng có thể là các phiên bản khác nhau (alen), như A và a.'),
+    s: t('A matching pair of chromosomes, one from mom and one from dad, with the same genes.', 'Una pareja de cromosomas, uno de la madre y otro del padre, con los mismos genes.', 'Một cặp NST tương ứng, một từ mẹ và một từ bố, có cùng các gen.')},
+  crossing: {n: t('Crossing over', 'Entrecruzamiento', 'Trao đổi chéo'),
+    d: t('Crossing over happens in prophase I of meiosis. Non-sister chromatids of a homologous pair swap matching pieces. Look at gene B: now some chromatids carry A with b, or a with B. New mixes!',
+         'El entrecruzamiento ocurre en la profase I de la meiosis. Las cromátidas no hermanas de un par homólogo intercambian partes iguales. Mira el gen B: ahora algunas cromátidas tienen A con b, o a con B. ¡Nuevas mezclas!',
+         'Trao đổi chéo xảy ra ở kỳ đầu I của giảm phân. Các nhiễm sắc tử không chị em của cặp tương đồng đổi các đoạn tương ứng. Xem gen B: giờ có nhiễm sắc tử mang A với b, hoặc a với B. Tổ hợp mới!'),
+    s: t('Swapping pieces between non-sister chromatids in prophase I.', 'Intercambio de partes entre cromátidas no hermanas en la profase I.', 'Trao đổi đoạn giữa các nhiễm sắc tử không chị em ở kỳ đầu I.')}
+};
+
+/* Answer choices that are not stage or word names */
+const OPT = {
+  ckM: t('Every chromosome is attached to spindle fibers', 'Que cada cromosoma esté unido a fibras del huso', 'Mỗi NST đã gắn vào sợi thoi'),
+  ckSize: t('The cell is big enough', 'Que la célula sea suficientemente grande', 'Tế bào đủ lớn'),
+  ckPlate: t('The cell plate is finished', 'Que la placa celular esté terminada', 'Vách ngăn đã xong'),
+  ckNucl: t('The nucleolus can be seen', 'Que se vea el nucléolo', 'Nhìn thấy nhân con'),
+  ckG1: t('Cell size, energy and DNA damage', 'Tamaño de la célula, energía y daño al ADN', 'Kích thước tế bào, năng lượng và DNA hư'),
+  ckLine: t('Chromosomes lined up in the middle', 'Cromosomas alineados en el centro', 'NST xếp hàng ở giữa'),
+  ckTwo: t('Two nuclei have formed', 'Que se formaron dos núcleos', 'Đã có hai nhân'),
+  ckCross: t('Crossing over is finished', 'Que terminó el entrecruzamiento', 'Trao đổi chéo đã xong'),
+  r2same: t('2 identical cells (2n)', '2 células idénticas (2n)', '2 tế bào giống hệt nhau (2n)'),
+  r4diff: t('4 different haploid cells (n)', '4 células haploides diferentes (n)', '4 tế bào đơn bội khác nhau (n)'),
+  r2diff: t('2 different haploid cells (n)', '2 células haploides diferentes (n)', '2 tế bào đơn bội khác nhau (n)'),
+  r4same: t('4 identical cells (2n)', '4 células idénticas (2n)', '4 tế bào giống hệt nhau (2n)'),
+  plate: t('A cell plate grows across the middle', 'Crece una placa celular en el centro', 'Vách ngăn mọc ngang giữa'),
+  furrow: t('A cleavage furrow pinches the cell', 'Un surco de división estrangula la célula', 'Rãnh phân cắt thắt tế bào lại'),
+  wallBreak: t('The cell wall breaks apart', 'La pared celular se rompe', 'Thành tế bào vỡ ra'),
+  centri: t('Centrioles cut the cell in half', 'Los centríolos cortan la célula a la mitad', 'Trung tử cắt đôi tế bào'),
+  metaMit: t('Metaphase of mitosis', 'Metafase de la mitosis', 'Kỳ giữa của nguyên phân'),
+  anaMit: t('Anaphase of mitosis', 'Anafase de la mitosis', 'Kỳ sau của nguyên phân'),
+  inter: t('Interphase', 'Interfase', 'Kỳ trung gian'),
+  n23: t('23', '23', '23'), n46: t('46', '46', '46'), n92: t('92', '92', '92'), n12: t('12', '12', '12')
+};
+
+/* Fact questions: q = question, o = choices (first is right), w = why */
+const FACTS = [
+  {q: t('When does the cell copy its DNA?', '¿Cuándo copia la célula su ADN?', 'Khi nào tế bào nhân đôi DNA?'), o: ['s', 'g1', 'pro', 'ana'], w: () => STG.s.d},
+  {q: t('What does the spindle (M) checkpoint check?', '¿Qué revisa el punto de control del huso (M)?', 'Điểm kiểm soát thoi (M) kiểm tra gì?'), o: ['ckM', 'ckSize', 'ckPlate', 'ckNucl'], w: () => CK.m.ask},
+  {q: t('What does the G1 checkpoint check?', '¿Qué revisa el punto de control G1?', 'Điểm kiểm soát G1 kiểm tra gì?'), o: ['ckG1', 'ckLine', 'ckTwo', 'ckCross'], w: () => CK.g1.ask},
+  {q: t('What does mitosis (with cytokinesis) make?', '¿Qué produce la mitosis (con citocinesis)?', 'Nguyên phân (cùng phân chia tế bào chất) tạo ra gì?'), o: ['r2same', 'r4diff', 'r2diff', 'r4same'], w: () => STG.cyto.d},
+  {q: t('What does meiosis make?', '¿Qué produce la meiosis?', 'Giảm phân tạo ra gì?'), o: ['r4diff', 'r2same', 'r2diff', 'r4same'], w: () => STG.t2.d},
+  {q: t('When does crossing over happen?', '¿Cuándo ocurre el entrecruzamiento?', 'Trao đổi chéo xảy ra khi nào?'), o: ['p1', 'a2', 'metaMit', 's'], w: () => STG.co.d},
+  {q: t('How do plant cells split their cytoplasm?', '¿Cómo dividen su citoplasma las células vegetales?', 'Tế bào thực vật phân chia tế bào chất bằng cách nào?'), o: ['plate', 'furrow', 'wallBreak', 'centri'], w: () => STG.cyto.dPlant},
+  {q: t('When do homologous chromosomes separate?', '¿Cuándo se separan los cromosomas homólogos?', 'NST tương đồng tách nhau khi nào?'), o: ['a1', 'a2', 'anaMit', 'p1'], w: () => STG.a1.d},
+  {q: t('In meiosis, when do sister chromatids separate?', 'En la meiosis, ¿cuándo se separan las cromátidas hermanas?', 'Trong giảm phân, nhiễm sắc tử chị em tách nhau khi nào?'), o: ['a2', 'a1', 'm1', 't1'], w: () => STG.a2.d},
+  {q: t('A human body cell has 46 chromosomes. How many are in a human egg or sperm?', 'Una célula del cuerpo humano tiene 46 cromosomas. ¿Cuántos tiene un óvulo o espermatozoide humano?', 'Tế bào cơ thể người có 46 NST. Trứng hoặc tinh trùng người có bao nhiêu?'), o: ['n23', 'n46', 'n92', 'n12'],
+   w: () => t('Meiosis cuts the number in half: 46 → 23. At fertilization, 23 + 23 = 46 again.', 'La meiosis reduce el número a la mitad: 46 → 23. En la fecundación, 23 + 23 = 46 otra vez.', 'Giảm phân giảm một nửa số NST: 46 → 23. Khi thụ tinh, 23 + 23 = 46 trở lại.')},
+  {q: t('When does independent assortment (random line-up of pairs) happen?', '¿Cuándo ocurre la distribución independiente (alineamiento al azar de los pares)?', 'Phân li độc lập (các cặp xếp ngẫu nhiên) xảy ra khi nào?'), o: ['m1', 'm2', 'metaMit', 'p2'], w: () => STG.m1.d},
+  {q: t('When is DNA loose chromatin, not tight chromosomes?', '¿Cuándo es el ADN cromatina suelta y no cromosomas apretados?', 'Khi nào DNA ở dạng chất nhiễm sắc lỏng, không phải NST co chặt?'), o: ['inter', 'metaMit', 'anaMit', 'm1'], w: () => TERM.chromatin.d}
+];
+
+/* Mitosis vs meiosis table: [row label, mitosis, meiosis] */
+const COMPARE = [
+  [t('Job', 'Función', 'Chức năng'), t('Growth, repair, replacing cells', 'Crecimiento, reparación, reemplazo de células', 'Sinh trưởng, sửa chữa, thay thế tế bào'), t('Makes gametes (sperm and eggs)', 'Forma gametos (espermatozoides y óvulos)', 'Tạo giao tử (tinh trùng và trứng)')],
+  [t('Where (humans)', 'Dónde (humanos)', 'Ở đâu (người)'), t('Body cells', 'Células del cuerpo', 'Tế bào cơ thể'), t('Ovaries and testes', 'Ovarios y testículos', 'Buồng trứng và tinh hoàn')],
+  [t('Divisions', 'Divisiones', 'Số lần phân chia'), t('1', '1', '1'), t('2 (meiosis I and II)', '2 (meiosis I y II)', '2 (giảm phân I và II)')],
+  [t('Cells made', 'Células formadas', 'Số tế bào tạo ra'), t('2', '2', '2'), t('4', '4', '4')],
+  [t('Chromosome number', 'Número de cromosomas', 'Số NST'), t('Same as parent: 2n → 2n (human 46 → 46)', 'Igual que la célula madre: 2n → 2n (humano 46 → 46)', 'Giống tế bào mẹ: 2n → 2n (người 46 → 46)'), t('Half: 2n → n (human 46 → 23)', 'La mitad: 2n → n (humano 46 → 23)', 'Một nửa: 2n → n (người 46 → 23)')],
+  [t('Genetically', 'Genéticamente', 'Về di truyền'), t('Identical to the parent and each other', 'Idénticas a la célula madre y entre sí', 'Giống hệt tế bào mẹ và giống nhau'), t('All different', 'Todas diferentes', 'Đều khác nhau')],
+  [t('Homologs pair up?', '¿Se emparejan los homólogos?', 'NST tương đồng bắt cặp?'), t('No', 'No', 'Không'), t('Yes, in prophase I', 'Sí, en la profase I', 'Có, ở kỳ đầu I')],
+  [t('Crossing over?', '¿Entrecruzamiento?', 'Trao đổi chéo?'), t('No', 'No', 'Không'), t('Yes, in prophase I', 'Sí, en la profase I', 'Có, ở kỳ đầu I')],
+  [t('Line-up in metaphase', 'Alineamiento en la metafase', 'Xếp hàng ở kỳ giữa'), t('Single file', 'En una fila', 'Một hàng'), t('Pairs in metaphase I, single file in metaphase II', 'En pares en la metafase I, en una fila en la metafase II', 'Theo cặp ở kỳ giữa I, một hàng ở kỳ giữa II')],
+  [t('What separates', 'Qué se separa', 'Cái gì tách ra'), t('Sister chromatids', 'Cromátidas hermanas', 'Nhiễm sắc tử chị em'), t('Homologs (I), then sister chromatids (II)', 'Homólogos (I), luego cromátidas hermanas (II)', 'NST tương đồng (I), rồi nhiễm sắc tử chị em (II)')]
+];
+
+</script>
+<script>
+/* =====================================================================
+   CELL CYCLE LAB — drawing and animation engine.
+   Every picture is a "pose": where the cells, nuclei, centrosomes and
+   chromatids are. Animation = sliding smoothly from one pose to the next.
+   Model cell: 2n = 4 (a long pair "A" and a short pair "B").
+   Red = from mom (m), blue = from dad (p).
+   ===================================================================== */
+const LEN = {A: 72, B: 46}, TIPK = {A: 0.2, B: 0.25}, NPT = 29;
+const COL = {m: '#d62f5a', p: '#2266d4'};
+const DISC = new Set(['id', 'chr', 'par', 'sis']);
+const clone = o => JSON.parse(JSON.stringify(o));
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+function mixHex(a, b, k) {
+  const pa = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join('');
+}
+function rng(seed) { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+
+/* loose "spaghetti" shape for each chromosome (fixed, so it looks the same every time) */
+const SQ = {};
+['Am', 'Ap', 'Bm', 'Bp'].forEach((key, j) => {
+  const r = rng(97 + j * 131); let x = 0, y = 0, a = r() * 6.28; const pts = [];
+  for (let i = 0; i < NPT; i++) { pts.push([x, y]); a += (r() - .5) * 1.9; x += Math.cos(a) * 6.5; y += Math.sin(a) * 6.5; }
+  const mx = pts.reduce((s, p) => s + p[0], 0) / NPT, my = pts.reduce((s, p) => s + p[1], 0) / NPT; let R = 1;
+  pts.forEach(p => { p[0] -= mx; p[1] -= my; R = Math.max(R, Math.hypot(p[0], p[1])); });
+  const k = (key[0] === 'A' ? 34 : 26) / R; pts.forEach(p => { p[0] *= k; p[1] *= k; }); SQ[key] = pts;
+});
+
+/* tween two poses: numbers slide, everything else jumps to the new value */
+function lerp(a, b, k) {
+  if (typeof b === 'number') return typeof a === 'number' ? a + (b - a) * k : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerp(a ? a[i] : v, v, k));
+  if (b && typeof b === 'object') {
+    const o = {};
+    for (const key in b) {
+      if (DISC.has(key)) o[key] = b[key];
+      else if (key === 'pole') o[key] = b.pole >= 0 ? b.pole : (a ? a.pole : -1);
+      else o[key] = lerp(a ? a[key] : b[key], b[key], k);
+    }
+    return o;
+  }
+  return b;
+}
+
+/* ---------- a blank scene with n cell "slots" ---------- */
+const CT = (chr, par, sis) => ({id: chr + par + sis, chr, par, sis, x: 0, y: 0, ang: Math.PI / 2, cond: 0, op: sis ? 0 : 1,
+  side: 0, sep: 0, bend: 0, pd: 0, tip: 0, glow: 0, ls: 1, pole: -1, att: 0});
+function scene(n) {
+  const ct = []; for (const c of 'AB') for (const p of 'mp') for (const s of [0, 1]) ct.push(CT(c, p, s));
+  const arr = f => Array.from({length: n}, f);
+  return {cells: arr(() => ({x: 0, y: 0, rx: 150, ry: 115})), plate: 0, nuc: arr(() => ({x: 0, y: 0, r: 76, op: 1})), nucl: 1,
+    cs: arr(() => ({x: 95, y: -70, op: 1})), spin: 0, pairs: [],
+    plates: [{x1: 0, y1: -150, x2: 0, y2: 150, op: 0}, {x1: 0, y1: -150, x2: 0, y2: 150, op: 0}],
+    ct, ring: {x: 0, y: 0, rx: 1, ry: 1, op: 0}, inset: 0};
+}
+const P = (base, f) => { const p = clone(base); f(p); return p; };
+const G = (p, id) => p.ct.find(c => c.id === id);
+const each = (p, f) => p.ct.forEach(f);
+const HOME = {Am: [-28, -22, 1.2], Ap: [26, 24, 2.0], Bm: [32, -32, .35], Bp: [-30, 34, 2.6]};
+const META_Y = {Am: -105, Bm: -40, Ap: 30, Bp: 100};
+
+/* ---------- MITOSIS: 10 poses = start + end of each of 9 stages ---------- */
+const MSTAGES = [{k: 'g1', ck: 'g1'}, {k: 's'}, {k: 'g2', ck: 'g2'}, {k: 'pro'}, {k: 'prometa'}, {k: 'meta', ck: 'm'}, {k: 'ana'}, {k: 'telo'}, {k: 'cyto'}];
+function mitosisPoses(plant) {
+  const all = (p, o) => p.cells.forEach(c => Object.assign(c, o));
+  const home = (p, s) => each(p, c => { const h = HOME[c.chr + c.par]; c.x = h[0] * s; c.y = h[1] * s; c.ang = h[2]; });
+  const P0 = P(scene(2), p => { all(p, {rx: 135, ry: 105}); p.nuc.forEach(n => n.r = 72); p.cs.forEach(c => { c.x = 86; c.y = -62; }); home(p, .85); });
+  const P1 = P(P0, p => { all(p, {rx: 175, ry: 135}); p.nuc.forEach(n => n.r = 84); p.cs.forEach(c => { c.x = 106; c.y = -82; }); home(p, 1); });
+  const P2 = P(P1, p => { each(p, c => { c.op = 1; c.side = c.sis ? 1 : -1; }); Object.assign(p.cs[0], {x: 100, y: -90}); Object.assign(p.cs[1], {x: 124, y: -70}); });
+  const P3 = P(P2, p => { all(p, {rx: 195, ry: 150}); p.nuc.forEach(n => n.r = 90); Object.assign(p.cs[0], {x: 112, y: -100}); Object.assign(p.cs[1], {x: 138, y: -78}); });
+  const P4 = P(P3, p => { each(p, c => { c.cond = 1; c.sep = 4.5; }); p.nucl = 0; Object.assign(p.cs[0], {x: -140, y: -80}); Object.assign(p.cs[1], {x: 150, y: 60}); p.spin = .35; p.pairs = [[0, 1]]; });
+  const P5 = P(P4, p => {
+    p.nuc.forEach(n => n.op = 0); Object.assign(p.cs[0], {x: -182, y: 0}); Object.assign(p.cs[1], {x: 182, y: 0}); p.spin = 1;
+    each(p, c => { c.x *= .45; c.y = c.y * .6 + META_Y[c.chr + c.par] * .4; c.ang = c.ang * .5 + Math.PI / 4; c.pole = c.sis; c.att = 1; });
+  });
+  const P6 = P(P5, p => { each(p, c => { c.x = 0; c.y = META_Y[c.chr + c.par]; c.ang = Math.PI / 2; }); p.plates[0].op = 1; });
+  const P7 = P(P6, p => {
+    p.plates[0].op = 0; each(p, c => { c.x = c.sis ? 150 : -150; c.y *= .8; c.sep = 0; c.bend = 1; c.pd = c.sis ? 1 : -1; });
+    if (!plant) { p.cells[0].x = -45; p.cells[1].x = 45; all(p, {rx: 200, ry: 140}); p.cs[0].x = -215; p.cs[1].x = 215; }
+    else { all(p, {rx: 215, ry: 150}); p.cs[0].x = -200; p.cs[1].x = 200; }
+  });
+  const P8 = P(P7, p => {
+    each(p, c => { c.x = c.sis ? 165 : -165; c.y *= .5; c.cond = .35; c.bend = .3; c.ls = .6; c.att = 0; });
+    p.nuc.forEach((n, i) => Object.assign(n, {x: i ? 165 : -165, y: 0, r: 62, op: 1})); p.nucl = .6; p.spin = .15;
+    if (!plant) { p.cells[0].x = -90; p.cells[1].x = 90; all(p, {rx: 155, ry: 140}); } else p.plate = .25;
+  });
+  const P9 = P(P8, p => {
+    const cx = plant ? 107 : 150;
+    each(p, c => { const h = HOME[c.chr + c.par]; c.x = (c.sis ? cx : -cx) + h[0] * .55; c.y = h[1] * .55; c.cond = 0; c.bend = 0; c.ls = .62; c.pd = 0; });
+    p.nuc.forEach((n, i) => Object.assign(n, {x: i ? cx : -cx, r: 56})); p.nucl = 1; p.spin = 0; p.pairs = [];
+    if (!plant) { Object.assign(p.cells[0], {x: -150, rx: 135, ry: 120}); Object.assign(p.cells[1], {x: 150, rx: 135, ry: 120}); Object.assign(p.cs[0], {x: -92, y: -70}); Object.assign(p.cs[1], {x: 208, y: -70}); }
+    else { Object.assign(p.cells[0], {x: -107.5, rx: 107.5}); Object.assign(p.cells[1], {x: 107.5, rx: 107.5}); p.plate = 1; }
+  });
+  return [P0, P1, P2, P3, P4, P5, P6, P7, P8, P9];
+}
+
+/* ---------- MEIOSIS: 11 poses. oA/oB = mom's chromosome faces left in metaphase I ---------- */
+const ESTAGES = [{k: 'mi'}, {k: 'p1'}, {k: 'co'}, {k: 'm1'}, {k: 'a1'}, {k: 't1'}, {k: 'p2'}, {k: 'm2'}, {k: 'a2'}, {k: 't2'}];
+function meiosisPoses(oA, oB, cross) {
+  const left = c => (c.chr === 'A' ? oA : oB) ? c.par === 'm' : c.par === 'p';
+  const b = scene(4); b.cs.forEach((c, i) => c.op = i ? 0 : 1);
+  const M0 = P(b, p => { p.cells.forEach(c => Object.assign(c, {rx: 150, ry: 115})); p.nuc.forEach(n => n.r = 74); p.cs.forEach(c => { c.x = 92; c.y = -66; });
+    each(p, c => { const h = HOME[c.chr + c.par]; c.x = h[0] * .85; c.y = h[1] * .85; c.ang = h[2]; }); });
+  const M1 = P(M0, p => { p.cells.forEach(c => Object.assign(c, {rx: 195, ry: 150})); p.nuc.forEach(n => n.r = 90);
+    each(p, c => { const h = HOME[c.chr + c.par]; c.x = h[0]; c.y = h[1]; c.op = 1; c.side = c.sis ? 1 : -1; });
+    p.cs.forEach((c, i) => { c.x = i % 2 ? 138 : 112; c.y = i % 2 ? -78 : -100; }); p.cs[1].op = 1; });
+  const PX = {Am: -60, Ap: -40, Bm: 42, Bp: 62}, PY = {A: -12, B: 22};
+  const setCs = (p, i, x, y) => Object.assign(p.cs[i], {x, y});
+  const M2 = P(M1, p => { each(p, c => { c.cond = 1; c.sep = 4.5; c.x = PX[c.chr + c.par]; c.y = PY[c.chr]; c.ang = Math.PI / 2; });
+    p.nucl = 0; p.nuc.forEach(n => n.op = .55); [0, 2].forEach(i => setCs(p, i, -140, -80)); [1, 3].forEach(i => setCs(p, i, 150, 60)); p.spin = .3; p.pairs = [[0, 1]]; });
+  const M3 = P(M2, p => { p.nuc.forEach(n => n.op = 0); p.spin = .55; [0, 2].forEach(i => setCs(p, i, -175, -25)); [1, 3].forEach(i => setCs(p, i, 178, 20));
+    if (cross) each(p, c => { if ((c.par === 'm' && c.sis === 1) || (c.par === 'p' && c.sis === 0)) { c.tip = 1; c.glow = 1; } }); });
+  const M4 = P(M3, p => { each(p, c => { c.glow = 0; const lf = left(c); c.x = lf ? -11 : 11; c.y = c.chr === 'A' ? -62 : 58; c.pole = lf ? 0 : 1; c.att = 1; });
+    [0, 2].forEach(i => setCs(p, i, -185, 0)); [1, 3].forEach(i => setCs(p, i, 185, 0)); p.spin = 1; p.plates[0] = {x1: 0, y1: -140, x2: 0, y2: 140, op: 1}; });
+  const M5 = P(M4, p => { p.plates[0].op = 0; each(p, c => { const lf = left(c); c.x = lf ? -150 : 150; c.y *= .9; c.bend = .55; c.pd = lf ? -1 : 1; });
+    [0, 1].forEach(i => Object.assign(p.cells[i], {x: -45, rx: 200, ry: 140})); [2, 3].forEach(i => Object.assign(p.cells[i], {x: 45, rx: 200, ry: 140}));
+    [0, 2].forEach(i => p.cs[i].x = -212); [1, 3].forEach(i => p.cs[i].x = 212); });
+  const M6 = P(M5, p => { each(p, c => { const lf = left(c); c.x = (lf ? -150 : 150) + (c.chr === 'A' ? -28 : 30); c.y = c.chr === 'A' ? -10 : 12; c.cond = .6; c.bend = 0; c.pd = 0; c.att = 0; });
+    [0, 1].forEach(i => Object.assign(p.cells[i], {x: -150, rx: 140, ry: 128})); [2, 3].forEach(i => Object.assign(p.cells[i], {x: 150, rx: 140, ry: 128}));
+    p.nuc.forEach((n, i) => Object.assign(n, {x: i < 2 ? -150 : 150, y: 0, r: 64, op: .85})); p.nucl = .5; p.spin = 0; p.pairs = [];
+    [0, 2].forEach(i => setCs(p, i, -95, -80)); [1, 3].forEach(i => setCs(p, i, 205, -80)); });
+  const M7 = P(M6, p => { each(p, c => { c.cond = 1; c.ang = .45; c.y = c.chr === 'A' ? -22 : 24; }); p.nuc.forEach(n => n.op = 0); p.nucl = 0;
+    setCs(p, 0, -150, -108); setCs(p, 2, -150, 108); setCs(p, 1, 150, -108); setCs(p, 3, 150, 108); p.cs[2].op = p.cs[3].op = 1; p.spin = .45; p.pairs = [[0, 2], [1, 3]]; });
+  const M8 = P(M7, p => { each(p, c => { const lf = left(c); c.ang = 0; c.y = 0; c.x = (lf ? -150 : 150) + (c.chr === 'A' ? -40 : 38); c.pole = (lf ? 0 : 1) + (c.sis ? 0 : 2); c.att = 1; });
+    p.spin = 1; p.plates = [{x1: -262, y1: 0, x2: -38, y2: 0, op: 1}, {x1: 38, y1: 0, x2: 262, y2: 0, op: 1}]; });
+  const M9 = P(M8, p => { p.plates.forEach(q => q.op = 0); each(p, c => { c.y = c.sis ? -82 : 82; c.sep = 0; c.bend = .8; c.pd = c.sis ? 1 : -1; });
+    [0, 2].forEach(i => Object.assign(p.cells[i], {y: -28, rx: 135, ry: 140})); [1, 3].forEach(i => Object.assign(p.cells[i], {y: 28, rx: 135, ry: 140}));
+    p.cs[0].y = p.cs[1].y = -135; p.cs[2].y = p.cs[3].y = 135; });
+  const M10 = P(M9, p => { const CY = 88;
+    each(p, c => { const lf = left(c), cx = lf ? -150 : 150, cy = c.sis ? -CY : CY; c.x = cx + (c.chr === 'A' ? -14 : 14); c.y = cy + (c.chr === 'A' ? -6 : 8);
+      c.cond = 0; c.bend = 0; c.pd = 0; c.ls = .42; c.att = 0; });
+    p.cells.forEach((q, i) => Object.assign(q, {x: i < 2 ? -150 : 150, y: i % 2 ? CY : -CY, rx: 116, ry: 80}));
+    p.nuc.forEach((n, i) => Object.assign(n, {x: i < 2 ? -150 : 150, y: i % 2 ? CY : -CY, r: 40, op: 1})); p.nucl = 1; p.spin = 0; p.pairs = [];
+    setCs(p, 0, -88, -130); setCs(p, 2, -88, 130); setCs(p, 1, 212, -130); setCs(p, 3, 212, 130); });
+  return [M0, M1, M2, M3, M4, M5, M6, M7, M8, M9, M10];
+}
+
+/* ---------- DNA WORDS: one pose per word (crossing over is 3 poses) ---------- */
+const TERMS = ['dna', 'chromatin', 'chromosome', 'chromatid', 'sisters', 'centromere', 'homologs', 'crossing'];
+function termPoses() {
+  const b = scene(1); b.cells = []; b.cs = []; b.nuc[0] = {x: -50, y: 0, r: 95, op: 0}; b.nucl = 0;
+  each(b, c => { c.op = 0; c.cond = 1; c.side = c.sis ? 1 : -1; c.sep = 4.5; });
+  const show = (p, ids) => each(p, c => { c.op = ids.includes(c.id) ? 1 : 0; });
+  const pair = (p, xm, xp) => { show(p, ['Am0', 'Am1', 'Ap0', 'Ap1']); each(p, c => { if (c.chr === 'A') { c.x = c.par === 'm' ? xm : xp; c.y = 0; } }); };
+  const R = {};
+  R.chromatin = [P(b, p => { p.nuc[0].op = 1; p.nucl = 1; p.inset = 1; show(p, ['Am0', 'Ap0']);
+    Object.assign(G(p, 'Am0'), {x: -78, y: -18, cond: 0, ls: 1.9, side: 0, sep: 0}); Object.assign(G(p, 'Ap0'), {x: -24, y: 24, cond: 0, ls: 1.9, side: 0, sep: 0}); })];
+  R.chromosome = [P(b, p => { show(p, ['Am0']); Object.assign(G(p, 'Am0'), {side: 0, sep: 0}); })];
+  R.chromatid = [P(b, p => { show(p, ['Am0', 'Am1']); p.ring = {x: 7, y: 0, rx: 11, ry: 43, op: 1}; })];
+  R.sisters = [P(b, p => { show(p, ['Am0', 'Am1']); p.ring = {x: 0, y: 0, rx: 21, ry: 45, op: 1}; })];
+  R.centromere = [P(b, p => { show(p, ['Am0', 'Am1']); p.ring = {x: 0, y: 0, rx: 13, ry: 11, op: 1}; })];
+  R.homologs = [P(b, p => { pair(p, -45, 45); p.ring = {x: 0, y: 0, rx: 82, ry: 50, op: 1}; })];
+  const c1 = P(b, p => pair(p, -11, 11));
+  const c2 = P(c1, p => each(p, c => { if (c.id === 'Am1' || c.id === 'Ap0') { c.tip = 1; c.glow = 1; } }));
+  const c3 = P(c2, p => { pair(p, -45, 45); each(p, c => c.glow = 0); });
+  R.crossing = [c1, c2, c3];
+  R.dna = [R.chromosome[0]];
+  return R;
+}
+
+/* ================= SVG DRAWING ================= */
+const f1 = n => (Math.round(n * 10) / 10).toString();
+function cpts(c) {
+  const L = LEN[c.chr], ca = Math.cos(c.ang), sa = Math.sin(c.ang), nx = sa, ny = -ca, sq = SQ[c.chr + c.par];
+  const fl = 3.5 * c.cond * Math.min(1, c.sep / 4.5), pts = [];
+  for (let i = 0; i < NPT; i++) {
+    const s = -1 + 2 * i / (NPT - 1);
+    const off = c.side * (c.sep + fl * Math.abs(s)) - c.pd * c.bend * s * s * L * .35;
+    const rx = c.x + ca * s * L / 2 + nx * off, ry = c.y + sa * s * L / 2 + ny * off;
+    const lx = c.x + sq[i][0] * c.ls + c.side * 2.5, ly = c.y + sq[i][1] * c.ls + c.side * 2.5;
+    pts.push([lx + (rx - lx) * c.cond, ly + (ry - ly) * c.cond]);
+  }
+  return pts;
+}
+const pathOf = a => 'M' + a.map(p => f1(p[0]) + ' ' + f1(p[1])).join('L');
+function chromatidSVG(c, o) {
+  if (c.op < .01) return '';
+  const pts = cpts(c), w = 2.6 + 6.9 * c.cond, k = Math.round((TIPK[c.chr] + 1) / 2 * (NPT - 1));
+  const base = COL[c.par], other = COL[c.par === 'm' ? 'p' : 'm'], tipc = c.tip > .001 ? mixHex(base, other, Math.min(1, c.tip)) : base;
+  let s = '';
+  if (c.glow > .01) s += `<path d="${pathOf(pts)}" class="glow" stroke-width="${f1(w + 9)}" opacity="${f1(c.glow * .8)}"/>`;
+  s += `<path d="${pathOf(pts.slice(0, k + 1))}" stroke="${base}" stroke-width="${f1(w)}" class="cr"/>`;
+  s += `<path d="${pathOf(pts.slice(k))}" stroke="${tipc}" stroke-width="${f1(w)}" class="cr"/>`;
+  if (c.cond > .5) { const m = pts[(NPT - 1) / 2]; s += `<circle cx="${f1(m[0])}" cy="${f1(m[1])}" r="2.8" class="cm" opacity="${f1((c.cond - .5) * 2)}"/>`; }
+  if (o.alleles && c.chr === 'A' && c.cond > .5) {
+    const nx = Math.sin(c.ang), ny = -Math.cos(c.ang), sd = c.side || (c.par === 'm' ? -1 : 1);
+    [[6, c.par === 'm' ? 'A' : 'a', base], [22, (c.tip > .5 ? c.par !== 'm' : c.par === 'm') ? 'B' : 'b', c.tip > .5 ? other : base]].forEach(([i, l, col]) => {
+      const p = pts[i]; s += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="2.2" class="gband"/><text x="${f1(p[0] + nx * sd * 13)}" y="${f1(p[1] + ny * sd * 13 + 3.5)}" class="al" fill="${col}">${l}</text>`;
+    });
+  }
+  return `<g opacity="${f1(c.op)}">${s}</g>`;
+}
+function cellsSVG(p, o) {
+  if (!p.cells.length) return '';
+  const shape = (c, ins) => o.plant
+    ? `<rect x="${f1(c.x - c.rx + ins)}" y="${f1(c.y - c.ry + ins)}" width="${f1(Math.max(1, 2 * (c.rx - ins)))}" height="${f1(Math.max(1, 2 * (c.ry - ins)))}" rx="${Math.max(3, 14 - ins)}"/>`
+    : `<ellipse cx="${f1(c.x)}" cy="${f1(c.y)}" rx="${f1(c.rx - ins)}" ry="${f1(c.ry - ins)}"/>`;
+  let s = o.plant
+    ? `<g class="wall">${p.cells.map(c => shape(c, 0)).join('')}</g><g class="pmem">${p.cells.map(c => shape(c, 8)).join('')}</g><g class="pcy">${p.cells.map(c => shape(c, 9.5)).join('')}</g>`
+    : `<g class="mem">${p.cells.map(c => shape(c, 0)).join('')}</g><g class="cy">${p.cells.map(c => shape(c, 0)).join('')}</g>`;
+  // organelles ride along with each cell: mitochondria (animal) or chloroplasts (plant)
+  const spots = o.plant ? [[-.78, .74, .2], [.76, -.74, -.3], [.78, .72, .5], [-.76, -.72, -.1], [.05, -.86, 0], [-.05, .86, .1]] : [[-.74, .42, .5], [.68, -.48, -.6], [.5, .66, .3], [-.52, -.66, 1]];
+  s += `<g class="${o.plant ? 'chl' : 'mito'}">` + p.cells.map(c => spots.map(([u, v, a]) => `<ellipse cx="${f1(c.x + c.rx * u)}" cy="${f1(c.y + c.ry * v)}" rx="${o.plant ? 12 : 13}" ry="${o.plant ? 7 : 5.5}" transform="rotate(${f1(a * 57)} ${f1(c.x + c.rx * u)} ${f1(c.y + c.ry * v)})"/>`).join('')).join('') + '</g>';
+  if (o.plant && p.plate > .01) {
+    const h = (p.cells[0].ry - 9) * p.plate; s += `<line x1="0" y1="${f1(-h)}" x2="0" y2="${f1(h)}" class="cplate"/>`;
+    if (p.plate < .99) [1, 2, 3].forEach(j => [-1, 1].forEach(sg => { s += `<circle cx="${(j % 2 ? -4 : 4)}" cy="${f1(sg * (h + j * 9))}" r="3.6" class="ves" opacity="${f1(1 - p.plate)}"/>`; }));
+  }
+  return s;
+}
+function nucSVG(p) {
+  let f = '', e = '', nl = '';
+  p.nuc.forEach(n => {
+    if (n.op < .01) return;
+    f += `<circle cx="${f1(n.x)}" cy="${f1(n.y)}" r="${f1(n.r)}" class="nf" opacity="${f1(Math.min(1, n.op))}"/>`;
+    const d = n.op > .98 ? '' : ` stroke-dasharray="${f1(4 + 10 * n.op)} ${f1(14 * (1 - n.op) + 2)}"`;
+    e += `<circle cx="${f1(n.x)}" cy="${f1(n.y)}" r="${f1(n.r)}" class="ne"${d} opacity="${f1(Math.min(1, n.op * 1.5))}"/>`;
+    if (p.nucl > .01) nl += `<circle cx="${f1(n.x + n.r * .38)}" cy="${f1(n.y + n.r * .34)}" r="${f1(n.r * .17)}" class="nl" opacity="${f1(p.nucl * n.op)}"/>`;
+  });
+  return {f, e, nl};
+}
+function fibersSVG(p, o) {
+  if (p.spin < .01) return '';
+  let s = '';
+  p.pairs.forEach(([i, j]) => [[p.cs[i], p.cs[j]], [p.cs[j], p.cs[i]]].forEach(([a, b]) => {
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, px = -dy / len, py = dx / len, mx = a.x + dx * .58, my = a.y + dy * .58;
+    [-30, -12, 12, 30].forEach(d => { s += `<path d="M${f1(a.x)} ${f1(a.y)}Q${f1((a.x + mx) / 2 + px * d * 1.5)} ${f1((a.y + my) / 2 + py * d * 1.5)} ${f1(mx + px * d)} ${f1(my + py * d)}"/>`; });
+  }));
+  p.ct.forEach(c => {
+    if (c.pole < 0 || c.att < .01 || c.op < .01) return;
+    if (o.detach && c.id.startsWith(o.detach)) return;
+    const q = p.cs[c.pole], m = cpts(c)[(NPT - 1) / 2];
+    s += `<line x1="${f1(q.x)}" y1="${f1(q.y)}" x2="${f1(m[0])}" y2="${f1(m[1])}" opacity="${f1(c.att * c.op)}"/>`;
+  });
+  if (!o.plant) p.cs.forEach(q => { if (q.op < .05) return; for (let a = 0; a < 8; a++) { const r = a * Math.PI / 4 + .3; s += `<line x1="${f1(q.x + Math.cos(r) * 9)}" y1="${f1(q.y + Math.sin(r) * 9)}" x2="${f1(q.x + Math.cos(r) * 24)}" y2="${f1(q.y + Math.sin(r) * 24)}" opacity="${f1(q.op * .8)}"/>`; } });
+  return `<g class="sp" opacity="${f1(p.spin)}">${s}</g>`;
+}
+function centSVG(p, o) {
+  if (o.plant) return '';
+  return p.cs.map(q => q.op < .02 ? '' : `<g class="cen" opacity="${f1(q.op)}" transform="translate(${f1(q.x)} ${f1(q.y)})"><rect x="-8" y="-3.2" width="16" height="6.4" rx="2"/><rect x="2" y="-1" width="6.4" height="16" rx="2"/></g>`).join('');
+}
+function insetSVG(op) {
+  if (op < .01) return '';
+  const cx = 215, cy = -58, R = 88;
+  const beads = [[-58, 28], [-22, -6], [18, 20], [56, -12]];
+  let s = `<line x1="-40" y1="-40" x2="${cx - R + 6}" y2="${cy + 20}" class="lead"/><circle cx="${cx}" cy="${cy}" r="${R}" class="inset"/>`;
+  s += `<path d="M${cx - 92} ${cy + 46}C${cx - 70} ${cy + 36} ${cx - 70} ${cy + 22} ${cx + beads[0][0]} ${cy + beads[0][1]}` + beads.slice(1).map(b => `S${cx + b[0] - 14} ${cy + b[1] + 18} ${cx + b[0]} ${cy + b[1]}`).join('') + `S${cx + 80} ${cy - 36} ${cx + 94} ${cy - 40}" class="dnal"/>`;
+  beads.forEach(([x, y]) => { s += `<circle cx="${cx + x}" cy="${cy + y}" r="15" class="hist"/><ellipse cx="${cx + x}" cy="${cy + y}" rx="18" ry="8" transform="rotate(-28 ${cx + x} ${cy + y})" class="dwrap"/><ellipse cx="${cx + x}" cy="${cy + y + 4}" rx="18" ry="8" transform="rotate(-28 ${cx + x} ${cy + y + 4})" class="dwrap"/>`; });
+  s += `<text x="${cx}" y="${cy + R + 24}" class="lab" text-anchor="middle">${esc(L(LAB.nucleosome))}</text><text x="${cx}" y="${cy + R + 46}" class="lab sm" text-anchor="middle">${esc(L(LAB.dnaHist))}</text>`;
+  return `<g opacity="${f1(op)}">${s}</g>`;
+}
+/* labels: [word key, text x, text y, leader-to x, leader-to y] */
+function labelsSVG(list, op = 1) {
+  if (!list || !list.length || op < .02) return '';
+  return `<g opacity="${f1(op)}">` + list.map(([k, x, y, lx, ly]) => (lx !== undefined ? `<line x1="${f1(x)}" y1="${f1(y + (ly > y ? 6 : -16))}" x2="${f1(lx)}" y2="${f1(ly)}" class="lead"/><circle cx="${f1(lx)}" cy="${f1(ly)}" r="3" class="dot"/>` : '') +
+    `<text x="${f1(x)}" y="${f1(y)}" class="lab" text-anchor="middle">${esc(L(LAB[k]))}</text>`).join('') + '</g>';
+}
+function draw(p, o = {}) {
+  const n = nucSVG(p), sc = o.scale || 1;
+  let inner = n.f + n.nl + p.plates.map(q => q.op < .02 ? '' : `<line x1="${f1(q.x1)}" y1="${f1(q.y1)}" x2="${f1(q.x2)}" y2="${f1(q.y2)}" class="mp" opacity="${f1(q.op)}"/>`).join('') +
+    fibersSVG(p, o) + p.ct.map(c => chromatidSVG(c, o)).join('') + n.e;
+  if (p.ring.op > .02) inner += `<ellipse cx="${f1(p.ring.x)}" cy="${f1(p.ring.y)}" rx="${f1(p.ring.rx)}" ry="${f1(p.ring.ry)}" class="ring" opacity="${f1(p.ring.op)}"/>`;
+  if (sc !== 1) inner = `<g transform="scale(${sc})">${inner}</g>`;
+  return cellsSVG(p, o) + inner + centSVG(p, o) + (o.inset ? insetSVG(p.inset) : '') + (o.labels || '');
+}
+const VB = '-320 -200 640 400';
+const snap = (p, o = {}) => `<svg viewBox="${VB}" role="img" aria-hidden="true">${draw(p, o)}</svg>`;
+
+/* DNA double helix, drawn fresh each frame (ph = turning angle) */
+const BC = {A: '#e4572e', T: '#e9a400', G: '#22975f', C: '#2f7fd6'};
+function helixSVG(ph) {
+  const A = 62, k = 2 * Math.PI / 160, y1 = x => A * Math.sin(k * x + ph), front1 = x => Math.cos(k * x + ph) > 0;
+  const BP = ['AT', 'GC', 'TA', 'CG', 'AT', 'GC', 'GC', 'TA', 'AT', 'CG', 'TA', 'GC', 'CG', 'AT'];
+  let back = '', rungs = '', front = '';
+  for (let x = -284; x < 284; x += 4) {
+    const seg = (yA, yB) => `<line x1="${x}" y1="${f1(yA)}" x2="${x + 4}" y2="${f1(yB)}"/>`;
+    const s1 = seg(y1(x), y1(x + 4)), s2 = seg(-y1(x), -y1(x + 4));
+    if (front1(x)) { front += s1; back += s2; } else { front += s2; back += s1; }
+  }
+  let j = 0;
+  for (let x = -273; x <= 273; x += 21, j++) {
+    const a = y1(x), bp = BP[j % BP.length];
+    rungs += `<line x1="${x}" y1="${f1(a)}" x2="${x}" y2="0" stroke="${BC[bp[0]]}"/><line x1="${x}" y1="0" x2="${x}" y2="${f1(-a)}" stroke="${BC[bp[1]]}"/>`;
+    if (j >= 11 && j <= 15 && Math.abs(a) > 24) rungs += `<text x="${x + 8}" y="${f1(a / 2 + 5)}" class="bl">${bp[0]}</text><text x="${x + 8}" y="${f1(-a / 2 + 5)}" class="bl">${bp[1]}</text>`;
+  }
+  return `<g class="hx back">${back}</g><g class="rung">${rungs}</g><g class="hx">${front}</g>` +
+    labelsSVG([['backbone', -150, -150, -180, f1(y1(-180)) * 1], ['basepair', 170, 160, 0 + 21 * 0, 0]].map(l => l));
+}
+
+</script>
+<script>
+/* =====================================================================
+   CELL CYCLE LAB — page logic: language, players, DNA words, compare,
+   Practice, Test (2 of 2) and yellow TEST PREP (10 questions, 1 miss).
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const still = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lang = 'en';
+try { const s = localStorage.getItem('ccl-lang'); if (s === 'es' || s === 'vi') lang = s; } catch (e) {}
+const L = o => o ? (o[lang] ?? o.en) : '';
+const fill = (s, ...a) => s.replace(/\{(\d)\}/g, (m, i) => a[i]);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ICON = {
+  play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg>',
+  pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>',
+  again: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a7 7 0 1 0 7 7h-2.2A4.8 4.8 0 1 1 10 5.2V8l4-4-4-4z"/></svg>',
+  speak: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h3l5-4v14l-5-4H3zM13.5 6.5a5 5 0 0 1 0 7l-1.2-1.2a3.3 3.3 0 0 0 0-4.6zM15.6 4.4a8 8 0 0 1 0 11.2l-1.2-1.2a6.3 6.3 0 0 0 0-8.8z"/></svg>'
+};
+
+/* ---------- read aloud in the chosen language ---------- */
+function speak(text) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text), code = {en: 'en-US', es: 'es-MX', vi: 'vi-VN'}[lang];
+    u.lang = code; u.rate = .92;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.replace('_', '-').startsWith(code.slice(0, 2)));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const READ = {};
+const readBtn = key => `<button class="btn" data-read="${key}">${ICON.speak}${esc(L(T.read))}</button>`;
+const enTerm = o => lang === 'en' ? '' : `<p class="en">English: ${esc(o.en)}</p>`;
+
+/* ================= PLAYER: slides from pose to pose ================= */
+class Player {
+  constructor(svg, cfg) {
+    Object.assign(this, cfg); this.svg = svg; this.speed = 1; this.i = 0; this.t = 0; this.anim = false; this.playing = false;
+    this.hold = 0; this.raf = 0; this.blocked = null; this.started = false; this.quick = false;
+    this.poses = this.make(); this.cur = clone(this.poses[0]); this.from = this.cur; this.to = this.poses[1];
+  }
+  dur() { return still() ? .35 : 2.5 / this.speed; }
+  holdT() { return still() ? 1.6 : 1.2 / this.speed; }
+  req() { if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(n => this.tick(n)); } }
+  tick(now) {
+    this.raf = 0; const dt = Math.min(.05, Math.max(0, (now - this.last) / 1000));
+    if (this.anim) {
+      this.t = Math.min(1, this.t + dt / (this.quick ? .6 : this.dur()));
+      this.cur = lerp(this.from, this.to, ease(this.t)); this.render();
+      if (this.t >= 1) { this.anim = false; const q = this.quick; this.quick = false; if (!q) this.done(); }
+    } else if (this.playing) { this.hold += dt; if (this.hold >= this.holdT()) { this.hold = 0; this.next(); } }
+    if (this.anim || this.playing) this.req();
+  }
+  go(i) {
+    i = Math.max(0, Math.min(this.stages.length - 1, i));
+    this.i = i; this.from = clone(this.cur); this.to = this.poses[i + 1]; this.t = 0; this.anim = true; this.quick = false; this.started = true;
+    this.onStage(); this.req();
+  }
+  done() {
+    const st = this.stages[this.i];
+    if (st.ck && this.onCk && !this.onCk(st.ck)) { this.blocked = st.ck; this.playing = false; }
+    if (this.i >= this.stages.length - 1) this.playing = false;
+    this.onPlay();
+  }
+  next() {
+    if (this.blocked) { this.onCk(this.blocked, true); return; }
+    if (!this.started) { this.go(0); return; }
+    if (this.t < 1) { this.t = 1; this.anim = false; this.cur = clone(this.to); this.render(); this.done(); return; }
+    if (this.i < this.stages.length - 1) this.go(this.i + 1);
+  }
+  back() {
+    this.blocked = null; this.onUnblock && this.onUnblock();
+    if (!this.started) return;
+    if (this.i === 0) { this.reset(true); return; }
+    this.i--; this.from = clone(this.cur); this.to = this.poses[this.i + 1]; this.t = 0; this.anim = true; this.quick = true; this.onStage(); this.req();
+  }
+  play() {
+    if (this.blocked) { this.onCk(this.blocked, true); return; }
+    this.playing = true;
+    if (!this.started) this.go(0);
+    else if (this.t < 1) this.anim = true;
+    else if (this.i >= this.stages.length - 1) { this.reset(); this.playing = true; this.go(0); }
+    else this.hold = this.holdT();
+    this.req(); this.onPlay();
+  }
+  pause() { this.playing = false; this.anim = false; this.onPlay(); }
+  reset(animate) {
+    this.i = 0; this.started = false; this.blocked = null; this.playing = false; this.onReset && this.onReset();
+    if (animate) { this.from = clone(this.cur); this.to = this.poses[0]; this.t = 0; this.anim = true; this.quick = true; this.req(); this.to = this.poses[0]; }
+    else { this.anim = false; this.t = 0; this.cur = clone(this.poses[0]); this.render(); }
+    this.onStage(); this.onPlay();
+  }
+  jump(k) { this.blocked = null; this.onUnblock && this.onUnblock(); this.go(k); }
+  rebuild() {
+    this.poses = this.make();
+    if (!this.started) { this.cur = clone(this.poses[0]); this.render(); return; }
+    this.from = clone(this.cur); this.to = this.poses[this.i + 1];
+    if (this.t >= 1 && !this.anim) { this.t = 0; this.anim = true; this.quick = true; this.req(); }
+    else if (!this.anim) { this.cur = lerp(this.from, this.to, ease(this.t)); this.render(); }
+    else { this.t = Math.min(this.t, .5); }
+  }
+  render() { this.svg.innerHTML = this.drawFn(this.cur); this.onFrame && this.onFrame(); }
+  get progress() { return this.started ? this.i + (this.anim || this.t < 1 ? ease(this.t) : 1) : 0; }
+}
+/* labels fade in near the end of each stage */
+const labOp = pl => !pl.started ? 1 : pl.t >= 1 ? 1 : Math.max(0, (pl.t - .7) / .3);
+
+/* ================= MITOSIS ================= */
+const MIT = {plant: false, labels: true, problem: false, ck: {}};
+const edge = (c, deg) => [c.x + c.rx * Math.cos(deg * Math.PI / 180), c.y + c.ry * Math.sin(deg * Math.PI / 180)];
+function mitLabels(k, p) {
+  const pl = MIT.plant, n0 = p.nuc[0], c0 = p.cells[0], cs = p.cs[0];
+  const mid = id => { const c = G(p, id), m = cpts(c)[(NPT - 1) / 2]; return m; };
+  const memb = pl ? ['wall', -205, 175, c0.x - c0.rx + 4, c0.y + c0.ry * .55] : ['membrane', -205, 175, ...edge(c0, 140)];
+  const MAP = {
+    g1: [['nucleus', -205, -170, -48, -58], ['chromatin', 215, 172, 18, 22], memb].concat(pl ? [] : [['centrosome', 215, -170, cs.x + 4, cs.y - 2]]),
+    s: [['chromatin2', 205, 172, 18, 22]].concat(pl ? [] : [['centrosome2', 215, -170, cs.x + 4, cs.y - 2]]),
+    g2: [['nucleus', -205, -170, -48, -58], ['nucleolus', 215, 172, n0.x + n0.r * .38, n0.y + n0.r * .34], memb],
+    pro: [['chromosome', 215, -170, ...mid('Bm1')], ['envelope', -205, 175, n0.x - n0.r * .7, n0.y + n0.r * .7]].concat(pl ? [] : [['centrosome', -215, -170, p.cs[0].x, p.cs[0].y - 4]]),
+    prometa: [['spindle', -215, -170, (p.cs[0].x + mid('Am0')[0]) / 2, (p.cs[0].y + mid('Am0')[1]) / 2], ['kinetochore', 215, -170, ...mid('Bm1')]],
+    meta: [['plate', 0, -178], ['pole', p.cs[0].x + 2, -26], ['pole', p.cs[1].x - 2, -26]],
+    ana: [['pole', p.cs[0].x + 10, -30], ['pole', p.cs[1].x - 10, -30]],
+    telo: [['envelope', -205, -178, n0.x, n0.y - n0.r]].concat(pl ? [['cellplate', 0, -178, 0, -36]] : [['furrow', 0, -178, 0, -114]]),
+    cyto: pl ? [['cellplate', 0, -178, 0, -60], ['daughter', -107, 182], ['daughter', 107, 182]] : [['daughter', -150, -150], ['daughter', 150, -150]]
+  };
+  return MAP[k] || [];
+}
+const mit = new Player($('mitSvg'), {
+  stages: MSTAGES,
+  make: () => mitosisPoses(MIT.plant),
+  drawFn(p) { const k = MSTAGES[this.i].k;
+    return draw(p, {plant: MIT.plant, detach: MIT.ck.m === 'bad' ? 'Bp' : null, labels: MIT.labels ? labelsSVG(mitLabels(k, p), labOp(this)) : ''}); },
+  onStage: () => { mitCard(); mitChips(); },
+  onPlay: () => playBtn($('mPlay'), mit),
+  onFrame: () => wheelPointer(),
+  onCk(ck, again) {
+    if (MIT.problem || MIT.ck[ck] === 'bad') { MIT.ck[ck] = 'bad'; wheelCk(); mitCard(); return false; }
+    MIT.ck[ck] = 'ok'; wheelCk(); mitCard(); return true;
+  },
+  onUnblock: () => { Object.keys(MIT.ck).forEach(k => { if (MIT.ck[k] === 'bad') delete MIT.ck[k]; }); wheelCk(); },
+  onReset: () => { MIT.ck = {}; wheelCk(); }
+});
+function playBtn(b, pl) {
+  const end = pl.started && pl.i >= pl.stages.length - 1 && pl.t >= 1 && !pl.anim;
+  b.innerHTML = pl.playing ? ICON.pause + esc(L(T.pause)) : end ? ICON.again + esc(L(T.again)) : ICON.play + esc(L(T.play));
+}
+function stageText(k, plant) { const s = STG[k]; return {d: plant && s.dPlant ? s.dPlant : s.d, k: plant && s.kPlant ? s.kPlant : s.k}; }
+function mitCard() {
+  const st = MSTAGES[mit.i], s = STG[st.k], tx = stageText(st.k, MIT.plant);
+  let ck = '';
+  const c = st.ck && MIT.ck[st.ck];
+  if (c === 'ok') ck = `<div class="ck ok"><h3>${esc(fill(L(T.ckPass), L(CK[st.ck].n)))}</h3><p>${esc(L(CK[st.ck].ask))}</p></div>`;
+  if (c === 'bad') ck = `<div class="ck bad"><h3>${esc(fill(L(T.ckFail), L(CK[st.ck].n)))}</h3><p>${esc(L(CK[st.ck].ask))}</p><p>${esc(L(CK[st.ck].bad))}</p><div class="row"><button class="btn go" id="fixBtn">${esc(L(T.fix))}</button></div></div>`;
+  READ.m = L(s.n) + '. ' + L(tx.d) + ' ' + L(T.lookFor) + ' ' + L(tx.k) + (c ? ' ' + L(CK[st.ck].ask) + (c === 'bad' ? ' ' + L(CK[st.ck].bad) : '') : '');
+  $('mCard').innerHTML = `<p class="stepno">${esc(fill(L(T.step), mit.i + 1, MSTAGES.length))} · ${esc(mit.i < 3 ? L(T.interphase) : L(T.mphase))}</p><h2>${esc(L(s.n))}</h2>${enTerm(s.n)}<p>${esc(L(tx.d))}</p><div class="look"><b>${esc(L(T.lookFor))}</b>${esc(L(tx.k))}</div>${ck}<div class="row">${readBtn('m')}</div>`;
+  if (c === 'bad') $('fixBtn').onclick = () => { MIT.problem = false; $('mProblem').setAttribute('aria-pressed', 'false'); MIT.ck[st.ck] = 'ok'; mit.blocked = null; wheelCk(); mitCard(); mit.render(); };
+}
+function chipsHTML(stages, pl) { return stages.map((s, i) => `<button class="chip ${pl.started && i === pl.i ? 'on' : pl.started && i < pl.i ? 'done' : ''}" data-i="${i}">${esc(L(STG[s.k].c || STG[s.k].n))}</button>`).join(''); }
+function mitChips() { $('mChips').innerHTML = chipsHTML(MSTAGES, mit); }
+
+/* ---------- the cell cycle wheel ---------- */
+const WARCS = [['G1', 9, '#7cc46a', 0], ['S', 10, '#4f8fe0', 1], ['G2', 4.5, '#2fb5a8', 2], ['M', 5, '#8a56d0', 3]];
+const WTOT = WARCS.reduce((s, a) => s + a[1], 0), WR = 100;
+const wAng = u => -Math.PI / 2 + u / WTOT * Math.PI * 2;
+const wPt = (u, r) => [Math.cos(wAng(u)) * r, Math.sin(wAng(u)) * r];
+function wheelBuild() {
+  let s = '', u = 0;
+  WARCS.forEach(([n, w, col, st]) => {
+    const a0 = u, a1 = u + w, R1 = 118, R0 = 82, big = w / WTOT > .5 ? 1 : 0;
+    const p = (uu, r) => wPt(uu, r).map(f1).join(' ');
+    s += `<g class="arc" data-st="${st}" role="button" tabindex="0" aria-label="${n}"><path d="M${p(a0, R1)}A${R1} ${R1} 0 ${big} 1 ${p(a1, R1)}L${p(a1, R0)}A${R0} ${R0} 0 ${big} 0 ${p(a0, R0)}Z" fill="${col}"/>`;
+    const m = wPt(u + w / 2, WR); s += `<text x="${f1(m[0])}" y="${f1(m[1] + 6)}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">${n}</text></g>`;
+    u = a1;
+  });
+  // ticks for the 6 steps of M phase
+  for (let j = 1; j < 6; j++) { const uu = 23.5 + 5 * j / 6, a = wPt(uu, 82), b = wPt(uu, 92); s += `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="#fff" stroke-width="2"/>`; }
+  s += `<g id="wCk"></g><g id="wPtr"></g><text id="wC1" x="0" y="-4" text-anchor="middle" font-size="30" font-weight="800" fill="currentColor"></text><text id="wC2" x="0" y="22" text-anchor="middle" font-size="14" fill="currentColor"></text>`;
+  $('wheel').innerHTML = s; wheelCk(); wheelPointer();
+}
+const CKU = {g1: 9, g2: 23.5, m: 23.5 + 5 * 3 / 6};
+function wheelCk() {
+  const g = $('wCk'); if (!g) return;
+  g.innerHTML = Object.entries(CKU).map(([k, u]) => {
+    const [x, y] = wPt(u, 126), st = MIT.ck[k], col = st === 'ok' ? '#17944f' : st === 'bad' ? '#d0283c' : '#8b8199';
+    const oct = Array.from({length: 8}, (_, i) => { const a = Math.PI / 8 + i * Math.PI / 4; return f1(x + Math.cos(a) * 9) + ',' + f1(y + Math.sin(a) * 9); }).join(' ');
+    return `<polygon points="${oct}" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${f1(x)}" y="${f1(y + 4)}" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${st === 'ok' ? '✓' : st === 'bad' ? '!' : ''}</text>`;
+  }).join('');
+}
+function wheelPointer() {
+  const g = $('wPtr'); if (!g) return;
+  const pr = mit.progress, i = Math.min(8, Math.floor(pr)), fr = pr - i;
+  let u;
+  if (!mit.started) u = 0;
+  else if (pr >= 9) u = WTOT - .01;
+  else if (i < 3) { const st = [0, 9, 19][i], w = WARCS[i][1]; u = st + fr * w; } else u = 23.5 + ((i - 3) + fr) / 6 * 5;
+  const [x, y] = wPt(u, WR);
+  g.innerHTML = `<circle cx="${f1(x)}" cy="${f1(y)}" r="11" fill="#fff" stroke="#24173a" stroke-width="3"/>`;
+  const k = MSTAGES[Math.min(8, mit.i)].k;
+  $('wC1').textContent = mit.i < 3 ? STG[k].c.en : 'M';
+  $('wC2').textContent = mit.i < 3 ? L(T.interphase) : L(STG[k].n);
+}
+
+/* ================= MEIOSIS ================= */
+const MEI = {oA: true, oB: false, cross: true, labels: true};
+function meiLabels(k, p) {
+  const MAP = {
+    mi: [['nucleus', -205, -170, -48, -58], ['chromatin', 215, 172, 18, 22]],
+    p1: [['tetrad', -195, -170, -50, -36], ['centrosome', 215, 172, p.cs[1].x, p.cs[1].y + 4]],
+    co: MEI.cross ? [['crossing', -195, -170, -50, 12]] : [],
+    m1: [['plate', 0, -178], ['tetrad', 205, -170, 18, -62]],
+    a1: [['homSep', 0, -178]],
+    t1: [['n2', -150, -150], ['n2', 150, -150]],
+    p2: [['spindle', 0, -178, p.cs[1].x - 6, p.cs[1].y + 30]],
+    m2: [['plate', -150, 162, -250, 0], ['plate', 150, 162, 250, 0]],
+    a2: [['sisSep', 0, -178]],
+    t2: [['n2', -150, -176], ['n2', 150, -176], ['n2', -150, 190], ['n2', 150, 190]]
+  };
+  return MAP[k] || [];
+}
+const mei = new Player($('meiSvg'), {
+  stages: ESTAGES,
+  make: () => meiosisPoses(MEI.oA, MEI.oB, MEI.cross),
+  drawFn(p) { const k = ESTAGES[this.i].k; return draw(p, {labels: MEI.labels ? labelsSVG(meiLabels(k, p), labOp(this)) : ''}); },
+  onStage: () => { meiCard(); $('eChips').innerHTML = chipsHTML(ESTAGES, mei); },
+  onPlay: () => playBtn($('ePlay'), mei)
+});
+function meiCard() {
+  const st = ESTAGES[mei.i], s = STG[st.k], extra = st.k === 'co' && !MEI.cross ? `<p><b>${esc(L(T.crossOff))}</b></p>` : '';
+  READ.e = L(s.n) + '. ' + L(s.d) + ' ' + L(T.lookFor) + ' ' + L(s.k);
+  $('eCard').innerHTML = `<p class="stepno">${esc(fill(L(T.step), mei.i + 1, ESTAGES.length))}</p><h2>${esc(L(s.n))}</h2>${enTerm(s.n)}<p>${esc(L(s.d))}</p>${extra}<div class="look"><b>${esc(L(T.lookFor))}</b>${esc(L(s.k))}</div><div class="row">${readBtn('e')}</div>`;
+  $('lineup').textContent = fill(L(T.lineup), L(MEI.oA ? T.left : T.right), L(MEI.oB ? T.left : T.right));
+}
+
+/* ================= DNA WORDS ================= */
+const TP = termPoses();
+const DV = {term: 'dna', cur: clone(TP.chromosome[0]), from: null, queue: [], t: 1, raf: 0, ph: 0, hold: 0, story: false, last: 0};
+function termLabels(k, stepDone) {
+  const MAP = {
+    chromosome: [['oneDNA', 0, -170]],
+    chromatid: [['oneChromatid', 160, -120, 20, -40]],
+    sisters: [['sisterChromatid', -170, -130, -14, -50], ['sisterChromatid', 170, -130, 14, -50]],
+    centromere: [['centromere', 170, -100, 12, -4]],
+    homologs: [['fromMom', -90, 124], ['fromDad', 90, 124]],
+    crossing: stepDone === 2 ? [['recombinant', 0, -170], ['fromMom', -90, 124], ['fromDad', 90, 124]] : stepDone === 1 ? [['crossing', 0, -170]] : []
+  };
+  return MAP[k] || [];
+}
+function dvRender() {
+  const svg = $('dnaSvg');
+  if (DV.term === 'dna') { svg.innerHTML = helixSVG(DV.ph); return; }
+  const stepIdx = TP[DV.term].length - DV.queue.length - 1;
+  const op = DV.t >= 1 ? 1 : Math.max(0, (DV.t - .6) / .4);
+  svg.innerHTML = draw(DV.cur, {scale: 2, alleles: true, inset: true}) + labelsSVG(termLabels(DV.term, stepIdx), op);
+}
+function dvTick(now) {
+  DV.raf = 0; const dt = Math.min(.05, Math.max(0, (now - DV.last) / 1000)); DV.last = now;
+  let again = false;
+  if (DV.term === 'dna' && !$('v-dna').hidden) { if (!still()) { DV.ph += dt * 1.1; again = true; } }
+  if (DV.term !== 'dna' && DV.t < 1) {
+    DV.t = Math.min(1, DV.t + dt / (still() ? .3 : 1.3)); DV.cur = lerp(DV.from, DV.to, ease(DV.t)); again = true;
+  } else if (DV.term !== 'dna' && DV.queue.length) { DV.hold += dt; if (DV.hold > (still() ? 1.2 : .9)) { DV.hold = 0; DV.from = clone(DV.cur); DV.to = DV.queue.shift(); DV.t = 0; } again = true; }
+  if (DV.story) { DV.sh = (DV.sh || 0) + dt; if (DV.sh > (DV.term === 'crossing' ? 8 : 5)) { DV.sh = 0; const n = TERMS.indexOf(DV.term) + 1; if (n < TERMS.length) setTerm(TERMS[n], true); else DV.story = false; } again = again || DV.story; }
+  dvRender();
+  if (again) dvReq();
+}
+function dvReq() { if (!DV.raf) { DV.last = performance.now(); DV.raf = requestAnimationFrame(dvTick); } }
+function setTerm(k, fromStory) {
+  if (!fromStory) DV.story = false;
+  DV.term = k; DV.sh = 0;
+  if (k !== 'dna') { const ps = TP[k]; DV.from = clone(DV.cur); DV.to = ps[0]; DV.queue = ps.slice(1); DV.t = 0; DV.hold = 0; }
+  termUI(); dvRender(); dvReq();
+}
+function termUI() {
+  $('termBtns').innerHTML = TERMS.map(k => `<button data-term="${k}" aria-pressed="${k === DV.term}">${esc(L(TERM[k].n))}</button>`).join('');
+  const d = TERM[DV.term]; READ.d = L(d.n) + '. ' + L(d.d);
+  $('dCard').innerHTML = `<p class="stepno">${TERMS.indexOf(DV.term) + 1} / ${TERMS.length}</p><h2>${esc(L(d.n))}</h2>${enTerm(d.n)}<p>${esc(L(d.d))}</p>` +
+    (DV.term === 'dna' ? `<div class="look">${esc(L(T.bases))}</div>` : '') +
+    (DV.term !== 'dna' ? `<div class="legend"><span><i style="background:#d62f5a"></i>${esc(L(T.mom))}</span><span><i style="background:#2266d4"></i>${esc(L(T.dad))}</span></div>` : '') +
+    `<div class="row">${readBtn('d')}</div>`;
+}
+
+/* ================= COMPARE ================= */
+function compareUI() {
+  $('cmpTbl').innerHTML = `<thead><tr><th></th><th>${esc(L(T.mitosis))}</th><th>${esc(L(T.tMeiosis))}</th></tr></thead><tbody>` +
+    COMPARE.map(r => `<tr><th scope="row">${esc(L(r[0]))}</th><td>${esc(L(r[1]))}</td><td>${esc(L(r[2]))}</td></tr>`).join('') + '</tbody>';
+}
+function compareSnaps() {
+  const m = mitosisPoses(false), e = meiosisPoses(true, false, true);
+  $('cmpMit').innerHTML = snap(m[m.length - 1]); $('cmpMei').innerHTML = snap(e[e.length - 1]);
+}
+
+/* ================= QUIZ (Practice, Test, TEST PREP) ================= */
+const QZ = {kind: 'practice', qs: [], i: 0, right: 0, miss: 0, answered: null, streak: 0, hint: false};
+const PREP = {active: false};
+const MPIC = ['pro', 'prometa', 'meta', 'ana', 'telo', 'cyto'], EPIC = ['p1', 'm1', 'a1', 't1', 'm2', 'a2', 't2'];
+const distract = (c, pool, n = 3) => shuffle([c, ...shuffle(pool.filter(k => k !== c)).slice(0, n)]);
+const Q = {
+  stageM() { const k = pick(MPIC), plant = Math.random() < .35, pose = mitosisPoses(plant)[MSTAGES.findIndex(s => s.k === k) + 1];
+    return {type: 'stageM', ans: k, opts: distract(k, MPIC), pic: () => snap(pose, {plant}), plant}; },
+  stageMe() { const k = pick(EPIC), pose = meiosisPoses(Math.random() < .5, Math.random() < .5, true)[ESTAGES.findIndex(s => s.k === k) + 1];
+    return {type: 'stageMe', ans: k, opts: distract(k, EPIC), pic: () => snap(pose)}; },
+  vocab() { const k = pick(TERMS); return {type: 'vocab', ans: k, opts: distract(k, TERMS)}; },
+  pic() { const k = pick(['chromatid', 'sisters', 'centromere', 'homologs']), pose = TP[k][0];
+    return {type: 'pic', ans: k, opts: shuffle(['chromatid', 'sisters', 'centromere', 'homologs']), pic: () => snap(pose, {scale: 2, alleles: true})}; },
+  fact() { const f = pick(FACTS); return {type: 'fact', f, ans: f.o[0], opts: shuffle(f.o)}; }
+};
+const optText = (q, k) => (q.type === 'vocab' || q.type === 'pic') ? L(TERM[k].n) : STG[k] ? L(STG[k].n) : L(OPT[k]);
+function qText(q) {
+  if (q.type === 'stageM') return {p: L(T.qStageM)};
+  if (q.type === 'stageMe') return {p: L(T.qStageMe)};
+  if (q.type === 'vocab') return {p: L(T.qVocab), sub: L(TERM[q.ans].s)};
+  if (q.type === 'pic') return {p: L(T.qPic)};
+  return {p: L(q.f.q)};
+}
+function whyText(q) {
+  if (q.type === 'stageM') { const tx = stageText(q.ans, q.plant); return L(STG[q.ans].n) + ': ' + L(tx.k) + ' ' + L(tx.d); }
+  if (q.type === 'stageMe') return L(STG[q.ans].n) + ': ' + L(STG[q.ans].k) + ' ' + L(STG[q.ans].d);
+  if (q.type === 'vocab' || q.type === 'pic') return L(TERM[q.ans].d);
+  return L(q.f.w());
+}
+const hintText = q => q.type === 'stageM' ? L(T.hStageM) : q.type === 'stageMe' ? L(T.hStageMe) : (q.type === 'vocab' || q.type === 'pic') ? L(T.hWords) : '';
+function newPractice() { QZ.kind = 'practice'; QZ.qs = [Q[pick(['stageM', 'stageM', 'stageMe', 'stageMe', 'vocab', 'pic', 'fact', 'fact'])]()]; QZ.i = 0; QZ.answered = null; QZ.hint = false; renderQuiz(); }
+function startTest() {
+  PREP.active = false; document.body.classList.remove('prepmode');
+  const ts = shuffle(['stageM', 'stageMe', 'vocab', 'pic', 'fact']).slice(0, 2);
+  Object.assign(QZ, {kind: 'test', qs: ts.map(k => Q[k]()), i: 0, right: 0, miss: 0, answered: null, hint: false}); renderQuiz();
+}
+function startPrep() {
+  PREP.active = true; document.body.classList.add('prepmode'); lockTabs(true);
+  showView('quiz'); $('prepBtn').textContent = L(T.leave);
+  Object.assign(QZ, {kind: 'prep', i: 0, right: 0, miss: 0, answered: null, hint: false,
+    qs: shuffle([Q.stageM(), Q.stageM(), Q.stageMe(), Q.stageMe(), Q.vocab(), Q.vocab(), Q.pic(), Q.fact(), Q.fact(), Q.fact()])});
+  renderQuiz(); window.scrollTo({top: 0, behavior: still() ? 'auto' : 'smooth'});
+}
+function leavePrep() { PREP.active = false; document.body.classList.remove('prepmode'); lockTabs(false); $('prepBtn').textContent = L(T.prep); setTab('practice'); }
+function renderQuiz() {
+  const box = $('quizBox');
+  if (QZ.kind === 'intro') {
+    READ.q = L(T.tsIntro);
+    box.innerHTML = `<div class="intro"><h2>${esc(L(T.tTest))}</h2><p>${esc(L(T.tsIntro))}</p><div class="row"><button class="btn go" data-act="startTest">${ICON.play}${esc(L(T.startTest))}</button>${readBtn('q')}</div></div>`; return;
+  }
+  const q = QZ.qs[QZ.i], tx = qText(q), a = QZ.answered, ok = a === q.ans;
+  READ.q = tx.p + ' ' + (tx.sub || '') + ' ' + q.opts.map(k => optText(q, k)).join(', ');
+  const head = QZ.kind === 'practice' ? fill(L(T.streak), QZ.streak)
+    : `${QZ.kind === 'prep' ? L(T.prep) : L(T.tTest)} · ${fill(L(T.qn), QZ.i + 1, QZ.qs.length)}${QZ.kind === 'prep' && QZ.miss ? ' · ✗ 1' : ''}`;
+  const intro = QZ.i === 0 && a === null && QZ.kind !== 'practice' ? `<p class="note" style="font-size:16px">${esc(L(QZ.kind === 'prep' ? T.prIntro : T.tsIntro))}</p>` : '';
+  const choices = q.opts.map((k, i) => `<button class="choice ${a !== null ? (k === q.ans ? 'right' : k === a ? 'wrong' : '') : ''}" data-qa="${k}" ${a !== null ? 'disabled' : ''}>${String.fromCharCode(65 + i)}. ${esc(optText(q, k))}</button>`).join('');
+  let fb = '';
+  if (a !== null && QZ.kind === 'practice') fb = `<div class="msg ${ok ? 'ok' : 'bad'}">${esc(ok ? L(T.right) : L(T.wrong) + ' ' + fill(L(T.answerWas), optText(q, q.ans)))}</div><p><b>${esc(L(T.why))}</b> ${esc(whyText(q))}</p>`;
+  if (a !== null && QZ.kind === 'prep') fb = `<div class="msg bad">${esc(L(T.prMiss))}</div><p><b>${esc(fill(L(T.answerWas), optText(q, q.ans)))}</b></p><p><b>${esc(L(T.why))}</b> ${esc(whyText(q))}</p>`;
+  const ht = hintText(q), hint = QZ.hint && ht ? `<div class="hintbox">${esc(ht)}</div>` : '';
+  const nextBtn = a !== null ? `<button class="btn go" data-act="${QZ.kind === 'practice' ? 'newQ' : 'qNext'}">${esc(QZ.kind === 'practice' ? L(T.newQ) : L(T.next))}</button>` : '';
+  const hintBtn = a === null && ht && QZ.kind === 'practice' && !QZ.hint ? `<button class="btn" data-act="hint">${esc(L(T.hint))}</button>` : '';
+  box.innerHTML = `<div class="qgrid ${q.pic ? '' : 'nopic'}">${q.pic ? `<div class="qpic">${q.pic()}</div>` : ''}<div><p class="qhead">${esc(head)}</p>${intro}<h2 class="qprompt">${esc(tx.p)}</h2>${tx.sub ? `<p class="qsub">${esc(tx.sub)}</p>` : ''}<div class="choices">${choices}</div>${hint}${fb}<div class="row">${nextBtn}${hintBtn}${readBtn('q')}</div></div></div>`;
+}
+function answer(k) {
+  const q = QZ.qs[QZ.i]; if (QZ.answered !== null) return;
+  const ok = k === q.ans;
+  if (QZ.kind === 'practice') { QZ.answered = k; QZ.streak = ok ? QZ.streak + 1 : 0; renderQuiz(); if (ok && QZ.streak && QZ.streak % 5 === 0) confetti(); return; }
+  if (ok) { QZ.right++; return advance(); }
+  QZ.miss++;
+  if (QZ.kind === 'test') { pop(`<h2>${esc(L(T.fail))}</h2><p>${esc(fill(L(T.answerWas), optText(q, q.ans)))}</p><p>${esc(whyText(q))}</p><div class="row"><button class="btn go" data-pop="retest">${esc(L(T.tryAgain))}</button><button class="btn" data-pop="close">${esc(L(T.close))}</button></div>`, 'bad'); return; }
+  if (QZ.miss === 1) { QZ.answered = k; renderQuiz(); return; }
+  pop(`<h2>${esc(L(T.prEnd))}</h2><p>${esc(fill(L(T.answerWas), optText(q, q.ans)))}</p><p>${esc(whyText(q))}</p><div class="row"><button class="btn go" data-pop="reprep">${esc(L(T.tryAgain))}</button><button class="btn" data-pop="leave">${esc(L(T.leave))}</button></div>`, 'bad');
+}
+function advance() {
+  QZ.i++; QZ.answered = null; QZ.hint = false;
+  if (QZ.i < QZ.qs.length) { renderQuiz(); return; }
+  confetti();
+  if (QZ.kind === 'test') pop(`<h2>${esc(L(T.pass))}</h2><div class="row"><button class="btn go" data-pop="retest">${esc(L(T.again))}</button><button class="btn" data-pop="close">${esc(L(T.close))}</button></div>`, 'ok');
+  else pop(`<h2>${esc(fill(L(T.prPass), QZ.right))}</h2><label>${esc(L(T.name))}<input id="cName" autocomplete="off" maxlength="40"></label><label>${esc(L(T.period))}<input id="cPer" autocomplete="off" inputmode="numeric" maxlength="10"></label><div class="row"><button class="btn go" data-pop="cert">${esc(L(T.makeCert))}</button></div><div id="certOut"></div>`, 'gold');
+}
+
+/* ---------- pop-up, confetti, certificate ---------- */
+function pop(html, cls) { $('popBox').className = cls || ''; $('popBox').innerHTML = html; $('pop').hidden = false; const f = $('popBox').querySelector('input,button'); if (f) f.focus(); }
+function unpop() { $('pop').hidden = true; }
+function confetti() {
+  if (still()) return; const c = $('confetti'), x = c.getContext('2d'); c.hidden = false; c.width = innerWidth; c.height = innerHeight;
+  const cols = ['#d62f5a', '#2266d4', '#ffd84a', '#2e9a72', '#8a56d0', '#e08a1e'];
+  const Pt = Array.from({length: 150}, () => ({x: Math.random() * c.width, y: -20 - Math.random() * c.height * .5, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, r: 4 + Math.random() * 5, a: Math.random() * 6, c: pick(cols)}));
+  const t0 = performance.now();
+  (function fr(tm) { x.clearRect(0, 0, c.width, c.height); Pt.forEach(p => { p.x += p.vx; p.y += p.vy; p.a += .1; x.fillStyle = p.c; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore(); });
+    if (tm - t0 < 2800) requestAnimationFrame(fr); else c.hidden = true; })(t0);
+}
+function makeCert() {
+  const name = ($('cName').value || '').trim().slice(0, 40), per = ($('cPer').value || '').trim().slice(0, 10);
+  const c = document.createElement('canvas'); c.width = 1100; c.height = 760; const x = c.getContext('2d'), fam = '"Atkinson Hyperlegible Next", Verdana, sans-serif';
+  x.fillStyle = '#fffbe8'; x.fillRect(0, 0, 1100, 760); x.strokeStyle = '#e0a800'; x.lineWidth = 26; x.strokeRect(13, 13, 1074, 734); x.strokeStyle = '#3b2160'; x.lineWidth = 3; x.strokeRect(40, 40, 1020, 680);
+  x.fillStyle = '#3b2160'; x.textAlign = 'center';
+  x.font = `800 30px ${fam}`; x.fillText(L(T.prep) + ' · ' + L(T.title), 550, 120);
+  x.font = `800 56px ${fam}`; x.fillText(L(T.certTitle), 550, 210);
+  x.fillStyle = '#b0105a'; x.font = `800 64px ${fam}`; x.fillText(name || '________', 550, 340);
+  x.fillStyle = '#3b2160'; x.font = `600 30px ${fam}`; x.fillText(L(T.certLine), 550, 410);
+  x.font = `800 44px ${fam}`; x.fillText(`${QZ.right} / 10`, 550, 490);
+  const d = new Date(); x.font = `600 26px ${fam}`; x.fillText(`${L(T.period)}: ${per || '—'}    ·    ${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`, 550, 570);
+  // badge: an X-shaped chromosome, red and blue
+  x.lineCap = 'round'; x.lineWidth = 16;
+  [[-1, '#d62f5a'], [1, '#2266d4']].forEach(([s, col]) => { x.strokeStyle = col; x.beginPath(); x.moveTo(550 + s * 6 - s * 14, 610); x.quadraticCurveTo(550 + s * 6, 650, 550 + s * 6 - s * 14, 690); x.stroke(); });
+  const url = c.toDataURL('image/png');
+  $('certOut').innerHTML = `<img src="${url}" alt="${esc(L(T.certTitle))}"><div class="row"><button class="btn go" data-pop="copy">${esc(L(T.copyCert))}</button><button class="btn" data-pop="leave">${esc(L(T.close))}</button></div><p id="copyMsg"></p>`;
+  makeCert.canvas = c; sendScore(name, per);
+}
+/* SCORE SEND v1: passing scores go to Mr. Avila's Lab Scores sheet. window.SCORE_URL is only set in the GitHub copy; on claude.ai nothing is sent. */
+const SEND_T = {en: {sending: 'Sending your score to Mr. Avila…', sent: '✓ Score sent to Mr. Avila.', fail: 'Could not send your score. Copy your certificate into your Google Doc instead.'},
+  es: {sending: 'Enviando tu puntaje al Sr. Avila…', sent: '✓ Puntaje enviado al Sr. Avila.', fail: 'No se pudo enviar tu puntaje. Copia tu certificado en tu Google Doc.'},
+  vi: {sending: 'Đang gửi điểm cho thầy Avila…', sent: '✓ Đã gửi điểm cho thầy Avila.', fail: 'Không gửi được điểm. Hãy dán giấy chứng nhận vào Google Doc của bạn.'}};
+let sentAs = '';
+async function sendScore(name, per) {
+  const url = window.SCORE_URL; if (!url || !name) return;
+  const M = SEND_T[lang] || SEND_T.en, msg = document.createElement('p'); msg.className = 'note'; msg.setAttribute('role', 'status'); $('certOut').prepend(msg);
+  if (sentAs === name + '|' + per) { msg.textContent = M.sent; return; }
+  msg.textContent = M.sending;
+  try { await fetch(url, {method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({lab: 'Cell Cycle Lab', name, period: per, score: QZ.right, total: 10, passed: true, lang})});
+    sentAs = name + '|' + per; msg.textContent = M.sent; } catch (e) { msg.textContent = M.fail; }
+}
+async function copyCert() {
+  const msg = $('copyMsg');
+  try { const blob = await new Promise(r => makeCert.canvas.toBlob(r, 'image/png')); await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]); msg.className = 'msg ok'; msg.textContent = L(T.copied); }
+  catch (e) { msg.className = 'msg info'; msg.textContent = L(T.copyFail); }
+}
+
+/* ================= TABS, LANGUAGE, BUTTONS ================= */
+let tab = 'cycle';
+function showView(v) { document.querySelectorAll('.view').forEach(s => s.hidden = s.id !== 'v-' + v); }
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  if (t !== 'cycle') mit.pause(); if (t !== 'meiosis') mei.pause(); if (t !== 'dna') DV.story = false;
+  if (t === 'practice') { showView('quiz'); newPractice(); }
+  else if (t === 'test') { showView('quiz'); QZ.kind = 'intro'; renderQuiz(); }
+  else { showView(t); if (t === 'dna') { dvRender(); dvReq(); } if (t === 'compare') compareSnaps(); }
+  try { speechSynthesis.cancel(); } catch (e) {}
+}
+function lockTabs(on) { document.querySelectorAll('[data-tab]').forEach(b => { b.disabled = on; if (on) b.setAttribute('aria-selected', 'false'); }); }
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = L(T[el.dataset.t]); });
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  if (PREP.active) $('prepBtn').textContent = L(T.leave);
+  mitCard(); mitChips(); playBtn($('mPlay'), mit); mit.render(); wheelPointer();
+  meiCard(); $('eChips').innerHTML = chipsHTML(ESTAGES, mei); playBtn($('ePlay'), mei); mei.render();
+  termUI(); dvRender(); compareUI();
+  if (!$('v-quiz').hidden) renderQuiz();
+  if (!$('pop').hidden && $('popBox').querySelector('[data-pop=retest],[data-pop=reprep]')) unpop();
+}
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { lang = b.dataset.lang; try { localStorage.setItem('ccl-lang', lang); } catch (e) {} applyLang(); }));
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) setTab(b.dataset.tab); }));
+
+// mitosis controls
+$('mPlay').onclick = () => mit.playing ? mit.pause() : mit.play();
+$('mNext').onclick = () => { mit.pause(); mit.next(); };
+$('mBack').onclick = () => { mit.pause(); mit.back(); };
+$('mSpeed').oninput = e => { mit.speed = +e.target.value; $('mSpeedV').textContent = e.target.value + '×'; };
+const setPlant = on => { MIT.plant = on; $('mPlant').setAttribute('aria-pressed', String(on)); $('mAnimal').setAttribute('aria-pressed', String(!on)); mit.rebuild(); mitCard(); };
+$('mAnimal').onclick = () => setPlant(false); $('mPlant').onclick = () => setPlant(true);
+$('mLabels').onclick = () => { MIT.labels = !MIT.labels; $('mLabels').setAttribute('aria-pressed', String(MIT.labels)); mit.render(); };
+$('mProblem').onclick = () => { MIT.problem = !MIT.problem; $('mProblem').setAttribute('aria-pressed', String(MIT.problem)); if (MIT.problem) $('mProblem').title = L(T.problemOn); };
+$('mChips').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { mit.pause(); mit.jump(+b.dataset.i); } };
+// meiosis controls
+$('ePlay').onclick = () => mei.playing ? mei.pause() : mei.play();
+$('eNext').onclick = () => { mei.pause(); mei.next(); };
+$('eBack').onclick = () => { mei.pause(); mei.back(); };
+$('eSpeed').oninput = e => { mei.speed = +e.target.value; $('eSpeedV').textContent = e.target.value + '×'; };
+$('eShuffle').onclick = () => { const o = [MEI.oA, MEI.oB]; do { MEI.oA = Math.random() < .5; MEI.oB = Math.random() < .5; } while (MEI.oA === o[0] && MEI.oB === o[1]); mei.rebuild(); meiCard(); };
+$('eCross').onclick = () => { MEI.cross = !MEI.cross; $('eCross').setAttribute('aria-pressed', String(MEI.cross)); mei.rebuild(); meiCard(); };
+$('eLabels').onclick = () => { MEI.labels = !MEI.labels; $('eLabels').setAttribute('aria-pressed', String(MEI.labels)); mei.render(); };
+$('eChips').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { mei.pause(); mei.jump(+b.dataset.i); } };
+// wheel
+$('wheel').addEventListener('click', e => { const g = e.target.closest('[data-st]'); if (g) { mit.pause(); mit.jump(+g.dataset.st); } });
+$('wheel').addEventListener('keydown', e => { const g = e.target.closest('[data-st]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); mit.pause(); mit.jump(+g.dataset.st); } });
+// DNA words
+$('termBtns').onclick = e => { const b = e.target.closest('[data-term]'); if (b) setTerm(b.dataset.term); };
+$('story').onclick = () => { setTerm('dna'); DV.story = true; DV.sh = 0; dvReq(); };
+// arrow keys step through the animation
+document.addEventListener('keydown', e => {
+  if (!$('pop').hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const pl = tab === 'cycle' ? mit : tab === 'meiosis' ? mei : null; if (!pl) return;
+  if (e.key === 'ArrowRight') { pl.pause(); pl.next(); } else if (e.key === 'ArrowLeft') { pl.pause(); pl.back(); }
+});
+// everything else with data- attributes
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.read) { speak(READ[b.dataset.read] || ''); return; }
+  if (b.dataset.qa && QZ.answered === null) { answer(b.dataset.qa); return; }
+  const act = b.dataset.act;
+  if (act === 'startTest') return startTest();
+  if (act === 'newQ') return newPractice();
+  if (act === 'qNext') return advance();
+  if (act === 'hint') { QZ.hint = true; renderQuiz(); return; }
+  const p = b.dataset.pop; if (!p) return;
+  if (p === 'close') { unpop(); if (QZ.kind === 'test') { QZ.kind = 'intro'; renderQuiz(); } }
+  else if (p === 'retest') { unpop(); startTest(); }
+  else if (p === 'reprep') { unpop(); startPrep(); }
+  else if (p === 'leave') { unpop(); leavePrep(); }
+  else if (p === 'stay') unpop();
+  else if (p === 'cert') makeCert();
+  else if (p === 'copy') copyCert();
+});
+$('prepBtn').addEventListener('click', () => {
+  if (!PREP.active) { startPrep(); return; }
+  if (QZ.i > 0 || QZ.answered !== null) pop(`<h2>${esc(L(T.prSure))}</h2><div class="row"><button class="btn go" data-pop="stay">${esc(L(T.stay))}</button><button class="btn" data-pop="leave">${esc(L(T.leave))}</button></div>`, 'gold');
+  else leavePrep();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pop').hidden && !$('popBox').querySelector('[data-pop=retest],[data-pop=reprep],#cName')) unpop(); });
+$('pop').addEventListener('click', e => { if (e.target.id === 'pop' && $('popBox').querySelector('[data-pop=stay]')) unpop(); });
+
+/* ---------- start ---------- */
+wheelBuild();
+applyLang();
+mit.render(); mei.render();
+
+</script>
+
+</body></html>

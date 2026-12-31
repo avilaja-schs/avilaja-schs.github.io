@@ -1,0 +1,1973 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Photosynthesis Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap&subset=vietnamese">
+<style>
+/* Layout: lab bench. Section tabs + settings on top; the explorer (sim or equation builder) and
+   problems on the left; key ideas + calculator pinned on the right. Stacks to one column on phones.
+   Same family look as Density Detective / Salinity Scale-Up (teal, Lexend, purple = test). */
+:root {
+  --bg: #eaf2f3;  --surface: #ffffff;  --ink: #10303b;  --muted: #557481;  --line: #c6d9de;  --chip: #deecef;
+  --accent: #0a7584;  --accent-ink: #ffffff;   /* teal: practice + main buttons */
+  --leaf: #2f7d32;   --leaf-bg: #dcefd9;       /* chlorophyll green: balanced / O2 */
+  --sun: #f4a23c;                              /* lamp / focus ring */
+  --test: #6b3fa6;   --test-bg: #ece3f7;  --test-ink: #ffffff;
+  --good: #1d7f47;   --good-bg: #d4f1df;  --bad: #b8352a;  --bad-bg: #fbdfda;  --teal-bg: #d5eef1;
+  --scene: #f6fafb;  --bench: #c9b79a;
+  --atomC: #3b4248;  --atomC-ink: #ffffff;  --atomO: #d8432f;  --atomH: #ffffff;  --atomH-ink: #10303b;
+  --font-body: "Lexend", "Segoe UI", system-ui, sans-serif;
+  --font-num: "JetBrains Mono", ui-monospace, "Consolas", monospace;
+  --prep-bg: #fff4cc;  --prep-ink: #3a2a00;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1b21; --surface: #11262e; --ink: #e2eff2; --muted: #8fb0ba; --line: #24434d; --chip: #19343d;
+    --accent: #3ec1d0; --accent-ink: #04232a; --leaf: #7fd37a; --leaf-bg: #183a1c; --sun: #f2a33a;
+    --test: #b994f2; --test-bg: #2a1f3d; --test-ink: #1a0d2e;
+    --good: #5bd894; --good-bg: #123a26; --bad: #ff8576; --bad-bg: #3f1b17; --teal-bg: #123a42;
+    --scene: #0f2229; --bench: #4a3f30;
+    --atomC: #aab4ba; --atomC-ink: #0b1b21; --atomO: #ff6f5c; --atomH: #e8eef0; --atomH-ink: #0b1b21;
+    --prep-bg: #3a2f0a; --prep-ink: #ffe08a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1b21; --surface: #11262e; --ink: #e2eff2; --muted: #8fb0ba; --line: #24434d; --chip: #19343d;
+  --accent: #3ec1d0; --accent-ink: #04232a; --leaf: #7fd37a; --leaf-bg: #183a1c; --sun: #f2a33a;
+  --test: #b994f2; --test-bg: #2a1f3d; --test-ink: #1a0d2e;
+  --good: #5bd894; --good-bg: #123a26; --bad: #ff8576; --bad-bg: #3f1b17; --teal-bg: #123a42;
+  --scene: #0f2229; --bench: #4a3f30;
+  --atomC: #aab4ba; --atomC-ink: #0b1b21; --atomO: #ff6f5c; --atomH: #e8eef0; --atomH-ink: #0b1b21;
+  --prep-bg: #3a2f0a; --prep-ink: #ffe08a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap {
+  max-width: 1180px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+  display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas: "head head" "tabs tabs" "controls controls" "main side"; align-items: start;
+}
+header { grid-area: head; }
+h1 { font-size: clamp(1.6rem, 3.5vw, 2.2rem); margin: 0; letter-spacing: -0.02em; text-wrap: balance; line-height: 1.15; }
+h1 .chem { font-family: var(--font-num); font-size: 0.5em; color: var(--leaf); vertical-align: 0.4em; margin-left: 8px; white-space: nowrap; }
+.tagline { margin: 6px 0 0; color: var(--muted); max-width: 66ch; }
+
+/* ---------- Section tabs ---------- */
+.tabs { grid-area: tabs; display: flex; gap: 8px; flex-wrap: wrap; }
+.tab { font: inherit; font-weight: 500; font-size: 1rem; padding: 10px 18px; border-radius: 10px; border: 2px solid var(--line);
+  background: var(--surface); color: var(--ink); cursor: pointer; min-height: 46px; }
+.tab[aria-selected="true"] { border-color: var(--accent); background: var(--teal-bg); }
+.tab.soon { opacity: 0.55; cursor: default; border-style: dashed; font-weight: 400; font-size: 0.9rem; }
+
+/* ---------- Control bar ---------- */
+.controls { grid-area: controls; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.ctrl { display: flex; flex-direction: column; gap: 4px; }
+.ctrl-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--bg); }
+.seg button { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 0.9rem; padding: 7px 13px; cursor: pointer; min-height: 38px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.seg button.testbtn[aria-pressed="true"] { background: var(--test); color: var(--test-ink); }
+.seg button.testbtn { color: var(--test); font-weight: 500; }
+.seg button:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn { border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 500;
+  padding: 8px 16px; border-radius: 999px; cursor: pointer; min-height: 40px; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.test { background: var(--test); border-color: var(--test); color: var(--test-ink); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.push { margin-left: auto; }
+button:focus-visible, input:focus-visible, select:focus-visible, .choice input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+/* ---------- Panels ---------- */
+main { grid-area: main; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel > h2 { margin: 0; font-size: 1.15rem; }
+.panel-sub { margin: -8px 0 0; color: var(--muted); font-size: 0.92rem; max-width: 66ch; }
+
+/* Light chamber */
+.lab-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.scene-wrap { min-width: 0; }
+#scene { width: 100%; max-width: 100%; aspect-ratio: 2 / 1; display: block; border-radius: 10px; background: var(--scene); border: 1px solid var(--line); }
+.status { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 8px; font-family: var(--font-num); font-size: 1rem; min-height: 2em; }
+.status .big { font-size: 1.35rem; font-weight: 700; color: var(--leaf); }
+.lab-ctrls { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.slider-row { display: flex; flex-direction: column; gap: 4px; }
+.slider-row .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.slider-row .val { font-family: var(--font-num); font-weight: 700; }
+.slider-row .sub { font-size: 0.82rem; color: var(--muted); }
+input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+.check-row { display: flex; gap: 8px; align-items: center; font-size: 0.92rem; }
+.check-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+.selfcount { background: var(--chip); border-radius: 10px; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.selfcount p { margin: 0; width: 100%; }
+
+.data-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.table-scroll { overflow-x: auto; min-width: 0; }
+table.data { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+table.data th, table.data td { padding: 5px 7px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+table.data th { font-size: 0.75rem; color: var(--muted); font-weight: 500; white-space: normal; }
+table.data td.num { font-family: var(--font-num); }
+table.data td.res { font-family: var(--font-num); font-weight: 700; color: var(--leaf); }
+table.data tr.example td { color: var(--muted); font-style: italic; }
+table.data tr.example td.res { color: var(--muted); }
+.xbtn { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 6px; cursor: pointer; font: inherit; width: 30px; height: 30px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--ink); vertical-align: -1px; margin-right: 4px; }
+.small-note { font-size: 0.82rem; color: var(--muted); margin: 6px 0 0; }
+.graph-box { min-width: 0; }
+.graph-box svg { width: 100%; height: auto; display: block; }
+
+/* Equation builder */
+.eq-word { margin: 0; font-size: 1rem; }
+.eq-big { font-family: var(--font-num); font-size: clamp(1.05rem, 2.6vw, 1.5rem); font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.eq-big .co { color: var(--accent); }
+.eq-big .arrow { display: inline-flex; flex-direction: column; align-items: center; font-size: 0.55em; color: var(--sun); line-height: 1.1; }
+.eq-big .arrow b { font-size: 1.8em; color: var(--ink); }
+.mol-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mol-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--bg); min-width: 0; }
+.mol-card .side { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.mol-card .f { font-family: var(--font-num); font-weight: 700; }
+.mol-card .nm { font-size: 0.8rem; color: var(--muted); }
+.mol-card svg { max-width: 100%; height: 56px; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font: inherit; font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+.stepper output { font-family: var(--font-num); font-size: 1.4rem; font-weight: 700; min-width: 2.2ch; text-align: center; }
+.tally { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tally th, .tally td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.tally th { font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+.tally td.n { font-family: var(--font-num); font-weight: 700; width: 3.5ch; }
+.tally .bar { height: 12px; border-radius: 6px; background: var(--accent); min-width: 2px; }
+.tally tr.ok td.n { color: var(--good); }
+.tally tr.no td.n { color: var(--bad); }
+.atom-chip { display: inline-flex; align-items: center; gap: 6px; }
+.eq-status { border-radius: 10px; padding: 10px 14px; font-weight: 500; }
+.eq-status.ok { background: var(--good-bg); color: var(--good); }
+.eq-status.no { background: var(--chip); }
+
+/* ---------- Problems ---------- */
+.banner { background: var(--chip); border-radius: var(--radius); padding: 10px 14px; font-weight: 500; }
+.banner.test { background: var(--test-bg); border: 1px solid var(--test); }
+.banner.win { background: var(--good-bg); color: var(--good); }
+.banner.lose { background: var(--bad-bg); color: var(--bad); }
+.progress { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.card { background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card.solved { border-color: var(--good); }
+.card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.card-head h3 { margin: 0; font-size: 1.05rem; }
+.lvl { font-size: 0.72rem; padding: 2px 9px; border-radius: 999px; background: var(--chip); color: var(--muted); font-weight: 500; }
+.badge { font-size: 0.75rem; padding: 2px 10px; border-radius: 999px; background: var(--good-bg); color: var(--good); font-weight: 500; }
+.speak { margin-left: auto; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.speak svg { width: 16px; height: 16px; }
+.ptext { margin: 0; font-size: 1.08rem; max-width: 64ch; }
+.given { font-family: var(--font-num); font-weight: 700; background: var(--chip); padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+.pextra { min-width: 0; overflow-x: auto; }
+.pextra table.data { width: auto; min-width: 240px; }
+.eqline { font-family: var(--font-num); font-size: 1.15rem; font-weight: 700; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.blank { display: inline-block; min-width: 2.2ch; border-bottom: 3px solid var(--sun); text-align: center; color: var(--sun); }
+.mols-pic { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mols-pic svg { height: 80px; max-width: 100%; }
+.mols-pic svg.glu { height: 150px; }
+.bubble-pic svg { width: 100%; max-width: 360px; height: auto; display: block; }
+.answer-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field label { font-size: 0.78rem; color: var(--muted); }
+.field input { font: inherit; font-family: var(--font-num); font-size: 1.1rem; padding: 8px 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); min-height: 46px; width: 8.5rem; }
+.unit-lbl { font-family: var(--font-num); font-weight: 500; padding-bottom: 10px; color: var(--muted); }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice { position: relative; }
+.choice input { position: absolute; opacity: 0; }
+.choice span { display: inline-block; border: 2px solid var(--line); border-radius: 10px; padding: 9px 14px; cursor: pointer; background: var(--bg); min-height: 44px; }
+.choice input:checked + span { border-color: var(--accent); background: var(--teal-bg); font-weight: 500; }
+.choice input:disabled + span { cursor: default; opacity: 0.7; }
+.feedback { min-height: 1.5em; margin: 0; font-weight: 500; }
+.feedback.good { color: var(--good); }
+.feedback.bad { color: var(--bad); }
+.feedback .hint { display: block; font-weight: 400; color: var(--ink); }
+@keyframes flashGood { 0%,100% { background: var(--surface); } 25%,60% { background: var(--good-bg); } }
+@keyframes flashBad { 0%,100% { background: var(--surface); } 25%,60% { background: var(--bad-bg); } }
+@keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+.flash-good { animation: flashGood 0.9s ease; border-color: var(--good); }
+.flash-bad { animation: flashBad 0.9s ease, shake 0.4s ease; border-color: var(--bad); }
+.expl { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.expl h4 { margin: 0; font-size: 0.95rem; }
+.expl p { margin: 0; max-width: 64ch; }
+.expl .work { font-family: var(--font-num); background: var(--chip); padding: 6px 10px; border-radius: 8px; display: inline-block; }
+.expl .note { color: var(--muted); font-size: 0.92rem; }
+
+/* ---------- Side tools ---------- */
+.side { grid-area: side; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tool { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.tool h2 { margin: 0 0 8px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.help-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.92rem; }
+.help-list .f { font-family: var(--font-num); font-weight: 700; background: var(--chip); padding: 4px 8px; border-radius: 6px; display: inline-block; }
+.help-off { color: var(--muted); font-size: 0.88rem; margin: 0; }
+.calc-display { font-family: var(--font-num); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; text-align: right; min-height: 64px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.calc-expr { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; word-break: break-all; }
+.calc-val { font-size: 1.5rem; font-weight: 700; word-break: break-all; }
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.keys button { font-family: var(--font-num); font-size: 1.15rem; padding: 10px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; min-height: 46px; }
+.keys button.op { background: var(--chip); font-weight: 700; }
+.keys button.eq { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.keys button.use { grid-column: span 2; font-family: var(--font-body); font-size: 0.9rem; }
+.calc-tip { font-size: 0.78rem; color: var(--muted); margin: 6px 0 0; }
+footer { font-size: 0.78rem; color: var(--muted); }
+/* ---------- TEST PREP (yellow, same look as Food Web / Population / Microscope labs) ---------- */
+.title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.prep-btn { margin-left: auto; background: #f6c445; color: #2b1d00; border: 2px solid #c99a12; border-radius: 999px;
+  font: inherit; font-weight: 700; letter-spacing: 0.08em; padding: 8px 20px; min-height: 44px; cursor: pointer; box-shadow: 0 2px 0 #c99a12; }
+.prep-btn:hover { background: #ffd35c; }
+.prep-btn[aria-pressed="true"] { background: transparent; color: var(--ink); border-style: dashed; box-shadow: none; letter-spacing: 0.02em; }
+.banner.prep { background: var(--prep-bg); color: var(--prep-ink); border: 2px solid #f6c445; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.banner.prep.win, .banner.prep.lost { border-color: transparent; }
+.banner.prep.win { background: var(--good-bg); color: var(--good); }
+.banner.prep.lost { background: var(--bad-bg); color: var(--bad); }
+.banner .grow { flex: 1 1 260px; }
+.rdots { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.rdot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); background: transparent; }
+.rdot.now { border-color: var(--accent); border-width: 3px; }
+.rdot.ok { background: var(--good); border-color: var(--good); }
+.rdot.no { background: var(--bad); border-color: var(--bad); }
+.prep-tag { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
+body.prepmode .card { border-color: #f6c445; }
+body.prepmode .card.solved { border-color: var(--good); }
+.btn.prepc { background: #f6c445; border-color: #c99a12; color: #2b1d00; font-weight: 700; }
+.btn.big { font-size: 1.05rem; padding: 10px 22px; min-height: 48px; }
+.next-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.cert-row { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+.cert-row input { font: inherit; padding: 7px 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); width: 14em; max-width: 100%; }
+.cert-row input.short { width: 5em; }
+.copy-preview { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; margin-top: 8px; }
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "tabs" "controls" "main" "side"; }
+  .lab-grid, .data-grid { grid-template-columns: minmax(0, 1fr); }
+  .push { margin-left: 0; }
+}
+@media (max-width: 560px) { h1 .chem { display: block; margin: 6px 0 0; } .mol-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) {
+  .flash-good { animation: none; background: var(--good-bg); }
+  .flash-bad { animation: none; background: var(--bad-bg); }
+}
+</style>
+
+<canvas id="confetti" hidden></canvas>
+<div class="wrap">
+  <header>
+    <div class="title-row">
+      <h1><span id="t-title">Photosynthesis Lab</span><span class="chem">6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂</span></h1>
+      <button type="button" class="prep-btn" id="prep-btn" aria-pressed="false"></button>
+    </div>
+    <p class="tagline" id="t-tagline"></p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button type="button" class="tab" role="tab" id="tab-lab" data-sec="lab"></button>
+    <button type="button" class="tab" role="tab" id="tab-eq" data-sec="eq"></button>
+    <span class="tab soon" id="t-soon" aria-disabled="true"></span>
+  </nav>
+
+  <div class="controls" role="toolbar" aria-label="Settings">
+    <div class="ctrl"><span class="ctrl-label" id="t-mode"></span>
+      <div class="seg" id="seg-mode">
+        <button type="button" id="mode-practice" data-v="practice"></button>
+        <button type="button" id="mode-test" data-v="test" class="testbtn"></button>
+      </div></div>
+    <div class="ctrl"><span class="ctrl-label" id="t-level"></span>
+      <div class="seg" id="seg-level">
+        <button type="button" id="level-1" data-v="1">1</button>
+        <button type="button" id="level-2" data-v="2">2</button>
+        <button type="button" id="level-3" data-v="3">3</button>
+        <button type="button" id="level-mix" data-v="mix"></button>
+      </div></div>
+    <div class="ctrl"><span class="ctrl-label" id="t-count"></span>
+      <div class="seg" id="seg-count">
+        <button type="button" id="count-1" data-v="1">1</button>
+        <button type="button" id="count-2" data-v="2">2</button>
+        <button type="button" id="count-3" data-v="3">3</button>
+      </div></div>
+    <div class="ctrl"><span class="ctrl-label" id="t-style"></span>
+      <div class="seg" id="seg-style">
+        <button type="button" id="style-story" data-v="story"></button>
+        <button type="button" id="style-numbers" data-v="numbers"></button>
+      </div></div>
+    <div class="ctrl"><span class="ctrl-label" id="t-org"></span>
+      <div class="seg" id="seg-org">
+        <button type="button" id="org-elodea" data-v="elodea"></button>
+        <button type="button" id="org-kelp" data-v="kelp"></button>
+        <button type="button" id="org-phyto" data-v="phyto"></button>
+      </div></div>
+    <div class="ctrl"><span class="ctrl-label" id="t-lang"></span>
+      <div class="seg" id="seg-lang">
+        <button type="button" id="lang-en" data-v="en" lang="en">English</button>
+        <button type="button" id="lang-es" data-v="es" lang="es">Español</button>
+        <button type="button" id="lang-vi" data-v="vi" lang="vi">Tiếng Việt</button>
+      </div></div>
+    <button type="button" class="btn push" id="new-set"></button>
+  </div>
+
+  <main>
+    <!-- ===== Light chamber explorer ===== -->
+    <section class="panel" id="panel-lab" aria-labelledby="t-labtitle">
+      <h2 id="t-labtitle"></h2>
+      <p class="panel-sub" id="t-labsub"></p>
+      <div class="lab-grid">
+        <div class="scene-wrap">
+          <canvas id="scene" role="img"></canvas>
+          <div class="status" id="lab-status" aria-live="polite"></div>
+          <div class="selfcount" id="selfcount" hidden>
+            <p id="t-howmany"></p>
+            <div class="field"><label for="self-in" id="t-yourcount"></label>
+              <input id="self-in" type="text" inputmode="numeric" autocomplete="off"></div>
+            <button type="button" class="btn" id="self-ok"></button>
+          </div>
+        </div>
+        <div class="lab-ctrls">
+          <div class="slider-row">
+            <div class="top"><label for="in-dist" id="t-dist"></label><span class="val" id="v-dist"></span></div>
+            <input type="range" id="in-dist" min="10" max="60" step="5">
+            <span class="sub" id="v-light"></span>
+          </div>
+          <div class="ctrl"><span class="ctrl-label" id="t-color"></span>
+            <div class="seg" id="seg-color">
+              <button type="button" id="col-white" data-v="white"></button>
+              <button type="button" id="col-red" data-v="red"></button>
+              <button type="button" id="col-blue" data-v="blue"></button>
+              <button type="button" id="col-green" data-v="green"></button>
+              <button type="button" id="col-off" data-v="off"></button>
+            </div></div>
+          <div class="ctrl"><span class="ctrl-label" id="t-soda"></span>
+            <div class="seg" id="seg-soda">
+              <button type="button" id="soda-0" data-v="0">0</button>
+              <button type="button" id="soda-25" data-v="0.25">0.25</button>
+              <button type="button" id="soda-50" data-v="0.5">0.5</button>
+              <button type="button" id="soda-75" data-v="0.75">0.75</button>
+              <button type="button" id="soda-100" data-v="1">1.0</button>
+            </div>
+            <span class="sub small-note" id="t-sodaunit" style="margin:0"></span></div>
+          <div class="slider-row">
+            <div class="top"><label for="in-temp" id="t-temp"></label><span class="val" id="v-temp"></span></div>
+            <input type="range" id="in-temp" min="0" max="40" step="5">
+          </div>
+          <div class="ctrl"><span class="ctrl-label" id="t-speed"></span>
+            <div class="seg" id="seg-speed">
+              <button type="button" id="spd-slow" data-v="slow"></button>
+              <button type="button" id="spd-normal" data-v="normal"></button>
+              <button type="button" id="spd-fast" data-v="fast"></button>
+            </div></div>
+          <label class="check-row" id="row-self"><input type="checkbox" id="in-self"><span id="t-countself"></span></label>
+          <button type="button" class="btn" id="run"></button>
+        </div>
+      </div>
+      <div class="data-grid">
+        <div>
+          <h2 style="margin:0 0 6px;font-size:1rem" id="t-data"></h2>
+          <div class="table-scroll"><table class="data" id="data-table"></table></div>
+          <p class="small-note" id="data-note"></p>
+          <button type="button" class="btn ghost" id="clear" style="margin-top:8px"></button>
+        </div>
+        <div class="graph-box">
+          <div class="ctrl"><span class="ctrl-label" id="t-graphx"></span>
+            <div class="seg" id="seg-gx">
+              <button type="button" id="gx-light" data-v="light"></button>
+              <button type="button" id="gx-soda" data-v="soda"></button>
+              <button type="button" id="gx-temp" data-v="temp"></button>
+            </div></div>
+          <div id="graph"></div>
+          <p class="small-note" id="t-fair"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Equation builder ===== -->
+    <section class="panel" id="panel-eq" aria-labelledby="t-eqtitle" hidden>
+      <h2 id="t-eqtitle"></h2>
+      <p class="eq-word" id="t-wordeq"></p>
+      <div class="eq-big" id="eq-big" aria-live="polite"></div>
+      <p class="panel-sub" id="t-eqtip" style="margin:0"></p>
+      <div class="mol-row" id="mol-row"></div>
+      <table class="tally" id="tally"></table>
+      <div class="eq-status" id="eq-status" aria-live="polite"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn ghost" id="eq-reset"></button>
+        <button type="button" class="btn ghost" id="eq-show"></button>
+      </div>
+      <p class="small-note" id="t-model" style="margin:0"></p>
+    </section>
+
+    <div id="problems" style="display:flex;flex-direction:column;gap:14px" aria-live="polite"></div>
+  </main>
+
+  <aside class="side">
+    <section class="tool" aria-labelledby="t-help">
+      <h2 id="t-help"></h2>
+      <div id="help-body"></div>
+    </section>
+    <section class="tool" aria-labelledby="t-calc">
+      <h2 id="t-calc"></h2>
+      <div class="calc-display" aria-live="polite">
+        <div class="calc-expr" id="calc-expr"></div>
+        <div class="calc-val" id="calc-val">0</div>
+      </div>
+      <div class="keys" id="calc-keys"></div>
+      <p class="calc-tip" id="t-usetip"></p>
+    </section>
+    <footer id="foot"></footer>
+  </aside>
+</div>
+
+<script>
+/* =====================================================================
+   ALL ON-SCREEN TEXT, in 3 languages.
+   {x} = a value filled in by the code.  NOTE for teacher: Spanish and
+   Vietnamese were machine-written; please have a native speaker review.
+   ===================================================================== */
+const T = {
+  en: {
+    tagline: "Plants and algae use light to turn carbon dioxide and water into sugar and oxygen. Test it in the light chamber, then practice the numbers.",
+    secLab: "Light chamber", secEq: "Equation", soon: "Coming next: Light & depth · Light vs. dark bottle",
+    mode: "Mode", practice: "Practice", test: "Test", level: "Level", mix: "Mix", count: "Problems",
+    style: "Problem style", story: "Story", numbers: "Numbers only", org: "Organism", lang: "Language",
+    newSet: "New problems", newTest: "New test",
+    orgBtn: { elodea: "Elodea", kelp: "Giant kelp", phyto: "Diatoms" },
+    orgS: { elodea: "an Elodea sprig", kelp: "a giant kelp blade", phyto: "a flask of diatoms (phytoplankton)" },
+    // ---- Light chamber ----
+    labTitle: "Light chamber",
+    labSub: { bubble: "Change the conditions, then run a trial. Count the oxygen (O₂) bubbles that {o} gives off.",
+              meter: "Change the conditions, then run a trial. Diatoms are too small to make bubbles you can count, so an oxygen sensor measures how much O₂ goes into the water." },
+    dist: "Lamp distance", lightReach: "{p}% of full light reaches it",
+    color: "Light color", white: "White", red: "Red", blue: "Blue", green: "Green", off: "Off (dark)",
+    soda: "Baking soda (adds CO₂)", sodaUnit: "grams per 100 mL of water",
+    temp: "Water temperature", speed: "Trial speed", slow: "Slow", normal: "Normal", fast: "Fast",
+    countSelf: "I'll count the bubbles myself",
+    runB: "Run 1-minute trial", runP: "Run 1-hour trial", running: "Running…",
+    clockB: "{s} of 60 seconds", clockP: "{s} of 60 minutes",
+    counter: "Bubbles: {n}", meter: "O₂ rise: {n} mg/L", hidden: "(counting is up to you)",
+    howMany: "Trial done. How many bubbles did you count?", yourCount: "My count", record: "Record",
+    youCounted: "You counted {a}. The real count was {n}. The table uses {n}.", exact: "Exactly right! {n} bubbles.",
+    added: "Trial {n} added to the table.", needNum: "Type a number first.",
+    data: "Data table", trial: "Trial", cDist: "Lamp (cm)", cLight: "Light (%)", cColor: "Color", cSoda: "Baking soda (g)",
+    cTemp: "Temp (°C)", cRateB: "O₂ bubbles per minute", cRateP: "O₂ rise (mg/L per hour)",
+    empty: "No trials yet. Run a trial to add a row.", exampleNote: "Gray rows are examples. Clear the table to start your own data.",
+    clear: "Clear table", remove: "Remove trial {n}",
+    graphX: "Graph by", gLight: "Light (%)", gSoda: "Baking soda (g)", gTemp: "Temperature (°C)",
+    fair: "Fair test: change only one thing at a time, so you know what caused the change.",
+    sceneAlt: "Lamp {d} cm from {o}, {c} light, {s} g baking soda, {t} °C.",
+    // ---- Equation ----
+    eqTitle: "Balance the equation",
+    wordEq: "carbon dioxide + water → (light energy) → glucose (sugar) + oxygen",
+    lightEnergy: "light", eqTip: "Use + and − to change how many of each molecule. Make the atoms on both sides match.",
+    reactant: "Goes in", product: "Comes out", atomsH: "Atom", leftH: "Left side (in)", rightH: "Right side (out)",
+    balanced: "Balanced! Every atom that goes in comes out. Ratio: {r}",
+    notBal: "Not balanced yet. {E}: {l} on the left, {r} on the right.",
+    reset: "Reset to 1", showBal: "Show balanced",
+    model: "Simplified models: atoms are shown so you can count them, not in their exact real positions.",
+    mol: { CO2: "carbon dioxide", H2O: "water", GLU: "glucose", O2: "oxygen" },
+    el: { C: "carbon", H: "hydrogen", O: "oxygen" },
+    // ---- Problems ----
+    problem: "Problem", lvl: "Level {n}", read: "Read aloud", answer: "Your answer", check: "Check",
+    correct: "Correct!", wrong: "Not quite. Try again.", needChoice: "Choose an answer first.",
+    explTitle: "How to solve it", answerIs: "Answer:",
+    testIntro: "Test: 3 problems (level 1, 2 and 3). Get all 3 right on the first try to pass. Key ideas and the explorer are hidden.",
+    win: "All 3 right on the first try. You passed!",
+    lose: "Test finished: {n} of 3 right on the first try. Start a new test to try again.",
+    done: "All done. Nice work!", progress: "{n} of {t} solved",
+    u: { bubbles: "bubbles", rateB: "bubbles/min", mgL: "mg/L", rateP: "mg/L per hour", min: "min", h: "hours", times: "times", atoms: "atoms", molecules: "molecules" },
+    whoBio: "Your lab group", whoMar: "A marine biologist",
+    amtB: "{a} O₂ bubbles", amtP: "{a} mg/L of O₂", rateB: "{r} bubbles per minute", rateP: "{r} mg/L of O₂ per hour",
+    timeB: "{t} minutes", timeP: "{t} hours",
+    pTable: "{who} tested {org}. They moved the lamp to different distances and measured the O₂. What was the rate with the lamp at {d} cm?",
+    pTableN: "Use the table. What is the rate at {d} cm?",
+    pCount: "A lamp shines on {org} for 1 minute. Each circle is one O₂ bubble it gave off. What is the rate in bubbles per minute?",
+    pCountN: "Count the bubbles. Each circle = 1 bubble in 1 minute.",
+    pRate: "{org} made {A} in {T}. What was the rate?", pRateN: "Amount: {A}. Time: {T}. Find the rate.",
+    pAmt: "{org} makes {R}. How much O₂ will it make in {T}?", pAmtN: "Rate: {R}. Time: {T}. Find the amount.",
+    pTime: "{org} makes {R}. How long will it take to make {A}?", pTimeN: "Amount: {A}. Rate: {R}. Find the time.",
+    pTimes: "With the lamp at {d1} cm, {org} made {R1}. With the lamp at {d2} cm, it made {R2}. How many times faster was it with the lamp closer?",
+    pTimesN: "Rate A: {R1}. Rate B: {R2}. How many times bigger is A than B?",
+    pLimA: "{who} tested {org}. Each trial, they moved the lamp closer. Nothing else changed. Look at the last trials. Which factor is limiting the rate?",
+    pLimB: "{who} tested {org}. Each trial, they added more baking soda (CO₂). Nothing else changed. Which factor is limiting the rate?",
+    pLimNA: "Only the lamp distance changed. Which factor is limiting the rate in the last trials?",
+    pLimNB: "Only the baking soda (CO₂) changed. Which factor is limiting the rate?",
+    chLight: "Light", chCO2: "Carbon dioxide (CO₂)", chTemp: "Temperature",
+    pAtoms: "In photosynthesis, {org} uses or makes these molecules. Look at the model: {n} × {f}. How many {E} atoms are there in all?",
+    pAtomsN: "{n} × {f}. How many {E} atoms in all?",
+    pCoef: "{org} is doing photosynthesis. Fill in the missing number so the equation is balanced.",
+    pCoefN: "Find the missing number.",
+    pSide: "Count all the {E} atoms on the {side} of this equation.", pSideN: "How many {E} atoms on the {side}?",
+    sideL: "left side (what goes in)", sideR: "right side (what comes out)",
+    pRatio: "{org} used up {n} {f} molecules in photosynthesis. How many {f2} molecules did it {verb}?",
+    pRatioP: "{org} made {n} {f} molecules in photosynthesis. How many {f2} molecules did it {verb}?",
+    pRatioN: "{n} {f} → how many {f2}?", vUse: "use", vMake: "make",
+    // hints (practice, first miss)
+    hTable: "Find {d} cm in the lamp column first, then read across.", hCount: "Count by 5s down each row, then add the extras.",
+    hRate: "rate = amount ÷ time", hAmt: "amount = rate × time", hTime: "time = amount ÷ rate",
+    hTimes: "Divide the bigger rate by the smaller rate.",
+    hLim: "When adding more of something stops helping, that thing is not the limit. Which factor is still low?",
+    hAtoms: "Count the atoms in one molecule, then multiply.", hCoef: "Balanced photosynthesis is 6 : 6 : 1 : 6.",
+    hSide: "For each molecule: big number × small number. Then add.", hRatio: "Use the 6 : 6 : 1 : 6 ratio.",
+    // explanations
+    eTable: "Find the row where the lamp is at {d} cm. Read across to the rate column.",
+    eCount: "Count by 5s: {rows} full rows of 5 = {g5}. Then {rest} more.",
+    eRate: "rate = amount ÷ time", eAmt: "amount = rate × time", eTime: "time = amount ÷ rate",
+    eTimes: "Divide the bigger rate by the smaller rate.", eTimes2: "Lamp closer → more light → faster photosynthesis.",
+    eLimA: "Moving the lamp closer gave more light, but the rate stopped going up at {r}. More light no longer helps, so light is not the limit. The plant ran short of CO₂. Adding baking soda would raise the rate.",
+    eLimB: "Adding CO₂ did not raise the rate {much}. The lamp is far away, so only {p}% of the light reaches it. Light is the limiting factor. Moving the lamp closer would raise the rate.",
+    muchB: "after the first scoop", muchFlat: "at all",
+    eLimSea: "Seawater already holds a lot of dissolved carbon, so extra baking soda helps marine algae less.",
+    eAtoms: "One {f} has {c} {E} atoms.", eCoef: "The balanced pattern is 6 : 6 : 1 : 6. Here every number is × {k}.",
+    eSide: "For each molecule on the {side}, multiply the big number by the number of {E} atoms in one molecule. Then add.",
+    eRatio: "In the balanced equation, {f} : {f2} is {c1} : {c2}.",
+    eSets: "{n} ÷ {c1} = {k} sets of the equation.",
+    // help card
+    help: "Key ideas", helpOff: "Key ideas are hidden during a test.",
+    helpLab: [
+      ["f", "rate = amount ÷ time"], ["f", "amount = rate × time"], ["f", "time = amount ÷ rate"],
+      ["t", "Light, CO₂ and temperature all matter. The one in shortest supply is the <b>limiting factor</b>."],
+      ["t", "Lamp 2× closer → about 4× more light."],
+      ["t", "Green light is used least by green plants. Brown algae (kelp, diatoms) use more blue-green light."],
+      ["t", "Each organism has a best temperature. Kelp likes cool water."],
+    ],
+    helpEq: [
+      ["f", "6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂"],
+      ["t", "<b>Big number</b> in front = how many molecules. A 1 is usually not written."],
+      ["t", "<b>Small number</b> (subscript) = how many atoms of that kind in ONE molecule."],
+      ["f", "atoms = big number × small number"], ["t", "Balanced ratio: 6 : 6 : 1 : 6"],
+    ],
+    calc: "Calculator", use: "Use result", useTip: "“Use result” puts the number in the answer box you clicked last.",
+    noVoice: "This device has no reading voice for this language.",
+    foot: "The model follows real patterns (rates rise then level off; limiting factors; inverse-square light; best temperatures), but its numbers are simplified for class, not real lab measurements. Spanish and Vietnamese should be checked by a native speaker.",
+    say: [["C₆H₁₂O₆", "glucose"], ["CO₂", "carbon dioxide"], ["H₂O", "water"], ["O₂", "oxygen"], ["mg/L", "milligrams per liter"], ["°C", "degrees Celsius"], ["→", "makes"], ["×", "times"], ["÷", "divided by"]],
+    speechLang: "en-US",
+  },
+
+  es: {
+    tagline: "Las plantas y las algas usan la luz para convertir el dióxido de carbono y el agua en azúcar y oxígeno. Pruébalo en la cámara de luz y luego practica con los números.",
+    secLab: "Cámara de luz", secEq: "Ecuación", soon: "Próximamente: Luz y profundidad · Botella clara vs. oscura",
+    mode: "Modo", practice: "Práctica", test: "Examen", level: "Nivel", mix: "Mezcla", count: "Problemas",
+    style: "Tipo de problema", story: "Historia", numbers: "Solo números", org: "Organismo", lang: "Idioma",
+    newSet: "Nuevos problemas", newTest: "Nuevo examen",
+    orgBtn: { elodea: "Elodea", kelp: "Kelp gigante", phyto: "Diatomeas" },
+    orgS: { elodea: "una ramita de Elodea", kelp: "una hoja de kelp gigante", phyto: "un matraz con diatomeas (fitoplancton)" },
+    labTitle: "Cámara de luz",
+    labSub: { bubble: "Cambia las condiciones y haz una prueba. Cuenta las burbujas de oxígeno (O₂) que suelta {o}.",
+              meter: "Cambia las condiciones y haz una prueba. Las diatomeas son muy pequeñas para hacer burbujas que se puedan contar, así que un sensor mide cuánto O₂ entra al agua." },
+    dist: "Distancia de la lámpara", lightReach: "Le llega el {p}% de la luz",
+    color: "Color de la luz", white: "Blanca", red: "Roja", blue: "Azul", green: "Verde", off: "Apagada",
+    soda: "Bicarbonato (agrega CO₂)", sodaUnit: "gramos por 100 mL de agua",
+    temp: "Temperatura del agua", speed: "Velocidad de la prueba", slow: "Lenta", normal: "Normal", fast: "Rápida",
+    countSelf: "Yo voy a contar las burbujas",
+    runB: "Prueba de 1 minuto", runP: "Prueba de 1 hora", running: "En marcha…",
+    clockB: "{s} de 60 segundos", clockP: "{s} de 60 minutos",
+    counter: "Burbujas: {n}", meter: "Aumento de O₂: {n} mg/L", hidden: "(tú cuentas)",
+    howMany: "Prueba terminada. ¿Cuántas burbujas contaste?", yourCount: "Mi conteo", record: "Anotar",
+    youCounted: "Contaste {a}. El conteo real fue {n}. La tabla usa {n}.", exact: "¡Exacto! {n} burbujas.",
+    added: "Prueba {n} agregada a la tabla.", needNum: "Primero escribe un número.",
+    data: "Tabla de datos", trial: "Prueba", cDist: "Lámpara (cm)", cLight: "Luz (%)", cColor: "Color", cSoda: "Bicarbonato (g)",
+    cTemp: "Temp. (°C)", cRateB: "Burbujas de O₂ por minuto", cRateP: "Aumento de O₂ (mg/L por hora)",
+    empty: "Todavía no hay pruebas. Haz una prueba para agregar una fila.", exampleNote: "Las filas grises son ejemplos. Borra la tabla para empezar tus propios datos.",
+    clear: "Borrar tabla", remove: "Quitar prueba {n}",
+    graphX: "Graficar por", gLight: "Luz (%)", gSoda: "Bicarbonato (g)", gTemp: "Temperatura (°C)",
+    fair: "Prueba justa: cambia solo una cosa a la vez, así sabes qué causó el cambio.",
+    sceneAlt: "Lámpara a {d} cm de {o}, luz {c}, {s} g de bicarbonato, {t} °C.",
+    eqTitle: "Balancea la ecuación",
+    wordEq: "dióxido de carbono + agua → (energía de la luz) → glucosa (azúcar) + oxígeno",
+    lightEnergy: "luz", eqTip: "Usa + y − para cambiar cuántas moléculas hay de cada una. Haz que los átomos de los dos lados sean iguales.",
+    reactant: "Entra", product: "Sale", atomsH: "Átomo", leftH: "Lado izquierdo (entra)", rightH: "Lado derecho (sale)",
+    balanced: "¡Balanceada! Todos los átomos que entran también salen. Proporción: {r}",
+    notBal: "Todavía no está balanceada. {E}: {l} a la izquierda, {r} a la derecha.",
+    reset: "Volver a 1", showBal: "Mostrar balanceada",
+    model: "Modelos simplificados: los átomos se muestran para contarlos, no en su posición real exacta.",
+    mol: { CO2: "dióxido de carbono", H2O: "agua", GLU: "glucosa", O2: "oxígeno" },
+    el: { C: "carbono", H: "hidrógeno", O: "oxígeno" },
+    problem: "Problema", lvl: "Nivel {n}", read: "Leer en voz alta", answer: "Tu respuesta", check: "Revisar",
+    correct: "¡Correcto!", wrong: "Casi. Inténtalo otra vez.", needChoice: "Primero elige una respuesta.",
+    explTitle: "Cómo resolverlo", answerIs: "Respuesta:",
+    testIntro: "Examen: 3 problemas (nivel 1, 2 y 3). Resuelve los 3 bien al primer intento para aprobar. Las ideas clave y el simulador están ocultos.",
+    win: "¡Los 3 correctos al primer intento! ¡Aprobaste!",
+    lose: "Examen terminado: {n} de 3 correctos al primer intento. Empieza un nuevo examen para intentarlo otra vez.",
+    done: "¡Terminaste! Buen trabajo.", progress: "{n} de {t} resueltos",
+    u: { bubbles: "burbujas", rateB: "burbujas/min", mgL: "mg/L", rateP: "mg/L por hora", min: "min", h: "horas", times: "veces", atoms: "átomos", molecules: "moléculas" },
+    whoBio: "Tu grupo de laboratorio", whoMar: "Una bióloga marina",
+    amtB: "{a} burbujas de O₂", amtP: "{a} mg/L de O₂", rateB: "{r} burbujas por minuto", rateP: "{r} mg/L de O₂ por hora",
+    timeB: "{t} minutos", timeP: "{t} horas",
+    pTable: "{who} probó {org}. Pusieron la lámpara a diferentes distancias y midieron el O₂. ¿Cuál fue la tasa con la lámpara a {d} cm?",
+    pTableN: "Usa la tabla. ¿Cuál es la tasa a {d} cm?",
+    pCount: "Una lámpara ilumina {org} durante 1 minuto. Cada círculo es una burbuja de O₂ que soltó. ¿Cuál es la tasa en burbujas por minuto?",
+    pCountN: "Cuenta las burbujas. Cada círculo = 1 burbuja en 1 minuto.",
+    pRate: "{org} produjo {A} en {T}. ¿Cuál fue la tasa?", pRateN: "Cantidad: {A}. Tiempo: {T}. Encuentra la tasa.",
+    pAmt: "{org} produce {R}. ¿Cuánto O₂ producirá en {T}?", pAmtN: "Tasa: {R}. Tiempo: {T}. Encuentra la cantidad.",
+    pTime: "{org} produce {R}. ¿Cuánto tiempo tardará en producir {A}?", pTimeN: "Cantidad: {A}. Tasa: {R}. Encuentra el tiempo.",
+    pTimes: "Con la lámpara a {d1} cm, {org} produjo {R1}. Con la lámpara a {d2} cm, produjo {R2}. ¿Cuántas veces más rápido fue con la lámpara más cerca?",
+    pTimesN: "Tasa A: {R1}. Tasa B: {R2}. ¿Cuántas veces más grande es A que B?",
+    pLimA: "{who} probó {org}. En cada prueba acercaron la lámpara. Nada más cambió. Mira las últimas pruebas. ¿Qué factor limita la tasa?",
+    pLimB: "{who} probó {org}. En cada prueba agregaron más bicarbonato (CO₂). Nada más cambió. ¿Qué factor limita la tasa?",
+    pLimNA: "Solo cambió la distancia de la lámpara. ¿Qué factor limita la tasa en las últimas pruebas?",
+    pLimNB: "Solo cambió el bicarbonato (CO₂). ¿Qué factor limita la tasa?",
+    chLight: "Luz", chCO2: "Dióxido de carbono (CO₂)", chTemp: "Temperatura",
+    pAtoms: "En la fotosíntesis, {org} usa o produce estas moléculas. Mira el modelo: {n} × {f}. ¿Cuántos átomos de {E} hay en total?",
+    pAtomsN: "{n} × {f}. ¿Cuántos átomos de {E} en total?",
+    pCoef: "{org} hace fotosíntesis. Escribe el número que falta para que la ecuación esté balanceada.",
+    pCoefN: "Encuentra el número que falta.",
+    pSide: "Cuenta todos los átomos de {E} en el {side} de esta ecuación.", pSideN: "¿Cuántos átomos de {E} hay en el {side}?",
+    sideL: "lado izquierdo (lo que entra)", sideR: "lado derecho (lo que sale)",
+    pRatio: "{org} usó {n} moléculas de {f} en la fotosíntesis. ¿Cuántas moléculas de {f2} {verb}?",
+    pRatioP: "{org} produjo {n} moléculas de {f} en la fotosíntesis. ¿Cuántas moléculas de {f2} {verb}?",
+    pRatioN: "{n} {f} → ¿cuántas {f2}?", vUse: "usó", vMake: "produjo",
+    hTable: "Primero busca {d} cm en la columna de la lámpara y luego lee hacia la derecha.", hCount: "Cuenta de 5 en 5 por cada fila y luego suma las que sobran.",
+    hRate: "tasa = cantidad ÷ tiempo", hAmt: "cantidad = tasa × tiempo", hTime: "tiempo = cantidad ÷ tasa",
+    hTimes: "Divide la tasa más grande entre la más pequeña.",
+    hLim: "Si agregar más de algo ya no ayuda, eso no es lo que limita. ¿Qué factor sigue bajo?",
+    hAtoms: "Cuenta los átomos de una molécula y luego multiplica.", hCoef: "La fotosíntesis balanceada es 6 : 6 : 1 : 6.",
+    hSide: "Para cada molécula: número grande × número pequeño. Luego suma.", hRatio: "Usa la proporción 6 : 6 : 1 : 6.",
+    eTable: "Busca la fila donde la lámpara está a {d} cm. Lee hacia la columna de la tasa.",
+    eCount: "Cuenta de 5 en 5: {rows} filas completas de 5 = {g5}. Luego {rest} más.",
+    eRate: "tasa = cantidad ÷ tiempo", eAmt: "cantidad = tasa × tiempo", eTime: "tiempo = cantidad ÷ tasa",
+    eTimes: "Divide la tasa más grande entre la más pequeña.", eTimes2: "Lámpara más cerca → más luz → fotosíntesis más rápida.",
+    eLimA: "Acercar la lámpara dio más luz, pero la tasa dejó de subir en {r}. Más luz ya no ayuda, así que la luz no es el límite. A la planta le faltó CO₂. Agregar bicarbonato subiría la tasa.",
+    eLimB: "Agregar CO₂ no subió la tasa {much}. La lámpara está lejos, así que solo llega el {p}% de la luz. La luz es el factor limitante. Acercar la lámpara subiría la tasa.",
+    muchB: "después de la primera cucharada", muchFlat: "nada",
+    eLimSea: "El agua de mar ya tiene mucho carbono disuelto, así que el bicarbonato extra ayuda menos a las algas marinas.",
+    eAtoms: "Una molécula de {f} tiene {c} átomos de {E}.", eCoef: "El patrón balanceado es 6 : 6 : 1 : 6. Aquí todos los números están × {k}.",
+    eSide: "Para cada molécula del {side}, multiplica el número grande por los átomos de {E} en una molécula. Luego suma.",
+    eRatio: "En la ecuación balanceada, {f} : {f2} es {c1} : {c2}.",
+    eSets: "{n} ÷ {c1} = {k} grupos de la ecuación.",
+    help: "Ideas clave", helpOff: "Las ideas clave están ocultas durante el examen.",
+    helpLab: [
+      ["f", "tasa = cantidad ÷ tiempo"], ["f", "cantidad = tasa × tiempo"], ["f", "tiempo = cantidad ÷ tasa"],
+      ["t", "La luz, el CO₂ y la temperatura importan. El que está más escaso es el <b>factor limitante</b>."],
+      ["t", "Lámpara 2 veces más cerca → cerca de 4 veces más luz."],
+      ["t", "Las plantas verdes usan poco la luz verde. Las algas pardas (kelp, diatomeas) usan más la luz azul verdosa."],
+      ["t", "Cada organismo tiene una temperatura ideal. Al kelp le gusta el agua fría."],
+    ],
+    helpEq: [
+      ["f", "6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂"],
+      ["t", "<b>Número grande</b> adelante = cuántas moléculas. El 1 normalmente no se escribe."],
+      ["t", "<b>Número pequeño</b> (subíndice) = cuántos átomos de ese tipo hay en UNA molécula."],
+      ["f", "átomos = número grande × número pequeño"], ["t", "Proporción balanceada: 6 : 6 : 1 : 6"],
+    ],
+    calc: "Calculadora", use: "Usar resultado", useTip: "“Usar resultado” pone el número en la última casilla de respuesta que tocaste.",
+    noVoice: "Este dispositivo no tiene voz de lectura para este idioma.",
+    foot: "El modelo sigue patrones reales (la tasa sube y luego se nivela; factores limitantes; la luz disminuye con el cuadrado de la distancia; temperaturas ideales), pero sus números están simplificados para la clase y no son medidas reales. Un hablante nativo debe revisar el español y el vietnamita.",
+    say: [["C₆H₁₂O₆", "glucosa"], ["CO₂", "dióxido de carbono"], ["H₂O", "agua"], ["O₂", "oxígeno"], ["mg/L", "miligramos por litro"], ["°C", "grados Celsius"], ["→", "produce"], ["×", "por"], ["÷", "entre"]],
+    speechLang: "es-US",
+  },
+
+  vi: {
+    tagline: "Thực vật và tảo dùng ánh sáng để biến khí cacbonic và nước thành đường và khí oxi. Hãy thử trong buồng chiếu sáng, rồi luyện tập với các con số.",
+    secLab: "Buồng chiếu sáng", secEq: "Phương trình", soon: "Sắp có: Ánh sáng & độ sâu · Chai sáng và chai tối",
+    mode: "Chế độ", practice: "Luyện tập", test: "Kiểm tra", level: "Mức", mix: "Trộn", count: "Số bài",
+    style: "Kiểu bài", story: "Câu chuyện", numbers: "Chỉ có số", org: "Sinh vật", lang: "Ngôn ngữ",
+    newSet: "Bài mới", newTest: "Bài kiểm tra mới",
+    orgBtn: { elodea: "Rong Elodea", kelp: "Tảo bẹ khổng lồ", phyto: "Tảo cát" },
+    orgS: { elodea: "một cành rong Elodea", kelp: "một lá tảo bẹ khổng lồ", phyto: "một bình tảo cát (thực vật phù du)" },
+    labTitle: "Buồng chiếu sáng",
+    labSub: { bubble: "Thay đổi điều kiện, rồi chạy một lần thử. Đếm các bọt khí oxi (O₂) mà {o} thải ra.",
+              meter: "Thay đổi điều kiện, rồi chạy một lần thử. Tảo cát quá nhỏ để tạo bọt khí đếm được, nên một cảm biến đo lượng O₂ đi vào nước." },
+    dist: "Khoảng cách đèn", lightReach: "Nhận được {p}% ánh sáng",
+    color: "Màu ánh sáng", white: "Trắng", red: "Đỏ", blue: "Xanh dương", green: "Xanh lá", off: "Tắt (tối)",
+    soda: "Muối nở (thêm CO₂)", sodaUnit: "gam trong 100 mL nước",
+    temp: "Nhiệt độ nước", speed: "Tốc độ thử", slow: "Chậm", normal: "Vừa", fast: "Nhanh",
+    countSelf: "Em sẽ tự đếm bọt khí",
+    runB: "Chạy thử 1 phút", runP: "Chạy thử 1 giờ", running: "Đang chạy…",
+    clockB: "{s}/60 giây", clockP: "{s}/60 phút",
+    counter: "Bọt khí: {n}", meter: "O₂ tăng: {n} mg/L", hidden: "(em tự đếm)",
+    howMany: "Xong lần thử. Em đếm được bao nhiêu bọt khí?", yourCount: "Số em đếm", record: "Ghi lại",
+    youCounted: "Em đếm được {a}. Số thật là {n}. Bảng dùng số {n}.", exact: "Chính xác! {n} bọt khí.",
+    added: "Đã thêm lần thử {n} vào bảng.", needNum: "Hãy nhập một số trước.",
+    data: "Bảng dữ liệu", trial: "Lần", cDist: "Đèn (cm)", cLight: "Ánh sáng (%)", cColor: "Màu", cSoda: "Muối nở (g)",
+    cTemp: "Nhiệt độ (°C)", cRateB: "Bọt O₂ mỗi phút", cRateP: "O₂ tăng (mg/L mỗi giờ)",
+    empty: "Chưa có lần thử nào. Hãy chạy thử để thêm một dòng.", exampleNote: "Các dòng màu xám là ví dụ. Xóa bảng để bắt đầu dữ liệu của em.",
+    clear: "Xóa bảng", remove: "Xóa lần thử {n}",
+    graphX: "Vẽ theo", gLight: "Ánh sáng (%)", gSoda: "Muối nở (g)", gTemp: "Nhiệt độ (°C)",
+    fair: "Thí nghiệm công bằng: mỗi lần chỉ thay đổi một thứ, để biết điều gì gây ra sự thay đổi.",
+    sceneAlt: "Đèn cách {o} {d} cm, ánh sáng {c}, {s} g muối nở, {t} °C.",
+    eqTitle: "Cân bằng phương trình",
+    wordEq: "khí cacbonic + nước → (năng lượng ánh sáng) → glucozơ (đường) + khí oxi",
+    lightEnergy: "ánh sáng", eqTip: "Dùng + và − để thay đổi số phân tử của mỗi chất. Làm cho số nguyên tử ở hai bên bằng nhau.",
+    reactant: "Đi vào", product: "Đi ra", atomsH: "Nguyên tử", leftH: "Bên trái (vào)", rightH: "Bên phải (ra)",
+    balanced: "Đã cân bằng! Mọi nguyên tử đi vào đều đi ra. Tỉ lệ: {r}",
+    notBal: "Chưa cân bằng. {E}: {l} ở bên trái, {r} ở bên phải.",
+    reset: "Về lại 1", showBal: "Xem cân bằng",
+    model: "Mô hình đơn giản: các nguyên tử được vẽ để dễ đếm, không đúng vị trí thật.",
+    mol: { CO2: "khí cacbonic", H2O: "nước", GLU: "glucozơ", O2: "khí oxi" },
+    el: { C: "cacbon", H: "hiđro", O: "oxi" },
+    problem: "Bài", lvl: "Mức {n}", read: "Đọc to", answer: "Đáp án", check: "Chấm bài",
+    correct: "Đúng rồi!", wrong: "Chưa đúng. Hãy thử lại.", needChoice: "Hãy chọn một đáp án trước.",
+    explTitle: "Cách giải", answerIs: "Đáp án:",
+    testIntro: "Kiểm tra: 3 bài (mức 1, 2 và 3). Làm đúng cả 3 ngay lần đầu để đạt. Ý chính và phần mô phỏng bị ẩn.",
+    win: "Đúng cả 3 ngay lần đầu. Em đã đạt!",
+    lose: "Hết bài kiểm tra: đúng {n}/3 ngay lần đầu. Hãy làm bài kiểm tra mới để thử lại.",
+    done: "Xong rồi. Làm tốt lắm!", progress: "Đã giải {n}/{t}",
+    u: { bubbles: "bọt khí", rateB: "bọt/phút", mgL: "mg/L", rateP: "mg/L mỗi giờ", min: "phút", h: "giờ", times: "lần", atoms: "nguyên tử", molecules: "phân tử" },
+    whoBio: "Nhóm thí nghiệm của em", whoMar: "Một nhà sinh vật học biển",
+    amtB: "{a} bọt khí O₂", amtP: "{a} mg/L O₂", rateB: "{r} bọt khí mỗi phút", rateP: "{r} mg/L O₂ mỗi giờ",
+    timeB: "{t} phút", timeP: "{t} giờ",
+    pTable: "{who} thử nghiệm với {org}. Họ đặt đèn ở các khoảng cách khác nhau và đo O₂. Tốc độ là bao nhiêu khi đèn cách {d} cm?",
+    pTableN: "Dùng bảng. Tốc độ ở {d} cm là bao nhiêu?",
+    pCount: "Một ngọn đèn chiếu vào {org} trong 1 phút. Mỗi hình tròn là một bọt khí O₂ được thải ra. Tốc độ là bao nhiêu bọt khí mỗi phút?",
+    pCountN: "Đếm các bọt khí. Mỗi hình tròn = 1 bọt khí trong 1 phút.",
+    pRate: "{org} tạo ra {A} trong {T}. Tốc độ là bao nhiêu?", pRateN: "Lượng: {A}. Thời gian: {T}. Tìm tốc độ.",
+    pAmt: "{org} tạo ra {R}. Trong {T} sẽ tạo ra bao nhiêu O₂?", pAmtN: "Tốc độ: {R}. Thời gian: {T}. Tìm lượng.",
+    pTime: "{org} tạo ra {R}. Cần bao lâu để tạo ra {A}?", pTimeN: "Lượng: {A}. Tốc độ: {R}. Tìm thời gian.",
+    pTimes: "Khi đèn cách {d1} cm, {org} tạo ra {R1}. Khi đèn cách {d2} cm, nó tạo ra {R2}. Khi đèn gần hơn thì nhanh hơn bao nhiêu lần?",
+    pTimesN: "Tốc độ A: {R1}. Tốc độ B: {R2}. A lớn hơn B bao nhiêu lần?",
+    pLimA: "{who} thử nghiệm với {org}. Mỗi lần thử, họ đưa đèn lại gần hơn. Không có gì khác thay đổi. Hãy nhìn các lần thử cuối. Yếu tố nào đang giới hạn tốc độ?",
+    pLimB: "{who} thử nghiệm với {org}. Mỗi lần thử, họ thêm muối nở (CO₂). Không có gì khác thay đổi. Yếu tố nào đang giới hạn tốc độ?",
+    pLimNA: "Chỉ có khoảng cách đèn thay đổi. Yếu tố nào giới hạn tốc độ ở các lần thử cuối?",
+    pLimNB: "Chỉ có muối nở (CO₂) thay đổi. Yếu tố nào giới hạn tốc độ?",
+    chLight: "Ánh sáng", chCO2: "Khí cacbonic (CO₂)", chTemp: "Nhiệt độ",
+    pAtoms: "Trong quang hợp, {org} dùng hoặc tạo ra các phân tử này. Nhìn mô hình: {n} × {f}. Tổng cộng có bao nhiêu nguyên tử {E}?",
+    pAtomsN: "{n} × {f}. Tổng cộng bao nhiêu nguyên tử {E}?",
+    pCoef: "{org} đang quang hợp. Điền số còn thiếu để phương trình cân bằng.",
+    pCoefN: "Tìm số còn thiếu.",
+    pSide: "Đếm tất cả nguyên tử {E} ở {side} của phương trình này.", pSideN: "Có bao nhiêu nguyên tử {E} ở {side}?",
+    sideL: "bên trái (chất đi vào)", sideR: "bên phải (chất đi ra)",
+    pRatio: "{org} đã dùng {n} phân tử {f} khi quang hợp. Nó {verb} bao nhiêu phân tử {f2}?",
+    pRatioP: "{org} đã tạo ra {n} phân tử {f} khi quang hợp. Nó {verb} bao nhiêu phân tử {f2}?",
+    pRatioN: "{n} {f} → bao nhiêu {f2}?", vUse: "đã dùng", vMake: "đã tạo ra",
+    hTable: "Tìm {d} cm trong cột đèn trước, rồi đọc sang ngang.", hCount: "Đếm theo 5 ở mỗi hàng, rồi cộng thêm phần lẻ.",
+    hRate: "tốc độ = lượng ÷ thời gian", hAmt: "lượng = tốc độ × thời gian", hTime: "thời gian = lượng ÷ tốc độ",
+    hTimes: "Chia tốc độ lớn hơn cho tốc độ nhỏ hơn.",
+    hLim: "Nếu thêm một thứ mà không giúp nữa, thì thứ đó không phải giới hạn. Yếu tố nào vẫn còn thấp?",
+    hAtoms: "Đếm nguyên tử trong một phân tử, rồi nhân lên.", hCoef: "Quang hợp cân bằng là 6 : 6 : 1 : 6.",
+    hSide: "Với mỗi phân tử: số lớn × số nhỏ. Rồi cộng lại.", hRatio: "Dùng tỉ lệ 6 : 6 : 1 : 6.",
+    eTable: "Tìm dòng có đèn cách {d} cm. Đọc sang cột tốc độ.",
+    eCount: "Đếm theo 5: {rows} hàng đủ 5 = {g5}. Rồi thêm {rest}.",
+    eRate: "tốc độ = lượng ÷ thời gian", eAmt: "lượng = tốc độ × thời gian", eTime: "thời gian = lượng ÷ tốc độ",
+    eTimes: "Chia tốc độ lớn hơn cho tốc độ nhỏ hơn.", eTimes2: "Đèn gần hơn → nhiều ánh sáng hơn → quang hợp nhanh hơn.",
+    eLimA: "Đưa đèn lại gần cho thêm ánh sáng, nhưng tốc độ ngừng tăng ở {r}. Thêm ánh sáng không giúp nữa, nên ánh sáng không phải giới hạn. Cây bị thiếu CO₂. Thêm muối nở sẽ làm tăng tốc độ.",
+    eLimB: "Thêm CO₂ không làm tăng tốc độ {much}. Đèn ở xa nên chỉ có {p}% ánh sáng chiếu tới. Ánh sáng là yếu tố giới hạn. Đưa đèn lại gần sẽ làm tăng tốc độ.",
+    muchB: "sau muỗng đầu tiên", muchFlat: "chút nào",
+    eLimSea: "Nước biển đã có rất nhiều cacbon hòa tan, nên thêm muối nở ít giúp tảo biển hơn.",
+    eAtoms: "Một phân tử {f} có {c} nguyên tử {E}.", eCoef: "Mẫu cân bằng là 6 : 6 : 1 : 6. Ở đây mọi số đều × {k}.",
+    eSide: "Với mỗi phân tử ở {side}, nhân số lớn với số nguyên tử {E} trong một phân tử. Rồi cộng lại.",
+    eRatio: "Trong phương trình cân bằng, {f} : {f2} là {c1} : {c2}.",
+    eSets: "{n} ÷ {c1} = {k} lần phương trình.",
+    help: "Ý chính", helpOff: "Ý chính bị ẩn khi kiểm tra.",
+    helpLab: [
+      ["f", "tốc độ = lượng ÷ thời gian"], ["f", "lượng = tốc độ × thời gian"], ["f", "thời gian = lượng ÷ tốc độ"],
+      ["t", "Ánh sáng, CO₂ và nhiệt độ đều quan trọng. Thứ thiếu nhất là <b>yếu tố giới hạn</b>."],
+      ["t", "Đèn gần hơn 2 lần → ánh sáng nhiều hơn khoảng 4 lần."],
+      ["t", "Cây xanh dùng ít ánh sáng xanh lá nhất. Tảo nâu (tảo bẹ, tảo cát) dùng nhiều ánh sáng xanh lục lam hơn."],
+      ["t", "Mỗi sinh vật có một nhiệt độ tốt nhất. Tảo bẹ thích nước mát."],
+    ],
+    helpEq: [
+      ["f", "6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂"],
+      ["t", "<b>Số lớn</b> phía trước = số phân tử. Số 1 thường không viết."],
+      ["t", "<b>Số nhỏ</b> (chỉ số dưới) = số nguyên tử loại đó trong MỘT phân tử."],
+      ["f", "nguyên tử = số lớn × số nhỏ"], ["t", "Tỉ lệ cân bằng: 6 : 6 : 1 : 6"],
+    ],
+    calc: "Máy tính", use: "Dùng kết quả", useTip: "“Dùng kết quả” đưa số vào ô đáp án em bấm gần nhất.",
+    noVoice: "Thiết bị này không có giọng đọc cho ngôn ngữ này.",
+    foot: "Mô hình theo các quy luật thật (tốc độ tăng rồi chững lại; yếu tố giới hạn; ánh sáng giảm theo bình phương khoảng cách; nhiệt độ tốt nhất), nhưng các con số đã được đơn giản hóa cho lớp học, không phải số đo thật. Người bản xứ nên kiểm tra phần tiếng Tây Ban Nha và tiếng Việt.",
+    say: [["C₆H₁₂O₆", "glucozơ"], ["CO₂", "khí cacbonic"], ["H₂O", "nước"], ["O₂", "khí oxi"], ["mg/L", "mi-li-gam trên lít"], ["°C", "độ C"], ["→", "tạo ra"], ["×", "nhân"], ["÷", "chia"]],
+    speechLang: "vi-VN",
+  },
+};
+
+/* =====================================================================
+   PHOTOSYNTHESIS LAB  (Phase 1: Light chamber + Equation)
+   Sections: "lab" (light chamber sim + rate problems) and "eq" (equation
+   builder + atom/ratio problems). Each has Practice and Test.
+   Test works like Density Detective: 3 problems (one per level), the
+   explanation shows right away on a miss, confetti only if all 3 are
+   right on the first try.
+   ===================================================================== */
+
+// ---------- Photosynthesis model (simplified for class) ----------
+// rate = Pmax × temperature factor × min(light factor, CO2 factor)
+//  * min(...) = Blackman's (1905) limiting-factor idea: the scarcest input sets the rate.
+//  * light factor saturates: I / (I + 20), I = % of full light. Light falls with
+//    distance by the inverse-square law: I = 100 × (10 / d)²  (d = lamp distance, cm).
+//  * color factor: how well each organism uses that color (simplified action spectra).
+//    Green plants use green light least; brown algae (kelp, diatoms) have the pigment
+//    fucoxanthin, which also absorbs blue-green light, so green hurts them less.
+//  * CO2 factor saturates: C / (C + 0.25), C = background carbon + baking soda (g/100 mL).
+//    Seawater already holds lots of dissolved inorganic carbon (mostly bicarbonate), so
+//    its background is much higher than pond water's.
+//  * temperature: bell curve around a best temperature, dropping faster above it.
+//    Elodea ~25 °C; giant kelp prefers cool water (~15 °C) and is stressed above ~20 °C
+//    (marine heatwave research); diatoms ~20 °C. These are approximate classroom values.
+const ORGS = {
+  elodea: { pmax: 30,  topt: 25, base: 0.05, kind: "bubble", scale: 1,  marine: false,
+            col: { white: 1, red: 0.9,  blue: 0.8,  green: 0.45, off: 0 } },
+  kelp:   { pmax: 24,  topt: 15, base: 0.4,  kind: "bubble", scale: 1,  marine: true,
+            col: { white: 1, red: 0.8,  blue: 0.9,  green: 0.7,  off: 0 } },
+  phyto:  { pmax: 2.4, topt: 20, base: 0.4,  kind: "meter",  scale: 10, marine: true,   // output in mg/L O2 per hour, stored in tenths
+            col: { white: 1, red: 0.75, blue: 0.95, green: 0.65, off: 0 } },
+};
+const K_LIGHT = 20, K_CO2 = 0.25;
+const lightPct = (d) => 100 * Math.pow(10 / d, 2);
+function tempFactor(T, topt) { const w = T <= topt ? 12 : 7; return Math.exp(-Math.pow((T - topt) / w, 2)); }
+/** Returns the O2 rate as a whole number in "units": bubbles/min, or TENTHS of mg/L per hour for diatoms. */
+function modelRate(orgKey, c) {
+  const o = ORGS[orgKey];
+  if (c.color === "off") return 0;
+  const I = lightPct(c.d);
+  const fL = (I / (I + K_LIGHT)) * o.col[c.color];
+  const C = o.base + c.soda;
+  const fC = C / (C + K_CO2);
+  return Math.round(o.pmax * tempFactor(c.temp, o.topt) * Math.min(fL, fC) * o.scale);
+}
+
+// ---------- Molecules ----------
+const MOLS = {
+  CO2: { f: "CO₂", atoms: { C: 1, O: 2 } },
+  H2O: { f: "H₂O", atoms: { H: 2, O: 1 } },
+  GLU: { f: "C₆H₁₂O₆", atoms: { C: 6, H: 12, O: 6 } },
+  O2:  { f: "O₂", atoms: { O: 2 } },
+};
+const ORDER = ["CO2", "H2O", "GLU", "O2"];          // first two = reactants, last two = products
+const BAL = { CO2: 6, H2O: 6, GLU: 1, O2: 6 };
+const isReactant = (k) => k === "CO2" || k === "H2O";
+
+// ---------- State ----------
+const state = {
+  sec: "lab", mode: "practice", level: "1", count: 2, style: "story", org: "elodea", lang: "en",
+  problems: [], lastInput: 0,
+  lab: { d: 20, color: "white", soda: 0.5, temp: 25, speed: "normal", self: false, gx: "light" },
+  rows: { elodea: null, kelp: null, phyto: null },   // data table per organism (null = not started → examples)
+  eq: { CO2: 1, H2O: 1, GLU: 1, O2: 1 },
+  prep: null, prepName: "", prepPeriod: "",          // TEST PREP round (see prep.js)
+};
+try {
+  const s = JSON.parse(localStorage.getItem("ps-prefs") || "{}");
+  if (T[s.lang]) state.lang = s.lang;
+  if (["story", "numbers"].includes(s.style)) state.style = s.style;
+  if (ORGS[s.org]) state.org = s.org;
+  if (["1", "2", "3", "mix"].includes(s.level)) state.level = s.level;
+  if ([1, 2, 3].includes(s.count)) state.count = s.count;
+} catch (e) { /* storage blocked: defaults */ }
+function savePrefs() {
+  try { localStorage.setItem("ps-prefs", JSON.stringify({ lang: state.lang, style: state.style, org: state.org, level: state.level, count: state.count })); } catch (e) {}
+}
+
+// ---------- Helpers ----------
+const $ = (id) => document.getElementById(id);
+const tx = () => T[state.lang];
+const randInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Format a whole-number value stored at a given scale (10 → tenths). */
+const fmt = (v, scale = 1) => (scale === 1 ? String(v) : (v % scale === 0 ? String(v / scale) : (v / scale).toFixed(1)));
+const G = (s) => `<span class="given">${s}</span>`;
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* =====================================================================
+   PROBLEM GENERATORS
+   Each problem stores only numbers/keys; the text is built at render time
+   so switching language or style re-words it instantly.
+   ===================================================================== */
+const KINDS = {
+  lab: { 1: ["labTable", "labCount"], 2: ["labRate"], 3: ["labTimes", "labLimit"] },
+  eq:  { 1: ["eqAtoms"], 2: ["eqCoef", "eqSide"], 3: ["eqRatio"] },
+};
+
+function genProblem(sec, level, forceKind) {
+  const org = state.org, o = ORGS[org];
+  let kinds = KINDS[sec][level];
+  if (o.kind === "meter") kinds = kinds.filter((k) => k !== "labCount");  // diatoms don't make countable bubbles
+  let kind = forceKind || pick(kinds);
+  if (kind === "labCount" && o.kind === "meter") kind = "labTable";   // diatoms: no bubbles to count
+  const p = { sec, level, kind, org, story: randInt(0, 1), input: "", choice: "", tries: 0, firstTry: null, solved: false, fb: null, showExpl: false, flash: null, scale: 1 };
+
+  if (kind === "labTable") {
+    const ds = shuffle([60, 50, 40, 30, 20, 15, 10]).slice(0, 4).sort((a, b) => b - a);
+    const cond = { color: "white", soda: o.marine ? 0 : 0.5, temp: o.topt };
+    p.rows = ds.map((d) => ({ d, r: modelRate(org, { ...cond, d }) }));
+    const row = pick(p.rows);
+    p.d = row.d; p.answer = row.r; p.scale = o.scale; p.unit = o.kind === "bubble" ? "rateB" : "rateP";
+  }
+  if (kind === "labCount") {
+    p.n = randInt(8, 25); p.answer = p.n; p.unit = "rateB";
+  }
+  if (kind === "labRate") {
+    p.find = pick(["rate", "amount", "time"]);
+    if (o.kind === "bubble") { p.r = randInt(3, 25); p.t = randInt(2, 6); }
+    else { p.r = randInt(3, 24); p.t = randInt(2, 5); p.scale = 10; }   // r in tenths of mg/L per hour
+    p.a = p.r * p.t;
+    p.answer = p.find === "rate" ? p.r : p.find === "amount" ? p.a : p.t;
+    p.unit = p.find === "rate" ? (o.kind === "bubble" ? "rateB" : "rateP") : p.find === "amount" ? (o.kind === "bubble" ? "bubbles" : "mgL") : (o.kind === "bubble" ? "min" : "h");
+    p.ansScale = p.find === "time" ? 1 : p.scale;   // time answers are whole numbers
+  }
+  if (kind === "labTimes") {
+    let a, k, b, max = o.kind === "bubble" ? 30 : 24;
+    do { a = o.kind === "bubble" ? randInt(2, 8) : randInt(3, 8); k = randInt(2, 4); b = a * k; } while (b > max);
+    p.far = a; p.near = b; p.k = k; p.scale = o.scale;
+    p.d1 = pick([10, 15, 20]); p.d2 = pick([30, 40, 50]);
+    p.answer = k; p.unit = "times"; p.ansScale = 1;
+  }
+  if (kind === "labLimit") {
+    // Scenario A (vary light at low CO2) → CO2 limits. Scenario B (vary CO2 with a far lamp) → light limits.
+    // Marine organisms only get B (seawater is carbon-rich, so A would overstate CO2 limits for algae).
+    p.scen = o.marine ? "B" : pick(["A", "B"]);
+    if (p.scen === "A") {
+      const cond = { color: "white", soda: 0.25, temp: o.topt };
+      p.rows = [50, 30, 20, 15, 10].map((d) => ({ d, soda: 0.25, r: modelRate(org, { ...cond, d }) }));
+      p.answer = "co2";
+    } else {
+      const cond = { color: "white", d: 40, temp: o.topt };
+      p.rows = [0, 0.25, 0.5, 0.75, 1].map((s) => ({ d: 40, soda: s, r: modelRate(org, { ...cond, soda: s }) }));
+      p.answer = "light"; p.pct = Math.round(lightPct(40));
+    }
+    p.scale = o.scale; p.choices = shuffle(["light", "co2", "temp"]);
+  }
+  if (kind === "eqAtoms") {
+    p.m = pick(ORDER);
+    p.n = p.m === "GLU" ? randInt(1, 2) : randInt(1, 3);
+    p.E = pick(Object.keys(MOLS[p.m].atoms));
+    p.answer = p.n * MOLS[p.m].atoms[p.E]; p.unit = "atoms";
+  }
+  if (kind === "eqCoef") {
+    p.k = randInt(1, 4); p.blank = pick(ORDER);
+    p.answer = p.k * BAL[p.blank]; p.unit = "molecules";
+  }
+  if (kind === "eqSide") {
+    p.k = randInt(1, 2); p.side = pick(["L", "R"]); p.E = pick(["C", "H", "O"]);
+    p.answer = ORDER.filter((m) => (p.side === "L") === isReactant(m))
+      .reduce((s, m) => s + p.k * BAL[m] * (MOLS[m].atoms[p.E] || 0), 0);
+    p.unit = "atoms";
+  }
+  if (kind === "eqRatio") {
+    const [A, B] = shuffle(ORDER).slice(0, 2);
+    p.A = A; p.B = B; p.k = randInt(2, 6);
+    p.n = p.k * BAL[A]; p.answer = p.k * BAL[B]; p.unit = "molecules";
+  }
+  p.type = kind === "labLimit" ? "choice" : "num";
+  if (p.ansScale === undefined) p.ansScale = p.scale;
+  return p;
+}
+
+function newSet() {
+  let levels;
+  if (state.mode === "test") levels = ["1", "2", "3"];
+  else if (state.level === "mix") levels = Array.from({ length: state.count }, () => String(randInt(1, 3)));
+  else levels = Array(state.count).fill(state.level);
+  state.problems = levels.map((l) => genProblem(state.sec, l));
+  state.lastInput = 0;
+  renderProblems();
+}
+
+/* =====================================================================
+   PROBLEM TEXT, PICTURES, HINTS, EXPLANATIONS
+   ===================================================================== */
+function amtTxt(p, v) { const t = tx(); return ORGS[p.org].kind === "bubble" ? fill(t.amtB, { a: fmt(v, 1) }) : fill(t.amtP, { a: fmt(v, 10) }); }
+function rateTxt(p, v) { const t = tx(); return ORGS[p.org].kind === "bubble" ? fill(t.rateB, { r: fmt(v, 1) }) : fill(t.rateP, { r: fmt(v, 10) }); }
+function timeTxt(p, v) { const t = tx(); return ORGS[p.org].kind === "bubble" ? fill(t.timeB, { t: v }) : fill(t.timeP, { t: v }); }
+const who = (p) => (ORGS[p.org].marine ? tx().whoMar : tx().whoBio);
+const orgName = (p) => tx().orgS[p.org];
+
+function rateHeader(p) { const t = tx(); return ORGS[p.org].kind === "bubble" ? t.cRateB : t.cRateP; }
+
+/** Small data table used inside problems */
+function miniTable(p, withSoda) {
+  const t = tx();
+  let h = `<table class="data"><thead><tr><th>${t.cDist}</th>${withSoda ? `<th>${t.cSoda}</th>` : ""}<th>${rateHeader(p)}</th></tr></thead><tbody>`;
+  p.rows.forEach((r) => { h += `<tr><td class="num">${r.d}</td>${withSoda ? `<td class="num">${r.soda}</td>` : ""}<td class="res">${fmt(r.r, p.scale)}</td></tr>`; });
+  return h + `</tbody></table>`;
+}
+
+/** Picture of collected bubbles: rows of 5 so students can count by 5s */
+function bubblePic(n) {
+  const rows = Math.ceil(n / 5), W = 5 * 34 + 20, H = rows * 34 + 20;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${n} bubbles"><rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="12" fill="var(--teal-bg)" stroke="var(--line)" stroke-width="2"/>`;
+  for (let i = 0; i < n; i++) {
+    const cx = 27 + (i % 5) * 34, cy = 27 + Math.floor(i / 5) * 34;
+    s += `<circle cx="${cx}" cy="${cy}" r="12" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/><circle cx="${cx - 4}" cy="${cy - 4}" r="3" fill="var(--accent)" opacity="0.5"/>`;
+  }
+  return `<div class="bubble-pic">${s}</svg></div>`;
+}
+
+/** Molecule model as SVG (simplified, countable layout). */
+const MOL_LAYOUT = (() => {
+  const L = {
+    CO2: { atoms: [["O", 0, 0], ["C", 1, 0], ["O", 2, 0]], bonds: [[0, 1], [1, 2]] },
+    H2O: { atoms: [["O", 1, 0], ["H", 0.25, 0.7], ["H", 1.75, 0.7]], bonds: [[0, 1], [0, 2]] },
+    O2:  { atoms: [["O", 0, 0], ["O", 1, 0]], bonds: [[0, 1]] },
+    GLU: { atoms: [], bonds: [] },
+  };
+  // Glucose as a carbon chain: each C has an O–H above it and an H below (6 C, 6 O, 12 H).
+  for (let i = 0; i < 6; i++) {
+    const c = L.GLU.atoms.push(["C", i, 0]) - 1;
+    const o = L.GLU.atoms.push(["O", i, -0.95]) - 1;
+    const h1 = L.GLU.atoms.push(["H", i, -1.7]) - 1;
+    const h2 = L.GLU.atoms.push(["H", i, 0.8]) - 1;
+    L.GLU.bonds.push([c, o], [o, h1], [c, h2]);
+    if (i > 0) L.GLU.bonds.push([c - 4, c]);
+  }
+  return L;
+})();
+function molSVG(key, label) {
+  const lay = MOL_LAYOUT[key], U = 34, R = { C: 12, O: 12, H: 8.5 };
+  const xs = lay.atoms.map((a) => a[1]), ys = lay.atoms.map((a) => a[2]);
+  const minX = Math.min(...xs), minY = Math.min(...ys), maxX = Math.max(...xs), maxY = Math.max(...ys);
+  const pad = 16, W = (maxX - minX) * U + pad * 2, H = (maxY - minY) * U + pad * 2;
+  const P = (a) => [(a[1] - minX) * U + pad, (a[2] - minY) * U + pad];
+  let s = `<svg class="${key === "GLU" ? "glu" : ""}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="${esc(label || MOLS[key].f)}">`;
+  lay.bonds.forEach(([i, j]) => { const [x1, y1] = P(lay.atoms[i]), [x2, y2] = P(lay.atoms[j]); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--muted)" stroke-width="3"/>`; });
+  lay.atoms.forEach((a) => {
+    const [x, y] = P(a), el = a[0];
+    const fillC = el === "C" ? "var(--atomC)" : el === "O" ? "var(--atomO)" : "var(--atomH)";
+    const ink = el === "C" ? "var(--atomC-ink)" : el === "O" ? "#ffffff" : "var(--atomH-ink)";
+    s += `<circle cx="${x}" cy="${y}" r="${R[el]}" fill="${fillC}" stroke="var(--ink)" stroke-width="1.2"/>`;
+    s += `<text x="${x}" y="${y + (el === "H" ? 3.5 : 4.5)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="${el === "H" ? 10 : 13}" fill="${ink}">${el}</text>`;
+  });
+  return s + `</svg>`;
+}
+
+/** Equation line with coefficients × k; one coefficient may be a blank. */
+function eqLine(k, blank) {
+  const parts = ORDER.map((m) => {
+    const c = m === blank ? `<span class="blank">?</span>` : `<span style="color:var(--accent)">${BAL[m] * k}</span>`;
+    return `<span>${c} ${MOLS[m].f}</span>`;
+  });
+  return `<div class="eqline">${parts[0]}<span>+</span>${parts[1]}<span>→</span>${parts[2]}<span>+</span>${parts[3]}</div>`;
+}
+
+/** Returns { text, extra } for a problem in the current language/style. */
+function problemView(p) {
+  const t = tx(), story = state.style === "story", O = cap(orgName(p));
+  const v = { who: who(p), org: orgName(p) };
+  switch (p.kind) {
+    case "labTable": return { text: story ? fill(t.pTable, { ...v, d: G(p.d) }) : fill(t.pTableN, { d: G(p.d) }), extra: miniTable(p, false) };
+    case "labCount": return { text: story ? fill(t.pCount, v) : t.pCountN, extra: bubblePic(p.n) };
+    case "labRate": {
+      const A = G(amtTxt(p, p.a)), R = G(rateTxt(p, p.r)), Tm = G(timeTxt(p, p.t));
+      if (p.find === "rate") return { text: story ? fill(t.pRate, { org: O, A, T: Tm }) : fill(t.pRateN, { A, T: Tm }) };
+      if (p.find === "amount") return { text: story ? fill(t.pAmt, { org: O, R, T: Tm }) : fill(t.pAmtN, { R, T: Tm }) };
+      return { text: story ? fill(t.pTime, { org: O, R, A }) : fill(t.pTimeN, { A, R }) };
+    }
+    case "labTimes": {
+      const R1 = G(rateTxt(p, p.near)), R2 = G(rateTxt(p, p.far));
+      return { text: story ? fill(t.pTimes, { org: orgName(p), d1: G(p.d1), d2: G(p.d2), R1, R2 }) : fill(t.pTimesN, { R1, R2 }) };
+    }
+    case "labLimit": {
+      const txt = story ? fill(p.scen === "A" ? t.pLimA : t.pLimB, v) : (p.scen === "A" ? t.pLimNA : t.pLimNB);
+      return { text: txt, extra: miniTable(p, true) };
+    }
+    case "eqAtoms": {
+      const f = MOLS[p.m].f, E = t.el[p.E];
+      const pics = Array.from({ length: p.n }, () => molSVG(p.m)).join("");
+      return { text: story ? fill(t.pAtoms, { org: orgName(p), n: G(p.n), f: G(f), E: `<b>${E}</b>` }) : fill(t.pAtomsN, { n: G(p.n), f: G(f), E: `<b>${E}</b>` }), extra: `<div class="mols-pic">${pics}</div>` };
+    }
+    case "eqCoef": return { text: story ? fill(t.pCoef, { org: O }) : t.pCoefN, extra: eqLine(p.k, p.blank) };
+    case "eqSide": {
+      const sd = p.side === "L" ? t.sideL : t.sideR;
+      return { text: fill(story ? t.pSide : t.pSideN, { E: `<b>${t.el[p.E]}</b>`, side: `<b>${sd}</b>` }), extra: eqLine(p.k, null) };
+    }
+    case "eqRatio": {
+      const f = G(MOLS[p.A].f), f2 = G(MOLS[p.B].f), verb = isReactant(p.B) ? t.vUse : t.vMake;
+      if (!story) return { text: fill(t.pRatioN, { n: G(p.n), f, f2 }) };
+      return { text: fill(isReactant(p.A) ? t.pRatio : t.pRatioP, { org: O, n: G(p.n), f, f2, verb }) };
+    }
+  }
+}
+
+function hintText(p) {
+  const t = tx();
+  return {
+    labTable: fill(t.hTable, { d: p.d }), labCount: t.hCount,
+    labRate: p.find === "rate" ? t.hRate : p.find === "amount" ? t.hAmt : t.hTime,
+    labTimes: t.hTimes, labLimit: t.hLim, eqAtoms: t.hAtoms, eqCoef: t.hCoef, eqSide: t.hSide, eqRatio: t.hRatio,
+  }[p.kind];
+}
+
+function choiceLabel(c) { const t = tx(); return { light: t.chLight, co2: t.chCO2, temp: t.chTemp }[c]; }
+function answerText(p) {
+  const t = tx();
+  if (p.type === "choice") return choiceLabel(p.answer);
+  return `${fmt(p.answer, p.ansScale)} ${t.u[p.unit]}`;
+}
+
+function explanationHTML(p) {
+  const t = tx(), W = (s) => `<span class="work">${s}</span>`;
+  let body = "";
+  switch (p.kind) {
+    case "labTable": body = `<p>${fill(t.eTable, { d: p.d })}</p>`; break;
+    case "labCount": {
+      const rows = Math.floor(p.n / 5), rest = p.n % 5;
+      body = `<p>${fill(t.eCount, { rows, g5: rows * 5, rest })}</p>${W(`${rows * 5} + ${rest} = ${p.n}`)}`; break;
+    }
+    case "labRate": {
+      const s = p.scale, a = fmt(p.a, s), r = fmt(p.r, s);
+      if (p.find === "rate") body = `<p>${t.eRate}</p>${W(`${a} ÷ ${p.t} = ${r}`)}`;
+      if (p.find === "amount") body = `<p>${t.eAmt}</p>${W(`${r} × ${p.t} = ${a}`)}`;
+      if (p.find === "time") body = `<p>${t.eTime}</p>${W(`${a} ÷ ${r} = ${p.t}`)}`;
+      break;
+    }
+    case "labTimes": body = `<p>${t.eTimes}</p>${W(`${fmt(p.near, p.scale)} ÷ ${fmt(p.far, p.scale)} = ${p.k}`)}<p class="note">${t.eTimes2}</p>`; break;
+    case "labLimit": {
+      if (p.scen === "A") body = `<p>${fill(t.eLimA, { r: fmt(p.rows[p.rows.length - 1].r, p.scale) })}</p>`;
+      else {
+        const flat = p.rows[0].r === p.rows[p.rows.length - 1].r;
+        body = `<p>${fill(t.eLimB, { p: p.pct, much: flat ? t.muchFlat : t.muchB })}</p>`;
+        if (ORGS[p.org].marine) body += `<p class="note">${t.eLimSea}</p>`;
+      }
+      break;
+    }
+    case "eqAtoms": {
+      const c = MOLS[p.m].atoms[p.E];
+      body = `<p>${fill(t.eAtoms, { f: MOLS[p.m].f, c, E: t.el[p.E] })}</p>${W(`${p.n} × ${c} = ${p.answer}`)}`; break;
+    }
+    case "eqCoef": body = `<p>${fill(t.eCoef, { k: p.k })}</p>${W(`${BAL[p.blank]} × ${p.k} = ${p.answer}`)}`; break;
+    case "eqSide": {
+      const ms = ORDER.filter((m) => (p.side === "L") === isReactant(m));
+      const parts = ms.map((m) => `${BAL[m] * p.k} ${MOLS[m].f}: ${BAL[m] * p.k} × ${MOLS[m].atoms[p.E] || 0} = ${BAL[m] * p.k * (MOLS[m].atoms[p.E] || 0)}`);
+      const sum = ms.map((m) => BAL[m] * p.k * (MOLS[m].atoms[p.E] || 0)).join(" + ");
+      body = `<p>${fill(t.eSide, { side: p.side === "L" ? t.sideL : t.sideR, E: t.el[p.E] })}</p>${parts.map(W).join("<br>")}<br>${W(`${sum} = ${p.answer}`)}`;
+      break;
+    }
+    case "eqRatio": {
+      const c1 = BAL[p.A], c2 = BAL[p.B];
+      body = `<p>${fill(t.eRatio, { f: MOLS[p.A].f, f2: MOLS[p.B].f, c1, c2 })}</p>`;
+      body += c1 === 1 ? W(`${p.n} × ${c2} = ${p.answer}`) : `<p>${fill(t.eSets, { n: p.n, c1, k: p.k })}</p>${W(`${p.k} × ${c2} = ${p.answer}`)}`;
+      break;
+    }
+  }
+  return `<div class="expl"><h4>${t.explTitle}</h4>${body}<p><strong>${t.answerIs} ${esc(answerText(p))}</strong></p></div>`;
+}
+
+/* =====================================================================
+   RENDER PROBLEMS
+   ===================================================================== */
+const SPEAK_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
+
+function renderProblems() {
+  const t = tx(), box = $("problems"), prep = state.prep;
+  if (prep && prep.finished) { renderPrepDone(); return; }          // TEST PREP passed: certificate screen
+  const solved = state.problems.filter((p) => p.solved).length, total = state.problems.length;
+  let h = prep ? prepBanner() : state.mode === "test" ? `<div class="banner test">${t.testIntro}</div>` : "";
+
+  state.problems.forEach((p, i) => {
+    const view = problemView(p), locked = p.solved || p.done;   // p.done = answered in TEST PREP (one try)
+    let answer;
+    if (p.type === "choice") {
+      answer = `<div class="choices" role="radiogroup" aria-label="${t.answer}">${p.choices.map((c) =>
+        `<label class="choice"><input type="radio" name="ch-${i}" value="${c}" data-i="${i}" ${p.choice === c ? "checked" : ""} ${locked ? "disabled" : ""}><span>${choiceLabel(c)}</span></label>`).join("")}</div>`;
+    } else {
+      answer = `<div class="field"><label for="ans-${i}">${t.answer}</label>
+        <input id="ans-${i}" data-i="${i}" type="text" inputmode="decimal" autocomplete="off" value="${esc(p.input)}" ${locked ? "disabled" : ""}></div>
+        <span class="unit-lbl">${t.u[p.unit]}</span>`;
+    }
+    h += `<article class="card ${p.solved ? "solved" : ""} ${p.flash ? "flash-" + p.flash : ""}" id="card-${i}">
+      <div class="card-head"><h3>${prep ? fill(t.prepOf, { n: prep.i + 1, t: PREP_TOTAL }) : `${t.problem} ${i + 1}`}</h3><span class="lvl">${fill(t.lvl, { n: p.level })}</span>
+        ${p.solved ? `<span class="badge">✓ ${t.correct}</span>` : ""}
+        <button type="button" class="speak" data-speak="${i}">${SPEAK_ICON}${t.read}</button></div>
+      <p class="ptext">${view.text}</p>
+      ${view.extra ? `<div class="pextra">${view.extra}</div>` : ""}
+      <div class="answer-row">${answer}<button type="button" class="btn ${prep ? "prepc" : state.mode === "test" ? "test" : ""}" data-check="${i}" ${locked ? "disabled" : ""}>${t.check}</button></div>
+      <p class="feedback ${p.fb ? p.fb.cls : ""}" role="status">${p.fb ? t[p.fb.key] + (p.fb.hint ? `<span class="hint">${esc(hintText(p))}</span>` : "") + (p.fb.note ? `<span class="hint"><b>${esc(t[p.fb.note])}</b></span>` : "") : ""}</p>
+      ${p.showExpl ? explanationHTML(p) : ""}
+      ${prep && p.done && !p.solved ? `<div class="next-row"><button type="button" class="btn big" id="prep-next">${prep.over ? t.prepAgain : t.prepNextQ}</button></div>` : ""}
+    </article>`;
+  });
+
+  if (prep) { /* TEST PREP: no end-of-set banner; the round moves on by itself */ }
+  else if (solved === total && total > 0) {
+    if (state.mode === "test") {
+      const firsts = state.problems.filter((p) => p.firstTry).length;
+      h += firsts === total ? `<div class="banner win">${t.win}</div>` : `<div class="banner lose">${fill(t.lose, { n: firsts })}</div>`;
+      h += `<div><button type="button" class="btn test" id="again">${t.newTest}</button></div>`;
+    } else {
+      h += `<div class="banner win">${t.done}</div><div><button type="button" class="btn" id="again">${t.newSet}</button></div>`;
+    }
+  } else h += `<p class="progress">${fill(t.progress, { n: solved, t: total })}</p>`;
+
+  box.innerHTML = h;
+  state.problems.forEach((p) => (p.flash = null));
+  box.querySelectorAll("input[type=text][data-i]").forEach((el) => {
+    const i = +el.dataset.i;
+    el.addEventListener("input", () => (state.problems[i].input = el.value));
+    el.addEventListener("focus", () => (state.lastInput = i));
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") checkAnswer(i); });
+  });
+  box.querySelectorAll("input[type=radio]").forEach((el) => el.addEventListener("change", () => (state.problems[+el.dataset.i].choice = el.value)));
+  box.querySelectorAll("[data-check]").forEach((b) => b.addEventListener("click", () => checkAnswer(+b.dataset.check)));
+  box.querySelectorAll("[data-speak]").forEach((b) => b.addEventListener("click", () => speak(+b.dataset.speak)));
+  const again = $("again"); if (again) again.addEventListener("click", newSet);
+  const pn = $("prep-next"); if (pn) pn.addEventListener("click", prepNext);
+}
+
+function checkAnswer(i) {
+  const p = state.problems[i];
+  if (p.solved || p.done) return;
+  let right;
+  if (p.type === "choice") {
+    if (!p.choice) { p.fb = { key: "needChoice", cls: "bad" }; return renderProblems(); }
+    right = p.choice === p.answer;
+  } else {
+    const raw = p.input.trim().replace(",", ".");
+    const num = Number(raw);
+    if (raw === "" || !isFinite(num)) { p.fb = { key: "needNum", cls: "bad" }; return rerenderFocus(i); }
+    right = Math.abs(num * p.ansScale - p.answer) < 0.01;   // exact to the shown decimal place (1.50 = 1.5 is fine)
+  }
+  if (state.prep) { prepAnswer(p, right); return; }   // TEST PREP: one try, no hints
+  p.tries++;
+  if (right) {
+    p.solved = true; if (p.firstTry === null) p.firstTry = true;
+    p.fb = { key: "correct", cls: "good" }; p.flash = "good";
+    renderProblems();
+    const all = state.problems.every((q) => q.solved);
+    if (all && state.mode === "test" && state.problems.every((q) => q.firstTry)) confetti();
+    const next = state.problems.findIndex((q) => !q.solved);
+    if (next >= 0) { const el = $(`ans-${next}`); if (el) el.focus({ preventScroll: false }); }
+    return;
+  }
+  if (p.firstTry === null) p.firstTry = false;
+  p.flash = "bad";
+  if (state.mode === "test") { p.fb = { key: "wrong", cls: "bad" }; p.showExpl = true; }            // test: explain right away
+  else if (p.tries === 1) p.fb = { key: "wrong", cls: "bad", hint: true };                            // practice 1st miss: hint
+  else { p.fb = { key: "wrong", cls: "bad" }; p.showExpl = true; }                                    // practice 2nd miss: explain
+  rerenderFocus(i);
+}
+function rerenderFocus(i) { renderProblems(); const el = $(`ans-${i}`); if (el) el.focus({ preventScroll: true }); }
+
+/* =====================================================================
+   READ ALOUD
+   ===================================================================== */
+function toSpeech(html) {
+  const d = document.createElement("div"); d.innerHTML = html;
+  let s = d.textContent.replace(/\s+/g, " ").trim();
+  tx().say.forEach(([a, b]) => { s = s.split(a).join(` ${b} `); });
+  return s.replace(/\?(?=\s|$)/g, "?").replace(/\s+/g, " ");
+}
+function speak(i) {
+  const t = tx(), p = state.problems[i];
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const view = problemView(p);
+  let text = toSpeech(view.text);
+  if (p.kind === "labTable" || p.kind === "labLimit") text += " " + p.rows.map((r) => `${r.d} cm: ${fmt(r.r, p.scale)}`).join(". ");
+  if (p.type === "choice") text += " " + p.choices.map(choiceLabel).join(", ") + ".";
+  const u = new SpeechSynthesisUtterance(toSpeech(text));
+  u.lang = t.speechLang; u.rate = 0.9;
+  const voices = speechSynthesis.getVoices(), pre = t.speechLang.slice(0, 2);
+  const voice = voices.find((v) => v.lang === t.speechLang) || voices.find((v) => v.lang && v.lang.startsWith(pre));
+  if (voice) u.voice = voice;
+  else if (voices.length) { p.fb = { key: "noVoice", cls: "bad" }; renderProblems(); return; }
+  speechSynthesis.speak(u);
+}
+
+/* =====================================================================
+   LIGHT CHAMBER: scene (canvas), trials, data table, graph
+   ===================================================================== */
+const scene = $("scene"), sctx = scene.getContext("2d");
+const SW = 640, SH = 320, PLANT_X = 475, WATER_TOP = 118, FLOOR = 292;
+const lampX = (d) => 382 - (d - 10) * 6.4;
+const LIGHT_RGB = { white: "255,240,190", red: "255,80,70", blue: "80,130,255", green: "60,200,95" };
+const trial = { on: false, t0: 0, dur: 15000, times: [], emitted: 0, n: 0, done: false, pendingSelf: null };
+let bubbles = [], lastFrame = 0, idleAcc = 0;
+// Fixed random spots for diatom cells in the flask and leaf/bubble spots on the kelp blade.
+const DIATOMS = Array.from({ length: 70 }, () => ({ u: Math.random(), v: Math.random() }));
+
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function sizeCanvas() {
+  const dpr = window.devicePixelRatio || 1, w = scene.clientWidth || SW;
+  scene.width = Math.round(w * dpr); scene.height = Math.round((w / 2) * dpr);
+  sctx.setTransform(scene.width / SW, 0, 0, scene.height / SH, 0, 0);
+}
+function currentRate() { return modelRate(state.org, state.lab); }
+
+function drawScene(now) {
+  const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000); lastFrame = now;
+  const L = state.lab, o = ORGS[state.org], ink = cssVar("--ink"), muted = cssVar("--muted");
+  sctx.clearRect(0, 0, SW, SH);
+  sctx.fillStyle = cssVar("--scene"); sctx.fillRect(0, 0, SW, SH);
+  // bench
+  sctx.fillStyle = cssVar("--bench"); sctx.fillRect(0, FLOOR, SW, SH - FLOOR);
+  // ruler from lamp to plant
+  const lx = lampX(L.d);
+  sctx.strokeStyle = ink; sctx.fillStyle = ink; sctx.lineWidth = 1.5;
+  sctx.beginPath(); sctx.moveTo(lx, 306); sctx.lineTo(PLANT_X, 306); sctx.stroke();
+  for (let c = 0; c <= L.d; c += 5) { const x = PLANT_X - c * 6.4; sctx.beginPath(); sctx.moveTo(x, c % 10 ? 302 : 299); sctx.lineTo(x, 306); sctx.stroke(); }
+  sctx.font = "600 13px JetBrains Mono, monospace"; sctx.textAlign = "center";
+  const lbl = `${L.d} cm`; const mx = (lx + PLANT_X) / 2;
+  sctx.fillStyle = cssVar("--scene"); sctx.fillRect(mx - 30, 307, 60, 13);
+  sctx.fillStyle = ink; sctx.fillText(lbl, mx, 318);
+
+  // light beam
+  const I = lightPct(L.d);
+  if (L.color !== "off") {
+    const a = 0.06 + 0.4 * (I / 100);
+    const g = sctx.createLinearGradient(lx, 0, 540, 0);
+    g.addColorStop(0, `rgba(${LIGHT_RGB[L.color]},${Math.min(0.75, a + 0.25)})`);
+    g.addColorStop(1, `rgba(${LIGHT_RGB[L.color]},${a})`);
+    sctx.fillStyle = g; sctx.beginPath();
+    sctx.moveTo(lx + 14, 156); sctx.lineTo(540, 96); sctx.lineTo(540, 290); sctx.lineTo(lx + 14, 186); sctx.closePath(); sctx.fill();
+  }
+  // lamp: base, pole, shade, bulb
+  sctx.fillStyle = muted; sctx.fillRect(lx - 22, FLOOR - 6, 44, 6); sctx.fillRect(lx - 3, 172, 6, FLOOR - 172);
+  sctx.fillStyle = L.color === "off" ? cssVar("--line") : `rgb(${LIGHT_RGB[L.color]})`;
+  sctx.beginPath(); sctx.arc(lx + 6, 171, 14, 0, Math.PI * 2); sctx.fill();
+  sctx.fillStyle = ink; sctx.beginPath(); sctx.moveTo(lx - 16, 148); sctx.lineTo(lx + 4, 152); sctx.lineTo(lx + 4, 190); sctx.lineTo(lx - 16, 194); sctx.closePath(); sctx.fill();
+
+  // container + water + organism
+  const sea = o.marine;
+  const water = sea ? "rgba(30,120,170,0.38)" : "rgba(120,190,230,0.35)";
+  sctx.lineWidth = 2.5; sctx.strokeStyle = ink;
+  if (o.kind === "bubble") {
+    sctx.fillStyle = water; sctx.fillRect(420, WATER_TOP, 110, FLOOR - WATER_TOP);
+    sctx.beginPath(); sctx.moveTo(420, 92); sctx.lineTo(420, FLOOR); sctx.lineTo(530, FLOOR); sctx.lineTo(530, 92); sctx.stroke();
+    // water line
+    sctx.lineWidth = 1; sctx.beginPath(); sctx.moveTo(420, WATER_TOP); sctx.lineTo(530, WATER_TOP); sctx.stroke();
+    if (state.org === "elodea") drawElodea(); else drawKelp();
+  } else drawFlask(water, now);
+
+  // thermometer (outside, right)
+  const tx0 = 588, tTop = 130, tBot = 272, h = (tBot - tTop) * (L.temp / 40);
+  sctx.fillStyle = cssVar("--surface"); sctx.strokeStyle = ink; sctx.lineWidth = 2;
+  roundRect(tx0 - 7, tTop - 6, 14, tBot - tTop + 10, 7); sctx.fill(); sctx.stroke();
+  sctx.fillStyle = "#d8432f"; sctx.fillRect(tx0 - 3, tBot - h, 6, h + 4);
+  sctx.beginPath(); sctx.arc(tx0, tBot + 10, 11, 0, Math.PI * 2); sctx.fill(); sctx.stroke();
+  sctx.fillStyle = ink; sctx.font = "700 14px JetBrains Mono, monospace"; sctx.textAlign = "center";
+  sctx.fillText(`${L.temp} °C`, tx0, tTop - 14);
+
+  // bubbles: idle stream (between trials) shows the rate right away; trial bubbles are scheduled exactly
+  if (o.kind === "bubble") {
+    const r = currentRate();
+    if (!trial.on && !reduceMotion()) {
+      idleAcc += dt * (r / 60) * 3;            // shown 3× sped up so changes are easy to see
+      while (idleAcc >= 1) { idleAcc -= 1; spawnBubble(); }
+    }
+    if (trial.on) {
+      const el = now - trial.t0;
+      while (trial.emitted < trial.n && trial.times[trial.emitted] <= el) { spawnBubble(); trial.emitted++; }
+    }
+    const spd = { slow: 45, normal: 70, fast: 120 }[L.speed];
+    bubbles.forEach((b) => { b.y -= spd * dt * b.v; b.x += Math.sin((now / 300) + b.ph) * 0.15; });
+    bubbles = bubbles.filter((b) => b.y > WATER_TOP + 2);
+    sctx.strokeStyle = sea ? "#d8f3ff" : "#ffffff"; sctx.lineWidth = 1.6; sctx.fillStyle = "rgba(255,255,255,0.35)";
+    bubbles.forEach((b) => { sctx.beginPath(); sctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); sctx.fill(); sctx.stroke(); });
+  }
+  if (trial.on) updateTrial(now);
+  requestAnimationFrame(drawScene);
+}
+function roundRect(x, y, w, h, r) { sctx.beginPath(); sctx.moveTo(x + r, y); sctx.arcTo(x + w, y, x + w, y + h, r); sctx.arcTo(x + w, y + h, x, y + h, r); sctx.arcTo(x, y + h, x, y, r); sctx.arcTo(x, y, x + w, y, r); sctx.closePath(); }
+function spawnBubble() {
+  let x, y;
+  if (state.org === "elodea") { x = PLANT_X + (Math.random() - 0.5) * 4; y = 152; }        // bubbles stream from the cut stem
+  else { const f = Math.random(); x = PLANT_X + Math.sin(f * 9) * 8 + (Math.random() - 0.5) * 10; y = 240 - f * 95; } // from the kelp blade
+  bubbles.push({ x, y, r: 3 + Math.random() * 2.5, v: 0.8 + Math.random() * 0.4, ph: Math.random() * 6 });
+}
+function drawElodea() {
+  const g = "#3f9a3a", dark = "#2c6e29";
+  sctx.strokeStyle = dark; sctx.lineWidth = 4; sctx.beginPath(); sctx.moveTo(PLANT_X, FLOOR - 4);
+  sctx.quadraticCurveTo(PLANT_X - 10, 220, PLANT_X, 152); sctx.stroke();
+  for (let y = 270; y > 160; y -= 13) {
+    const x = PLANT_X + (y > 220 ? -((y - 220) / 70) * 8 : 0) * 0.6;
+    [-1, 1].forEach((s) => {
+      sctx.fillStyle = s > 0 ? g : dark; sctx.save(); sctx.translate(x, y); sctx.rotate(s * 0.9 - 0.2 * s);
+      sctx.beginPath(); sctx.ellipse(s * 9, 0, 11, 3.6, 0, 0, Math.PI * 2); sctx.fill(); sctx.restore();
+    });
+  }
+  // cut end
+  sctx.fillStyle = "#c9e7a8"; sctx.beginPath(); sctx.ellipse(PLANT_X, 152, 4, 2, 0, 0, Math.PI * 2); sctx.fill();
+}
+function drawKelp() {
+  const brown = "#8a6a28", dark = "#5e4718";
+  sctx.strokeStyle = dark; sctx.lineWidth = 4; sctx.beginPath(); sctx.moveTo(PLANT_X, FLOOR - 2); sctx.lineTo(PLANT_X, 252); sctx.stroke();
+  sctx.fillStyle = "#a88a3c"; sctx.beginPath(); sctx.arc(PLANT_X, 246, 8, 0, Math.PI * 2); sctx.fill();   // gas bladder (pneumatocyst)
+  sctx.fillStyle = brown; sctx.beginPath(); sctx.moveTo(PLANT_X - 3, 238);
+  for (let y = 238; y >= 140; y -= 6) sctx.lineTo(PLANT_X - 14 + Math.sin(y / 5) * 3 + Math.sin(y / 30) * 6, y);
+  for (let y = 140; y <= 238; y += 6) sctx.lineTo(PLANT_X + 14 + Math.sin(y / 4) * 3 + Math.sin(y / 30) * 6, y);
+  sctx.closePath(); sctx.fill();
+  sctx.strokeStyle = dark; sctx.lineWidth = 1.5; sctx.beginPath(); sctx.moveTo(PLANT_X, 236); sctx.quadraticCurveTo(PLANT_X + 6, 190, PLANT_X, 146); sctx.stroke();
+}
+function drawFlask(water, now) {
+  const ink = cssVar("--ink");
+  // Erlenmeyer flask outline
+  const path = () => { sctx.beginPath(); sctx.moveTo(458, 96); sctx.lineTo(458, 160); sctx.lineTo(418, FLOOR); sctx.lineTo(532, FLOOR); sctx.lineTo(492, 160); sctx.lineTo(492, 96); };
+  // water fill (clip to flask, from y=176 down)
+  sctx.save(); path(); sctx.closePath(); sctx.clip();
+  sctx.fillStyle = water; sctx.fillRect(410, 176, 130, FLOOR - 176);
+  DIATOMS.forEach((d) => {           // golden-brown diatom cells
+    const y = 182 + d.v * (FLOOR - 190), half = 17 + (y - 160) * 0.3 - 4, x = 475 + (d.u * 2 - 1) * half;
+    sctx.fillStyle = "#b8902e"; sctx.beginPath(); sctx.ellipse(x, y, 3, 1.6, d.u * 3, 0, Math.PI * 2); sctx.fill();
+  });
+  sctx.restore();
+  sctx.strokeStyle = ink; sctx.lineWidth = 2.5; path(); sctx.stroke();
+  // O2 probe + meter
+  sctx.fillStyle = cssVar("--muted"); sctx.fillRect(482, 60, 5, 200);
+  sctx.strokeStyle = ink; sctx.lineWidth = 1.5; sctx.beginPath(); sctx.moveTo(484, 60); sctx.quadraticCurveTo(500, 30, 528, 40); sctx.stroke();
+  sctx.fillStyle = cssVar("--surface"); roundRect(528, 22, 96, 50, 8); sctx.fill(); sctx.stroke();
+  sctx.fillStyle = cssVar("--muted"); sctx.font = "600 11px Lexend, sans-serif"; sctx.textAlign = "center"; sctx.fillText("O₂ (mg/L)", 576, 38);
+  const v = trial.on || trial.done ? meterValue(now) : 0;
+  sctx.fillStyle = cssVar("--leaf"); sctx.font = "700 20px JetBrains Mono, monospace"; sctx.fillText(`+${(v / 10).toFixed(1)}`, 576, 63);
+}
+/** O2 rise shown on the diatom meter, in tenths. */
+function meterValue(now) {
+  if (trial.done) return trial.n;
+  const f = Math.min(1, (now - trial.t0) / trial.dur);
+  return Math.floor(trial.n * f);
+}
+
+function runTrial() {
+  if (trial.on) return;
+  const o = ORGS[state.org], n = currentRate();
+  trial.dur = { slow: 30000, normal: 15000, fast: 6000 }[state.lab.speed];
+  if (reduceMotion()) trial.dur = Math.min(trial.dur, 8000);
+  trial.n = n; trial.emitted = 0; trial.on = true; trial.done = false; trial.t0 = performance.now();
+  trial.cond = { ...state.lab };
+  trial.self = o.kind === "bubble" && state.lab.self;
+  trial.times = Array.from({ length: n }, (_, i) => ((i + 0.2 + 0.6 * Math.random()) / n) * trial.dur);
+  bubbles = []; idleAcc = 0;
+  $("selfcount").hidden = true;
+  setLabControlsDisabled(true);
+  renderStatus(performance.now());
+}
+function updateTrial(now) {
+  const el = now - trial.t0;
+  if (el >= trial.dur) {
+    trial.on = false; trial.done = true; setLabControlsDisabled(false);
+    if (trial.self) { trial.pendingSelf = { cond: trial.cond, n: trial.n }; $("selfcount").hidden = false; $("self-in").value = ""; $("self-in").focus(); renderStatus(now, " "); }
+    else { addRow(trial.cond, trial.n); }
+    return;
+  }
+  renderStatus(now);
+}
+let lastStatus = "";
+function renderStatus(now, extra) {
+  const t = tx(), o = ORGS[state.org];
+  let h = "";
+  if (trial.on) {
+    const f = Math.min(1, (now - trial.t0) / trial.dur), s = Math.floor(f * 60);
+    h += `<span>${t.running} ${fill(o.kind === "bubble" ? t.clockB : t.clockP, { s })}</span>`;
+    if (o.kind === "bubble") h += trial.self ? `<span class="big">${t.hidden}</span>` : `<span class="big">${fill(t.counter, { n: trial.emitted })}</span>`;
+    else h += `<span class="big">${fill(t.meter, { n: (meterValue(now) / 10).toFixed(1) })}</span>`;
+  } else if (extra) h = extra;
+  if (h !== lastStatus) { $("lab-status").innerHTML = h; lastStatus = h; }
+}
+function setLabControlsDisabled(dis) {
+  ["in-dist", "in-temp", "run", "in-self"].forEach((id) => ($(id).disabled = dis));
+  document.querySelectorAll("#seg-color button, #seg-soda button, #seg-speed button, #seg-org button").forEach((b) => (b.disabled = dis));
+}
+
+// ---------- data table ----------
+function exampleRows(org) {
+  const o = ORGS[org], base = { color: "white", soda: 0.5, temp: o.topt };
+  return [40, 20, 10].map((d) => ({ ...base, d, r: modelRate(org, { ...base, d }), example: true }));
+}
+function rowsFor(org) { if (!state.rows[org]) state.rows[org] = exampleRows(org); return state.rows[org]; }
+function addRow(cond, n) {
+  const rows = rowsFor(state.org);
+  if (rows.length && rows.every((r) => r.example)) rows.length = 0;   // first real trial replaces the examples
+  rows.push({ d: cond.d, color: cond.color, soda: cond.soda, temp: cond.temp, r: n });
+  if (rows.length > 15) rows.shift();
+  renderTable();
+  renderStatus(performance.now(), `<span>${fill(tx().added, { n: rows.length })}</span>`);
+}
+const COLOR_SWATCH = { white: "#fff6d6", red: "#ff5a4d", blue: "#4d7dff", green: "#38c25a", off: "#222" };
+function renderTable() {
+  const t = tx(), o = ORGS[state.org], rows = rowsFor(state.org);
+  let h = `<thead><tr><th>${t.trial}</th><th>${t.cDist}</th><th>${t.cLight}</th><th>${t.cColor}</th><th>${t.cSoda}</th><th>${t.cTemp}</th><th>${o.kind === "bubble" ? t.cRateB : t.cRateP}</th><th></th></tr></thead><tbody>`;
+  if (!rows.length) h += `<tr><td colspan="8">${t.empty}</td></tr>`;
+  rows.forEach((r, i) => {
+    h += `<tr class="${r.example ? "example" : ""}"><td class="num">${i + 1}</td><td class="num">${r.d}</td><td class="num">${Math.round(lightPct(r.d))}</td>
+      <td><span class="dot" style="background:${COLOR_SWATCH[r.color]}"></span>${t[r.color]}</td><td class="num">${r.soda}</td><td class="num">${r.temp}</td>
+      <td class="res">${fmt(r.r, o.scale)}</td><td><button type="button" class="xbtn" data-del="${i}" aria-label="${fill(t.remove, { n: i + 1 })}">×</button></td></tr>`;
+  });
+  $("data-table").innerHTML = h + `</tbody>`;
+  $("data-note").textContent = rows.some((r) => r.example) ? t.exampleNote : "";
+  $("data-table").querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => { rows.splice(+b.dataset.del, 1); renderTable(); }));
+  renderGraph();
+}
+
+// ---------- graph (SVG scatter, drawn to scale) ----------
+function renderGraph() {
+  const t = tx(), o = ORGS[state.org], rows = rowsFor(state.org), gx = state.lab.gx;
+  const W = 380, H = 240, L = 48, R = 12, Tp = 12, B = 44, pw = W - L - R, ph = H - Tp - B;
+  const xMax = gx === "light" ? 100 : gx === "soda" ? 1 : 40;
+  const xTicks = gx === "light" ? [0, 25, 50, 75, 100] : gx === "soda" ? [0, 0.25, 0.5, 0.75, 1] : [0, 10, 20, 30, 40];
+  const yMax = o.kind === "bubble" ? 30 : 30;                 // diatoms: 30 tenths = 3.0 mg/L per hour
+  const yTicks = [0, 10, 20, 30];
+  const X = (v) => L + (v / xMax) * pw, Y = (v) => Tp + ph - (v / yMax) * ph;
+  const xv = (r) => (gx === "light" ? lightPct(r.d) : gx === "soda" ? r.soda : r.temp);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.kind === "bubble" ? t.cRateB : t.cRateP} vs ${t["g" + cap(gx)]}">`;
+  yTicks.forEach((v) => { s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" font-family="JetBrains Mono, monospace" fill="var(--muted)">${fmt(v, o.scale)}</text>`; });
+  xTicks.forEach((v) => { s += `<line x1="${X(v)}" x2="${X(v)}" y1="${Tp + ph}" y2="${Tp + ph + 4}" stroke="var(--ink)"/><text x="${X(v)}" y="${Tp + ph + 17}" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" fill="var(--muted)">${v}</text>`; });
+  s += `<line x1="${L}" x2="${W - R}" y1="${Tp + ph}" y2="${Tp + ph}" stroke="var(--ink)" stroke-width="1.5"/><line x1="${L}" x2="${L}" y1="${Tp}" y2="${Tp + ph}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  s += `<text x="${L + pw / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--ink)" font-family="Lexend, sans-serif">${esc(t["g" + cap(gx)])}</text>`;
+  s += `<text transform="translate(12 ${Tp + ph / 2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--ink)" font-family="Lexend, sans-serif">${esc(o.kind === "bubble" ? t.u.rateB : t.u.rateP)}</text>`;
+  rows.forEach((r) => {
+    const cx = X(xv(r)), cy = Y(Math.min(r.r, yMax));
+    s += r.example ? `<circle cx="${cx}" cy="${cy}" r="5.5" fill="var(--surface)" stroke="var(--muted)" stroke-width="2"/>`
+                   : `<circle cx="${cx}" cy="${cy}" r="6" fill="var(--leaf)" stroke="var(--surface)" stroke-width="1.5"/>`;
+  });
+  $("graph").innerHTML = s + `</svg>`;
+}
+
+// ---------- lab controls ----------
+function renderLabControls() {
+  const t = tx(), L = state.lab, o = ORGS[state.org];
+  $("in-dist").value = L.d; $("v-dist").textContent = `${L.d} cm`;
+  $("v-light").textContent = fill(t.lightReach, { p: Math.round(lightPct(L.d)) });
+  $("in-temp").value = L.temp; $("v-temp").textContent = `${L.temp} °C`;
+  press("#seg-color", L.color); press("#seg-soda", String(L.soda)); press("#seg-speed", L.speed); press("#seg-gx", L.gx);
+  $("in-self").checked = L.self; $("row-self").hidden = o.kind !== "bubble";
+  $("run").textContent = o.kind === "bubble" ? t.runB : t.runP;
+  $("t-labsub").textContent = o.kind === "bubble" ? fill(t.labSub.bubble, { o: t.orgS[state.org] }) : t.labSub.meter;
+  scene.setAttribute("aria-label", fill(t.sceneAlt, { d: L.d, o: t.orgS[state.org], c: t[L.color].toLowerCase(), s: L.soda, t: L.temp }));
+}
+
+/* =====================================================================
+   EQUATION BUILDER
+   ===================================================================== */
+function atomTotals(coefs, reactants) {
+  const tot = { C: 0, H: 0, O: 0 };
+  ORDER.filter((m) => isReactant(m) === reactants).forEach((m) => Object.entries(MOLS[m].atoms).forEach(([e, c]) => (tot[e] += c * coefs[m])));
+  return tot;
+}
+function renderEq() {
+  const t = tx(), c = state.eq;
+  $("eq-big").innerHTML = `<span><span class="co">${c.CO2}</span>CO₂</span><span>+</span><span><span class="co">${c.H2O}</span>H₂O</span>
+    <span class="arrow">${t.lightEnergy}<b>→</b></span><span><span class="co">${c.GLU}</span>C₆H₁₂O₆</span><span>+</span><span><span class="co">${c.O2}</span>O₂</span>`;
+  $("mol-row").innerHTML = ORDER.map((m) => `<div class="mol-card"><span class="side">${isReactant(m) ? t.reactant : t.product}</span>
+      ${molSVG(m, t.mol[m])}<span class="f">${MOLS[m].f}</span><span class="nm">${t.mol[m]}</span>
+      <div class="stepper"><button type="button" data-m="${m}" data-d="-1" aria-label="− ${MOLS[m].f}">−</button><output id="co-${m}">${c[m]}</output><button type="button" data-m="${m}" data-d="1" aria-label="+ ${MOLS[m].f}">+</button></div></div>`).join("");
+  $("mol-row").querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => {
+    const m = b.dataset.m; state.eq[m] = Math.max(1, Math.min(12, state.eq[m] + +b.dataset.d)); renderEq();
+    const again = $("mol-row").querySelector(`[data-m="${m}"][data-d="${b.dataset.d}"]`); if (again) again.focus();
+  }));
+  const Lt = atomTotals(c, true), Rt = atomTotals(c, false), max = Math.max(...Object.values(Lt), ...Object.values(Rt), 1);
+  let h = `<thead><tr><th>${t.atomsH}</th><th colspan="2">${t.leftH}</th><th colspan="2">${t.rightH}</th></tr></thead><tbody>`;
+  const firstOff = ["C", "H", "O"].find((e) => Lt[e] !== Rt[e]);
+  ["C", "H", "O"].forEach((e) => {
+    const ok = Lt[e] === Rt[e];
+    h += `<tr class="${ok ? "ok" : "no"}"><td><span class="atom-chip">${miniAtom(e)} ${t.el[e]}</span></td>
+      <td class="n">${Lt[e]}</td><td style="width:35%"><div class="bar" style="width:${(Lt[e] / max) * 100}%"></div></td>
+      <td class="n">${Rt[e]}</td><td style="width:35%"><div class="bar" style="width:${(Rt[e] / max) * 100}%;background:var(--leaf)"></div></td></tr>`;
+  });
+  $("tally").innerHTML = h + `</tbody>`;
+  const st = $("eq-status");
+  if (!firstOff) {
+    const g = [c.CO2, c.H2O, c.GLU, c.O2].reduce(gcd);
+    st.className = "eq-status ok"; st.textContent = fill(t.balanced, { r: [c.CO2, c.H2O, c.GLU, c.O2].map((x) => x / g).join(" : ") });
+  } else { st.className = "eq-status no"; st.textContent = fill(t.notBal, { E: cap(t.el[firstOff]), l: Lt[firstOff], r: Rt[firstOff] }); }
+}
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+function miniAtom(e) {
+  const f = e === "C" ? "var(--atomC)" : e === "O" ? "var(--atomO)" : "var(--atomH)", ink = e === "C" ? "var(--atomC-ink)" : e === "O" ? "#fff" : "var(--atomH-ink)";
+  return `<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="${f}" stroke="var(--ink)" stroke-width="1.2"/><text x="11" y="15" text-anchor="middle" font-size="11" font-weight="700" font-family="Lexend, sans-serif" fill="${ink}">${e}</text></svg>`;
+}
+
+/* =====================================================================
+   CALCULATOR (same as the other sims; safe, no eval())
+   ===================================================================== */
+const calc = { expr: "", result: null };
+const CALC_KEYS = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "=", "+", "C", "⌫", "USE"];
+function calcEvaluate(expr) {
+  const tokens = expr.match(/\d+\.?\d*|\.\d+|[+−×÷]/g);
+  if (!tokens) return null;
+  const nums = [], ops = [], prec = { "+": 1, "−": 1, "×": 2, "÷": 2 };
+  const apply = () => { const b = nums.pop(), a = nums.pop(), op = ops.pop(); if (a === undefined || b === undefined) throw new Error("bad"); if (op === "÷" && b === 0) throw new Error("div0"); nums.push(op === "+" ? a + b : op === "−" ? a - b : op === "×" ? a * b : a / b); };
+  let expectNum = true;
+  for (const tk of tokens) {
+    if (prec[tk]) { if (expectNum) { if (tk === "−") nums.push(0); else throw new Error("bad"); } while (ops.length && prec[ops[ops.length - 1]] >= prec[tk]) apply(); ops.push(tk); expectNum = true; }
+    else { nums.push(parseFloat(tk)); expectNum = false; }
+  }
+  if (expectNum) throw new Error("bad");
+  while (ops.length) apply();
+  return nums[0];
+}
+const calcFormat = (n) => String(Number(n.toFixed(6)));
+function calcPress(k) {
+  const isOp = (c) => "+−×÷".includes(c);
+  if (k === "C") { calc.expr = ""; calc.result = null; }
+  else if (k === "⌫") { calc.expr = calc.expr.slice(0, -1); calc.result = null; }
+  else if (k === "=") { try { const r = calcEvaluate(calc.expr); if (r !== null) calc.result = r; } catch (e) { calc.result = "Error"; } }
+  else if (k === "USE") { useCalcResult(); return; }
+  else {
+    if (calc.result !== null && calc.result !== "Error") calc.expr = isOp(k) ? calcFormat(calc.result) : "";
+    else if (calc.result === "Error") calc.expr = "";
+    calc.result = null;
+    if (isOp(k) && isOp(calc.expr.slice(-1))) calc.expr = calc.expr.slice(0, -1);
+    if (k === "." && calc.expr.split(/[+−×÷]/).pop().includes(".")) return;
+    calc.expr += k;
+  }
+  renderCalc();
+}
+function renderCalc() {
+  $("calc-expr").textContent = calc.result !== null ? calc.expr + " =" : "";
+  $("calc-val").textContent = calc.result === null ? (calc.expr || "0") : calc.result === "Error" ? "Error" : calcFormat(calc.result);
+}
+function useCalcResult() {
+  const val = calc.result !== null && calc.result !== "Error" ? calcFormat(calc.result) : calc.expr;
+  if (!val || !/^-?\d*\.?\d+$/.test(val)) return;
+  let i = state.lastInput;
+  const ok = (q) => q && !q.solved && q.type === "num";
+  if (!ok(state.problems[i])) i = state.problems.findIndex(ok);
+  if (i < 0) return;
+  state.problems[i].input = val;
+  const el = $(`ans-${i}`); if (el) { el.value = val; el.focus(); }
+}
+function buildCalc() {
+  const t = tx();
+  $("calc-keys").innerHTML = CALC_KEYS.map((k) => {
+    const cls = k === "=" ? "eq" : "+−×÷".includes(k) ? "op" : k === "USE" ? "use" : "";
+    const aria = { "÷": "divide", "×": "times", "−": "minus", "+": "plus", C: "clear", "⌫": "delete", "=": "equals" }[k];
+    return `<button type="button" class="${cls}" data-k="${k}" ${aria ? `aria-label="${aria}"` : ""}>${k === "USE" ? t.use : k}</button>`;
+  }).join("");
+  $("calc-keys").querySelectorAll("button").forEach((b) => { b.addEventListener("mousedown", (e) => e.preventDefault()); b.addEventListener("click", () => calcPress(b.dataset.k)); });
+}
+
+/* =====================================================================
+   CONFETTI (test passed on first try)
+   ===================================================================== */
+function confetti() {
+  if (reduceMotion()) return;
+  const cv = $("confetti"), ctx = cv.getContext("2d");
+  cv.hidden = false; cv.width = innerWidth; cv.height = innerHeight;
+  const colors = ["#0a7584", "#3ec1d0", "#f4a23c", "#2f7d32", "#6b3fa6", "#ffd54a"];
+  const bits = Array.from({ length: 160 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.5, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, vy: 2 + Math.random() * 3, vx: -1.5 + Math.random() * 3, r: Math.random() * Math.PI, vr: -0.2 + Math.random() * 0.4, c: pick(colors) }));
+  const start = performance.now();
+  (function frame(now) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    bits.forEach((b) => { b.x += b.vx; b.y += b.vy; b.r += b.vr; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore(); });
+    if (now - start < 3500) requestAnimationFrame(frame); else { ctx.clearRect(0, 0, cv.width, cv.height); cv.hidden = true; }
+  })(start);
+}
+
+/* =====================================================================
+   CHROME: tabs, settings bar, help card
+   ===================================================================== */
+function press(sel, val) { document.querySelectorAll(`${sel} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(val)))); }
+function renderChrome() {
+  const t = tx(), prep = state.prep, test = state.mode === "test" || !!prep;   // TEST PREP hides helpers like a test
+  document.documentElement.lang = state.lang;
+  const set = (id, s) => ($(id).textContent = s);
+  set("t-tagline", t.tagline); set("tab-lab", t.secLab); set("tab-eq", t.secEq); set("t-soon", t.soon);
+  set("t-mode", t.mode); set("mode-practice", t.practice); set("mode-test", t.test);
+  set("t-level", t.level); set("level-mix", t.mix); set("t-count", t.count);
+  set("t-style", t.style); set("style-story", t.story); set("style-numbers", t.numbers);
+  set("t-org", t.org); ["elodea", "kelp", "phyto"].forEach((k) => set("org-" + k, t.orgBtn[k]));
+  set("t-lang", t.lang); set("new-set", test ? t.newTest : t.newSet);
+  $("new-set").classList.toggle("test", test);
+  // lab labels
+  set("t-labtitle", t.labTitle); set("t-dist", t.dist); set("t-color", t.color);
+  ["white", "red", "blue", "green", "off"].forEach((c) => set("col-" + c, t[c]));
+  set("t-soda", t.soda); set("t-sodaunit", t.sodaUnit); set("t-temp", t.temp); set("t-speed", t.speed);
+  set("spd-slow", t.slow); set("spd-normal", t.normal); set("spd-fast", t.fast); set("t-countself", t.countSelf);
+  set("t-howmany", t.howMany); set("t-yourcount", t.yourCount); set("self-ok", t.record);
+  set("t-data", t.data); set("clear", t.clear); set("t-graphx", t.graphX);
+  set("gx-light", t.gLight); set("gx-soda", t.gSoda); set("gx-temp", t.gTemp); set("t-fair", t.fair);
+  // equation labels
+  set("t-eqtitle", t.eqTitle); set("t-wordeq", t.wordEq); set("t-eqtip", t.eqTip);
+  set("eq-reset", t.reset); set("eq-show", t.showBal); set("t-model", t.model);
+  // side
+  set("t-help", t.help); set("t-calc", t.calc); set("t-usetip", t.useTip); set("foot", t.foot);
+  const items = state.sec === "lab" ? t.helpLab : t.helpEq;
+  $("help-body").innerHTML = test ? `<p class="help-off">${prep ? t.prepHelpOff : t.helpOff}</p>`
+    : `<ul class="help-list">${items.map(([k, s]) => (k === "f" ? `<li><span class="f">${s}</span></li>` : `<li>${s}</li>`)).join("")}</ul>`;
+
+  ["lab", "eq"].forEach((s) => { const b = $("tab-" + s); b.setAttribute("aria-selected", String(state.sec === s)); });
+  press("#seg-mode", state.mode); press("#seg-level", test ? "" : state.level); press("#seg-count", test ? 3 : state.count);
+  press("#seg-style", state.style); press("#seg-org", state.org); press("#seg-lang", state.lang);
+  document.querySelectorAll("#seg-level button, #seg-count button").forEach((b) => (b.disabled = test));
+  // TEST PREP: yellow button text, page turns yellow-accented, settings that change the round are locked
+  const pb = $("prep-btn");
+  pb.textContent = prep ? (prep.leaveArmed ? t.prepLeaveSure : t.prepLeave) : t.prepBtn;
+  pb.setAttribute("aria-pressed", String(!!prep));
+  document.body.classList.toggle("prepmode", !!prep);
+  document.querySelectorAll("#seg-mode button, #seg-org button, .tab[data-sec]").forEach((b) => (b.disabled = !!prep));
+  $("new-set").hidden = !!prep;
+  // Explorer panels: hidden during a test (like the unit key in Density Detective)
+  $("panel-lab").hidden = test || state.sec !== "lab";
+  $("panel-eq").hidden = test || state.sec !== "eq";
+  buildCalc();
+  if (!$("panel-lab").hidden) sizeCanvas();
+  renderLabControls(); renderTable(); renderEq();
+}
+
+// ---------- wire up controls ----------
+function onSeg(sel, fn) { document.querySelectorAll(`${sel} button`).forEach((b) => b.addEventListener("click", () => fn(b.dataset.v))); }
+document.querySelectorAll(".tab[data-sec]").forEach((b) => b.addEventListener("click", () => {
+  if (state.prep || state.sec === b.dataset.sec) return; state.sec = b.dataset.sec; renderChrome(); newSet();
+}));
+onSeg("#seg-mode", (v) => { if (state.prep || state.mode === v) return; state.mode = v; renderChrome(); newSet(); });
+onSeg("#seg-level", (v) => { if (state.prep) return; state.level = v; savePrefs(); renderChrome(); newSet(); });
+onSeg("#seg-count", (v) => { if (state.prep) return; state.count = +v; savePrefs(); renderChrome(); newSet(); });
+onSeg("#seg-style", (v) => { state.style = v; savePrefs(); renderChrome(); renderProblems(); });
+onSeg("#seg-lang", (v) => { state.lang = v; savePrefs(); renderChrome(); renderProblems(); });
+onSeg("#seg-org", (v) => {
+  if (state.prep || state.org === v || trial.on) return;
+  state.org = v; state.lab.temp = ORGS[v].topt; trial.done = false; bubbles = [];
+  $("selfcount").hidden = true; renderStatus(performance.now(), " ");
+  savePrefs(); renderChrome(); newSet();
+});
+onSeg("#seg-color", (v) => { state.lab.color = v; renderLabControls(); });
+onSeg("#seg-soda", (v) => { state.lab.soda = +v; renderLabControls(); });
+onSeg("#seg-speed", (v) => { state.lab.speed = v; renderLabControls(); });
+onSeg("#seg-gx", (v) => { state.lab.gx = v; renderLabControls(); renderGraph(); });
+$("in-dist").addEventListener("input", (e) => { state.lab.d = +e.target.value; renderLabControls(); });
+$("in-temp").addEventListener("input", (e) => { state.lab.temp = +e.target.value; renderLabControls(); });
+$("in-self").addEventListener("change", (e) => { state.lab.self = e.target.checked; });
+$("run").addEventListener("click", runTrial);
+function submitSelf() {
+  const t = tx(), ps = trial.pendingSelf; if (!ps) return;
+  const raw = $("self-in").value.trim(), a = Number(raw);
+  if (raw === "" || !isFinite(a)) { renderStatus(0, `<span style="color:var(--bad)">${t.needNum}</span>`); return; }
+  trial.pendingSelf = null; $("selfcount").hidden = true;
+  addRow(ps.cond, ps.n);
+  const msg = a === ps.n ? fill(t.exact, { n: ps.n }) : fill(t.youCounted, { a, n: ps.n });
+  renderStatus(0, `<span>${msg}</span>`);
+}
+$("self-ok").addEventListener("click", submitSelf);
+$("self-in").addEventListener("keydown", (e) => { if (e.key === "Enter") submitSelf(); });
+$("clear").addEventListener("click", () => { state.rows[state.org] = []; renderTable(); });
+$("eq-reset").addEventListener("click", () => { ORDER.forEach((m) => (state.eq[m] = 1)); renderEq(); });
+$("eq-show").addEventListener("click", () => { ORDER.forEach((m) => (state.eq[m] = BAL[m])); renderEq(); });
+$("new-set").addEventListener("click", () => { if (!state.prep) newSet(); });
+window.addEventListener("resize", sizeCanvas);
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+
+
+/* =====================================================================
+   TEST PREP: 10 mixed questions + certificate (yellow button next to the title)
+   Same look and rules as Food Web Detective, Population Detective and the
+   Microscope 3D Lab:
+     * 10 questions from BOTH sections, one of every kind of problem:
+         Level 1: read a data table · count O2 bubbles · count atoms
+         Level 2: rate problem ×2 · missing number in the equation · atoms on one side
+         Level 3: "how many times faster" · limiting factor · molecule ratio
+       Shuffled. Uses the organism that is selected (Diatoms swap the bubble
+       count for a second data-table question, since diatoms don't make countable bubbles).
+     * One try per question. Correct → green flash, then straight to the next question.
+     * Students may miss 1: the answer + "How to solve it" show, then "Next question".
+       The 2nd wrong answer ends the try. "Start again" builds brand-new questions.
+     * Pass (9 or 10 of 10) → big confetti + certificate (name, period, finished date/time,
+       score, skills practiced) to copy as a picture and paste into a Google Doc.
+     * Tools: calculator and read aloud. Hidden: light chamber, equation builder, key ideas, hints.
+     * "Leave test prep" asks for a second tap (pop-up confirms don't work inside claude.ai pages).
+   ===================================================================== */
+const PREP_TOTAL = 10, PREP_ALLOWED_MISSES = 1;
+const PREP_PLAN = [
+  ["lab", "1", "labTable"], ["lab", "1", "labCount"], ["eq", "1", "eqAtoms"],
+  ["lab", "2", "labRate"], ["lab", "2", "labRate"], ["eq", "2", "eqCoef"], ["eq", "2", "eqSide"],
+  ["lab", "3", "labTimes"], ["lab", "3", "labLimit"], ["eq", "3", "eqRatio"],
+];
+
+// ---------- Words (merged into T below) ----------
+// NOTE for teacher: Spanish and Vietnamese machine-written; same wording as the other labs' TEST PREP.
+const PREP_TXT = {
+  en: {
+    wrongPrep: "Not quite.",
+    prepBtn: "TEST PREP", prepLeave: "Leave test prep", prepLeaveSure: "Tap again to leave (answers will be lost)",
+    prepIntro: "TEST PREP: 10 questions from both sections. You can miss 1. A second wrong answer ends this try.",
+    prepOf: "Question {n} of {t}", prepMisses: "Misses: {m} of 1 allowed",
+    prepOneMiss: "That was your 1 allowed miss. Read why, then keep going! The next wrong answer ends this try.",
+    prepOver: "That was your second wrong answer, so this try is over. Start again for new questions.",
+    prepNextQ: "Next question →", prepAgain: "Start again (new questions)", prepNewRound: "Start a new TEST PREP",
+    prepPass: "{n} of 10 correct. You earned your TEST PREP certificate!",
+    prepHelpOff: "Key ideas are hidden during TEST PREP. The calculator still works.",
+    prepCertTitle: "Certificate of Completion", prepCertSub: "Photosynthesis Test Prep",
+    prepScore: "Score: {n} of 10 ({p}%)", prepCovered: "Skills practiced",
+    prepTopics: ["Reading O₂ data", "Rates: amount ÷ time", "Limiting factors", "Counting atoms", "Balancing the equation", "Ratios 6 : 6 : 1 : 6"],
+    prepCertReady: "Type your name and period, then copy your certificate and paste it into your Google Doc (Ctrl+V).",
+    certName: "Your name", certPeriod: "Period", certCopy: "Copy certificate", certOrg: "Organism",
+    certCopied: "Certificate copied! Paste it where your teacher asked (Ctrl+V).", certNeedName: "Type your name first.",
+    copyFail: "Your browser did not allow copying. Right-click the picture below and choose “Copy image.”",
+    certFinished: "Finished", certSite: "Photosynthesis Lab",
+  },
+  es: {
+    wrongPrep: "Incorrecto.",
+    prepBtn: "PREPARACIÓN", prepLeave: "Salir de la preparación", prepLeaveSure: "Toca otra vez para salir (se perderán las respuestas)",
+    prepIntro: "PREPARACIÓN: 10 preguntas de las dos secciones. Puedes fallar 1. Una segunda respuesta incorrecta termina este intento.",
+    prepOf: "Pregunta {n} de {t}", prepMisses: "Errores: {m} de 1 permitido",
+    prepOneMiss: "Ese fue tu único error permitido. Lee por qué y ¡sigue! La próxima respuesta incorrecta termina este intento.",
+    prepOver: "Esa fue tu segunda respuesta incorrecta, así que este intento terminó. Empieza otra vez con preguntas nuevas.",
+    prepNextQ: "Siguiente pregunta →", prepAgain: "Empezar otra vez (preguntas nuevas)", prepNewRound: "Empezar una nueva PREPARACIÓN",
+    prepPass: "{n} de 10 correctas. ¡Ganaste tu certificado de PREPARACIÓN!",
+    prepHelpOff: "Las ideas clave están ocultas durante la PREPARACIÓN. La calculadora sí funciona.",
+    prepCertTitle: "Certificado de finalización", prepCertSub: "Preparación: Fotosíntesis",
+    prepScore: "Puntaje: {n} de 10 ({p}%)", prepCovered: "Habilidades practicadas",
+    prepTopics: ["Leer datos de O₂", "Tasas: cantidad ÷ tiempo", "Factores limitantes", "Contar átomos", "Balancear la ecuación", "Proporciones 6 : 6 : 1 : 6"],
+    prepCertReady: "Escribe tu nombre y periodo, luego copia tu certificado y pégalo en tu documento de Google (Ctrl+V).",
+    certName: "Tu nombre", certPeriod: "Periodo", certCopy: "Copiar certificado", certOrg: "Organismo",
+    certCopied: "¡Certificado copiado! Pégalo donde te pidió tu maestro (Ctrl+V).", certNeedName: "Primero escribe tu nombre.",
+    copyFail: "Tu navegador no permitió copiar. Haz clic derecho en la imagen de abajo y elige “Copiar imagen”.",
+    certFinished: "Terminado", certSite: "Laboratorio de fotosíntesis",
+  },
+  vi: {
+    wrongPrep: "Chưa đúng.",
+    prepBtn: "ÔN THI", prepLeave: "Thoát ôn thi", prepLeaveSure: "Bấm lần nữa để thoát (sẽ mất các câu trả lời)",
+    prepIntro: "ÔN THI: 10 câu hỏi từ cả hai phần. Em được sai 1 câu. Sai câu thứ hai thì lượt này kết thúc.",
+    prepOf: "Câu {n}/{t}", prepMisses: "Sai: {m}/1 được phép",
+    prepOneMiss: "Đó là lần sai duy nhất được phép. Đọc lý do rồi làm tiếp nhé! Sai thêm một câu thì lượt này kết thúc.",
+    prepOver: "Đó là câu sai thứ hai, nên lượt này đã kết thúc. Hãy bắt đầu lại với câu hỏi mới.",
+    prepNextQ: "Câu tiếp theo →", prepAgain: "Bắt đầu lại (câu hỏi mới)", prepNewRound: "Bắt đầu lượt ÔN THI mới",
+    prepPass: "Đúng {n}/10. Em đã đạt chứng nhận ÔN THI!",
+    prepHelpOff: "Ý chính bị ẩn khi ÔN THI. Máy tính vẫn dùng được.",
+    prepCertTitle: "Giấy chứng nhận hoàn thành", prepCertSub: "Ôn thi: Quang hợp",
+    prepScore: "Điểm: {n}/10 ({p}%)", prepCovered: "Kỹ năng đã luyện",
+    prepTopics: ["Đọc dữ liệu O₂", "Tốc độ: lượng ÷ thời gian", "Yếu tố giới hạn", "Đếm nguyên tử", "Cân bằng phương trình", "Tỉ lệ 6 : 6 : 1 : 6"],
+    prepCertReady: "Nhập tên và tiết học, rồi sao chép giấy chứng nhận và dán vào Google Doc (Ctrl+V).",
+    certName: "Tên em", certPeriod: "Tiết", certCopy: "Sao chép giấy chứng nhận", certOrg: "Sinh vật",
+    certCopied: "Đã sao chép! Dán vào chỗ thầy cô yêu cầu (Ctrl+V).", certNeedName: "Hãy nhập tên trước.",
+    copyFail: "Trình duyệt không cho sao chép. Bấm chuột phải vào hình bên dưới và chọn “Sao chép hình ảnh”.",
+    certFinished: "Hoàn thành", certSite: "Phòng thí nghiệm quang hợp",
+  },
+};
+Object.keys(PREP_TXT).forEach((l) => Object.assign(T[l], PREP_TXT[l]));
+
+// ---------- Round logic ----------
+function makePrep() {
+  return { plan: shuffle(PREP_PLAN), i: 0, results: [], misses: 0, over: false, finished: false, finishedAt: null, timer: null, msg: null, leaveArmed: false };
+}
+function prepProblem(item) { return genProblem(item[0], item[1], item[2]); }
+
+function startPrep() {
+  clearTimeout(state.prep && state.prep.timer);
+  state.prep = makePrep();
+  state.problems = [prepProblem(state.prep.plan[0])];
+  state.lastInput = 0;
+  renderChrome(); renderProblems();
+  window.scrollTo({ top: 0 });
+}
+function leavePrep() {
+  const p = state.prep;
+  // Ask for a second tap if leaving would throw away answers (confirm() pop-ups are blocked in claude.ai pages)
+  if (p && !p.finished && !p.over && p.results.length && !p.leaveArmed) {
+    p.leaveArmed = true; renderChrome();
+    setTimeout(() => { if (state.prep === p) { p.leaveArmed = false; renderChrome(); } }, 4000);
+    return;
+  }
+  clearTimeout(p && p.timer);
+  state.prep = null;
+  renderChrome(); newSet();
+}
+
+// Grade a TEST PREP answer (called by checkAnswer after one try)
+function prepAnswer(q, good) {
+  const p = state.prep;
+  q.done = true; p.results[p.i] = good; p.leaveArmed = false;
+  if (good) {
+    q.solved = true; q.flash = "good"; q.fb = { key: "correct", cls: "good" };
+    renderChrome(); renderProblems();
+    p.timer = setTimeout(() => { if (state.prep === p && state.problems[0] === q) prepAdvance(); }, 1100);   // short green flash, then next
+    return;
+  }
+  p.misses++;
+  if (p.misses > PREP_ALLOWED_MISSES) p.over = true;
+  q.flash = "bad"; q.showExpl = true;
+  q.fb = { key: "wrongPrep", cls: "bad", note: p.over ? "prepOver" : "prepOneMiss" };
+  renderChrome(); renderProblems();
+  const nb = $("prep-next"); if (nb) nb.focus({ preventScroll: true });
+}
+function prepNext() { const p = state.prep; if (!p) return; if (p.over) startPrep(); else prepAdvance(); }
+function prepAdvance() {
+  const p = state.prep; if (!p) return;
+  clearTimeout(p.timer);
+  if (p.i < PREP_TOTAL - 1) {
+    p.i++; state.problems = [prepProblem(p.plan[p.i])];
+    renderProblems();
+    $("problems").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+    const el = $("ans-0"); if (el) el.focus({ preventScroll: true });
+    return;
+  }
+  // All 10 answered with at most 1 miss: passed!
+  p.finished = true; p.finishedAt = new Date();
+  renderChrome(); renderProblems();
+  confetti();
+  const c = $("prep-cert"); if (c) c.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+}
+
+// ---------- Banner: progress dots + counts ----------
+function prepBanner() {
+  const t = tx(), p = state.prep, right = p.results.filter(Boolean).length;
+  const dots = `<span class="rdots" aria-hidden="true">${p.plan.map((_, i) =>
+    `<span class="rdot ${p.results[i] === true ? "ok" : p.results[i] === false ? "no" : i === p.i && !p.finished ? "now" : ""}"></span>`).join("")}</span>`;
+  const counts = p.finished ? "" : `<span class="prep-tag">${fill(t.prepOf, { n: Math.min(p.i + 1, PREP_TOTAL), t: PREP_TOTAL })} · ${fill(t.prepMisses, { m: p.misses })}</span>`;
+  const msg = p.finished ? fill(t.prepPass, { n: right }) : p.over ? t.prepOver : t.prepIntro;
+  return `<div class="banner prep ${p.finished ? "win" : p.over ? "lost" : ""}" role="status">${dots}${counts}<span class="grow">${msg}</span></div>`;
+}
+
+// ---------- Certificate screen ----------
+function renderPrepDone() {
+  const t = tx(), p = state.prep;
+  $("problems").innerHTML = prepBanner() + `<section class="card" id="prep-cert" aria-labelledby="prep-cert-h">
+    <h3 id="prep-cert-h" style="margin:0;font-size:1.2rem">${esc(t.prepCertTitle)}</h3>
+    <p style="margin:0">${esc(t.prepCertReady)}</p>
+    <div class="cert-row">
+      <label for="prep-name">${esc(t.certName)}</label><input id="prep-name" type="text" autocomplete="off" value="${esc(state.prepName)}">
+      <label for="prep-period">${esc(t.certPeriod)}</label><input id="prep-period" class="short" type="text" autocomplete="off" value="${esc(state.prepPeriod)}">
+    </div>
+    <div class="next-row"><button type="button" class="btn big" id="prep-copy">📋 ${esc(t.certCopy)}</button>
+      <button type="button" class="btn ghost" id="prep-again">${esc(t.prepNewRound)}</button></div>
+    <div id="prep-cert-box"></div>
+  </section>`;
+  showPrepMsg();
+  const n = $("prep-name"), per = $("prep-period");
+  n.addEventListener("input", () => { state.prepName = n.value.trim(); });
+  per.addEventListener("input", () => { state.prepPeriod = per.value.trim(); });
+  n.addEventListener("keydown", (e) => { if (e.key === "Enter") per.focus(); });
+  $("prep-again").addEventListener("click", startPrep);
+  $("prep-copy").addEventListener("click", () => {
+    if (!state.prepName) { p.msg = { key: "certNeedName" }; showPrepMsg(); n.focus(); return; }
+    const canvas = prepCertCanvas();
+    const show = (key) => { p.msg = { key, url: canvas.toDataURL("image/png") }; showPrepMsg(); };
+    try {
+      // ClipboardItem gets a promise so the copy still counts as part of the click
+      navigator.clipboard.write([new ClipboardItem({ "image/png": new Promise((res) => canvas.toBlob(res, "image/png")) })])
+        .then(() => show("certCopied")).catch(() => show("copyFail"));
+    } catch (e) { show("copyFail"); }
+  });
+}
+function showPrepMsg() {
+  const t = tx(), box = $("prep-cert-box"), m = state.prep && state.prep.msg; if (!box || !m) return;
+  box.innerHTML = `<p class="feedback ${m.key === "certCopied" ? "good" : "bad"}" role="status">${esc(t[m.key])}</p>` +
+    (m.url ? `<img class="copy-preview" alt="${esc(t.prepCertTitle)}" src="${m.url}">` : "");
+}
+// Draw the certificate picture (same look as the other labs' certificates).
+// Fixed light colors so it looks right pasted into a white Google Doc, even in dark mode.
+function prepCertCanvas() {
+  const t = tx(), p = state.prep, W = 1600, H = 1000, c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const ctx = c.getContext("2d"), font = (w, s) => `${w} ${s}px Lexend, "Segoe UI", Arial, sans-serif`;
+  const right = p.results.filter(Boolean).length;
+  const locale = { en: "en-US", es: "es-US", vi: "vi-VN" }[state.lang];
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#0a7584"; ctx.lineWidth = 14; ctx.strokeRect(30, 30, W - 60, H - 60);
+  ctx.strokeStyle = "#2f7d32"; ctx.lineWidth = 4; ctx.strokeRect(58, 58, W - 116, H - 116);   // leaf-green inner line for this lab
+  ctx.textAlign = "center"; ctx.fillStyle = "#0a7584"; ctx.font = font(700, 70); ctx.fillText(t.prepCertTitle, W / 2, 180, W - 200);
+  ctx.fillStyle = "#557481"; ctx.font = font(500, 36);
+  ctx.fillText(`${t.prepCertSub}  ·  ${t.certOrg}: ${t.orgBtn[state.org]}`, W / 2, 245, W - 200);
+  ctx.fillStyle = "#10303b"; ctx.font = font(700, 76); ctx.fillText(state.prepName || "—", W / 2, 365, W - 240);
+  ctx.strokeStyle = "#c6d9de"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(360, 392); ctx.lineTo(W - 360, 392); ctx.stroke();
+  ctx.fillStyle = "#557481"; ctx.font = font(500, 34);
+  const when = p.finishedAt ? p.finishedAt.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "";
+  ctx.fillText(`${t.certPeriod}: ${state.prepPeriod || "—"}   ·   ${t.certFinished}: ${when}`, W / 2, 450, W - 200);
+  ctx.fillStyle = "#1d7f47"; ctx.font = font(700, 52); ctx.fillText(fill(t.prepScore, { n: right, p: Math.round((right / PREP_TOTAL) * 100) }), W / 2, 540);
+  ctx.fillStyle = "#557481"; ctx.font = font(500, 30); ctx.fillText(t.prepCovered, W / 2, 610);
+  ctx.textAlign = "left"; ctx.font = font(500, 32);
+  t.prepTopics.forEach((name, i) => {
+    const col = i % 2, row = Math.floor(i / 2), x = col === 0 ? 330 : 860, y = 665 + row * 56;
+    ctx.fillStyle = "#1d7f47"; ctx.fillText("✓", x, y); ctx.fillStyle = "#10303b"; ctx.fillText(name, x + 44, y, 420);
+  });
+  ctx.textAlign = "center"; ctx.fillStyle = "#557481"; ctx.font = font(500, 28); ctx.fillText(t.certSite, W / 2, H - 92);
+  return c;
+}
+
+$("prep-btn").addEventListener("click", () => { if (state.prep) leavePrep(); else startPrep(); });
+
+// ---------- start ----------
+state.lab.temp = ORGS[state.org].topt;
+sizeCanvas();
+renderChrome();
+renderCalc();
+newSet();
+requestAnimationFrame(drawScene);
+
+</script>
+
+</body></html>

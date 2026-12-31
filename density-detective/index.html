@@ -1,0 +1,870 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Density Detective</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap&subset=vietnamese">
+<style>
+/* Layout: lab bench — problems on the left, tools (triangle + calculator) pinned on the right; stacks on phones. */
+:root {
+  --bg: #eaf2f3;        /* pale sea-glass */
+  --surface: #ffffff;
+  --ink: #10303b;       /* deep ocean ink */
+  --muted: #557481;
+  --line: #c6d9de;
+  --chip: #deecef;
+  --accent: #0a7584;    /* teal */
+  --accent-ink: #ffffff;
+  --cover: #f4a23c;     /* buoy orange: the "covered" letter on the triangle */
+  --cover-ink: #2b1700;
+  --good: #1d7f47;
+  --good-bg: #d4f1df;
+  --bad: #b8352a;
+  --bad-bg: #fbdfda;
+  --font-body: "Lexend", "Segoe UI", system-ui, sans-serif;
+  --font-num: "JetBrains Mono", ui-monospace, "Consolas", monospace;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1b21; --surface: #11262e; --ink: #e2eff2; --muted: #8fb0ba; --line: #24434d;
+    --chip: #19343d; --accent: #3ec1d0; --accent-ink: #04232a; --cover: #f2a33a; --cover-ink: #2b1700;
+    --good: #5bd894; --good-bg: #123a26; --bad: #ff8576; --bad-bg: #3f1b17; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1b21; --surface: #11262e; --ink: #e2eff2; --muted: #8fb0ba; --line: #24434d;
+  --chip: #19343d; --accent: #3ec1d0; --accent-ink: #04232a; --cover: #f2a33a; --cover-ink: #2b1700;
+  --good: #5bd894; --good-bg: #123a26; --bad: #ff8576; --bad-bg: #3f1b17; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap {
+  max-width: 1120px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 48px;
+  display: grid; gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-areas: "head head" "controls controls" "main side";
+  align-items: start;
+}
+header { grid-area: head; }
+h1 { font-size: clamp(1.6rem, 3.5vw, 2.2rem); margin: 0; letter-spacing: -0.02em; text-wrap: balance; line-height: 1.15; }
+h1 .unit { font-family: var(--font-num); font-size: 0.55em; color: var(--accent); vertical-align: 0.35em; margin-left: 6px; }
+.tagline { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+
+/* ---------- Control bar ---------- */
+.controls { grid-area: controls; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.ctrl { display: flex; flex-direction: column; gap: 4px; }
+.ctrl-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--bg); }
+.seg button { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 0.92rem; padding: 7px 14px; cursor: pointer; min-height: 38px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn { border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 500;
+  padding: 8px 16px; border-radius: 999px; cursor: pointer; min-height: 40px; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.push { margin-left: auto; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--cover); outline-offset: 2px; }
+
+/* ---------- Problems ---------- */
+main { grid-area: main; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.banner { background: var(--chip); border-radius: var(--radius); padding: 10px 14px; font-weight: 500; }
+.banner.win { background: var(--good-bg); color: var(--good); }
+.banner.lose { background: var(--bad-bg); color: var(--bad); }
+.progress { font-size: 0.85rem; color: var(--muted); }
+
+.card { background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card.solved { border-color: var(--good); }
+.card-head { display: flex; align-items: center; gap: 10px; }
+.card-head h2 { margin: 0; font-size: 1.05rem; }
+.badge { font-size: 0.75rem; padding: 2px 10px; border-radius: 999px; background: var(--good-bg); color: var(--good); font-weight: 500; }
+.speak { margin-left: auto; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.speak svg { width: 16px; height: 16px; }
+.ptext { margin: 0; font-size: 1.08rem; max-width: 62ch; }
+.given { font-family: var(--font-num); font-weight: 700; background: var(--chip); padding: 1px 8px; border-radius: 6px; white-space: nowrap; }
+.find { margin: 0; font-weight: 500; }
+
+.answer-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field label { font-size: 0.78rem; color: var(--muted); }
+.field input, .field select { font: inherit; font-size: 1.1rem; padding: 8px 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); min-height: 46px; }
+.field input { font-family: var(--font-num); width: 9rem; }
+.field select { min-width: 7.5rem; }
+.feedback { min-height: 1.5em; margin: 0; font-weight: 500; }
+.feedback.good { color: var(--good); }
+.feedback.bad { color: var(--bad); }
+.feedback .hint { display: block; font-weight: 400; color: var(--ink); }
+
+/* Flash animations */
+@keyframes flashGood { 0%,100% { background: var(--surface); } 25%,60% { background: var(--good-bg); } }
+@keyframes flashBad { 0%,100% { background: var(--surface); } 25%,60% { background: var(--bad-bg); } }
+@keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+.flash-good { animation: flashGood 0.9s ease; border-color: var(--good); }
+.flash-bad { animation: flashBad 0.9s ease, shake 0.4s ease; border-color: var(--bad); }
+
+/* Explanation */
+.expl { border-top: 1px dashed var(--line); padding-top: 12px; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: start; }
+.expl h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.expl ul { margin: 0 0 8px; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.expl .var { font-weight: 700; }
+.expl .work { font-family: var(--font-num); background: var(--chip); padding: 6px 10px; border-radius: 8px; display: inline-block; margin: 4px 0; }
+.expl p { margin: 4px 0; }
+.expl .note { color: var(--muted); font-size: 0.92rem; }
+
+/* ---------- Tools ---------- */
+.tool { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.tool h2 { margin: 0 0 8px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tri-card { grid-area: tri; }
+.tri-body { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.tri-svg { width: 100%; max-width: 240px; height: auto; }
+.tri-svg .region { cursor: pointer; }
+.tri-formula { font-family: var(--font-num); font-size: 1.25rem; font-weight: 700; min-height: 1.6em; text-align: center; }
+.tri-tip { font-size: 0.82rem; color: var(--muted); text-align: center; margin: 0; }
+.key { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; width: 100%; }
+.key table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.key td { padding: 3px 4px; }
+.key td:first-child { font-family: var(--font-num); font-weight: 700; white-space: nowrap; }
+.key .off { font-size: 0.85rem; color: var(--muted); margin: 0; }
+
+.calc-card { grid-area: calc; }
+.calc-display { font-family: var(--font-num); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; text-align: right; min-height: 64px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.calc-expr { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; word-break: break-all; }
+.calc-val { font-size: 1.5rem; font-weight: 700; word-break: break-all; }
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.keys button { font-family: var(--font-num); font-size: 1.15rem; padding: 10px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; min-height: 46px; }
+.keys button.op { background: var(--chip); font-weight: 700; }
+.keys button.eq { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.keys button.use { grid-column: span 2; font-family: var(--font-body); font-size: 0.9rem; }
+.keys button:active { transform: translateY(1px); }
+.calc-tip { font-size: 0.78rem; color: var(--muted); margin: 6px 0 0; }
+
+footer { grid-area: foot; font-size: 0.78rem; color: var(--muted); }
+
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+
+/* ---------- Phone width ---------- */
+@media (max-width: 820px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "controls" "tri" "main" "calc" "foot"; }
+  .side { display: contents; }
+  .tri-body { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .tri-svg { max-width: 170px; }
+  .push { margin-left: 0; }
+  .expl { grid-template-columns: minmax(0, 1fr); }
+  .expl .mini { max-width: 110px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-good { animation: none; background: var(--good-bg); }
+  .flash-bad { animation: none; background: var(--bad-bg); }
+}
+</style>
+
+<canvas id="confetti" hidden></canvas>
+<div class="wrap">
+  <header>
+    <h1 id="t-title">Density Detective</h1>
+    <p class="tagline" id="t-tagline"></p>
+  </header>
+
+  <div class="controls" role="toolbar" aria-label="Settings">
+    <div class="ctrl"><span class="ctrl-label" id="t-mode"></span>
+      <div class="seg" id="seg-mode">
+        <button type="button" id="mode-practice" data-mode="practice"></button>
+        <button type="button" id="mode-test" data-mode="test"></button>
+      </div>
+    </div>
+    <div class="ctrl"><span class="ctrl-label" id="t-count"></span>
+      <div class="seg" id="seg-count">
+        <button type="button" id="count-1" data-count="1">1</button>
+        <button type="button" id="count-2" data-count="2">2</button>
+        <button type="button" id="count-3" data-count="3">3</button>
+      </div>
+    </div>
+    <div class="ctrl"><span class="ctrl-label" id="t-style"></span>
+      <div class="seg" id="seg-style">
+        <button type="button" id="style-story" data-style="story"></button>
+        <button type="button" id="style-numbers" data-style="numbers"></button>
+      </div>
+    </div>
+    <div class="ctrl"><span class="ctrl-label" id="t-lang"></span>
+      <div class="seg" id="seg-lang">
+        <button type="button" id="lang-en" data-lang="en" lang="en">English</button>
+        <button type="button" id="lang-es" data-lang="es" lang="es">Español</button>
+        <button type="button" id="lang-vi" data-lang="vi" lang="vi">Tiếng Việt</button>
+      </div>
+    </div>
+    <div class="ctrl"><span class="ctrl-label" id="t-keyctrl"></span>
+      <div class="seg"><button type="button" id="key-toggle" aria-pressed="false"></button></div>
+    </div>
+    <button type="button" class="btn push" id="new-set"></button>
+  </div>
+
+  <main id="main" aria-live="polite"></main>
+
+  <aside class="side">
+  <section class="tool tri-card" aria-labelledby="t-tri">
+    <h2 id="t-tri"></h2>
+    <div class="tri-body">
+      <div id="tri-holder" style="width:100%;display:flex;justify-content:center;flex:1 1 160px"></div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:center;flex:1 1 160px">
+        <div class="tri-formula" id="tri-formula" aria-live="polite"></div>
+        <p class="tri-tip" id="t-tritip"></p>
+      </div>
+      <div class="key" id="key-box" hidden></div>
+    </div>
+  </section>
+
+  <section class="tool calc-card" aria-labelledby="t-calc">
+    <h2 id="t-calc"></h2>
+    <div class="calc-display" aria-live="polite">
+      <div class="calc-expr" id="calc-expr"></div>
+      <div class="calc-val" id="calc-val">0</div>
+    </div>
+    <div class="keys" id="calc-keys"></div>
+    <p class="calc-tip" id="t-usetip"></p>
+  </section>
+
+  <footer id="foot"></footer>
+  </aside>
+</div>
+
+<script>
+/* =====================================================================
+   DENSITY DETECTIVE
+   Students get 2 of the 3 measurements (density, mass, volume) and must
+   use the UNITS to work out which is which, then solve for the third.
+
+   How the numbers stay clean: every value is stored in TENTHS as a whole
+   number (2.7 is stored as 27). Mass is built as density × volume, and we
+   only keep combinations where mass also lands on a tenth. That way every
+   answer (D, M, or V) has at most 1 decimal place, with no rounding.
+   ===================================================================== */
+
+// ---------- Materials used in story problems ----------
+// d = density range in tenths of g/mL; v = volume range in mL (whole numbers).
+// Densities are rounded to 0.1 g/mL from typical reference values:
+//   fresh water 1.00; sea ice ~0.92; whale blubber ~0.92; shell (calcite/aragonite) 2.7–2.9;
+//   basalt 2.8–3.0; pumice ~0.4–0.9 (porous, floats); polypropylene ~0.90; PET ~1.38;
+//   nylon ~1.14; polyethylene bag ~0.92; wet seafloor mud (bulk) ~1.5–1.9; steel ~7.85; lead 11.34.
+// Ocean water used for float/sink notes: ~1.03 g/mL (NOAA: average surface seawater ~1.025).
+const MATERIALS = [
+  { k: "river",    d: [10, 10],   v: [10, 90] },
+  { k: "seaice",   d: [9, 9],     v: [5, 60] },
+  { k: "blubber",  d: [9, 9],     v: [5, 50] },
+  { k: "shell",    d: [27, 29],   v: [2, 30] },
+  { k: "basalt",   d: [28, 30],   v: [3, 40] },
+  { k: "pumice",   d: [4, 9],     v: [5, 60] },
+  { k: "ppcap",    d: [9, 9],     v: [2, 8] },
+  { k: "pet",      d: [13, 14],   v: [2, 25] },
+  { k: "nylon",    d: [11, 12],   v: [2, 20] },
+  { k: "bag",      d: [9, 9],     v: [2, 15] },
+  { k: "mud",      d: [15, 19],   v: [10, 80] },
+  { k: "anchor",   d: [78, 79],   v: [2, 20] },
+  { k: "sinker",   d: [113, 113], v: [1, 10] },
+];
+const OCEAN_DENSITY = 1.03;
+
+// ---------- All on-screen text, in 3 languages ----------
+// NOTE for teacher: Spanish and Vietnamese were machine-written; have a native speaker review.
+const T = {
+  en: {
+    tagline: "You get two measurements. Use the units to tell which is which, then find the missing one.",
+    mode: "Mode", practice: "Practice", test: "Test", count: "Problems", style: "Problem style",
+    story: "Story", numbers: "Numbers only", lang: "Language", keyctrl: "Help", key: "Unit key",
+    newSet: "New problems", newTest: "New test",
+    problem: "Problem", read: "Read aloud", find: "Find the missing measurement.",
+    answer: "Your answer", unit: "Unit", pickUnit: "Choose…", check: "Check",
+    correct: "Correct!", wrong: "Not quite. Try again.",
+    hint: "Look at each unit. Which measurement is missing?",
+    numOk: "Your number is right. Check your unit.", unitOk: "Your unit is right. Check your math.",
+    needNum: "Type a number first.", needUnit: "Choose a unit first.",
+    explTitle: "Here's what was what", means: "{u} means {v}", missing: "Missing: {v}",
+    cover: "Cover {L} on the triangle:", answerIs: "Answer:", alsoOk: "{u} is also correct.",
+    mlcm: "Remember: 1 mL = 1 cm³, so they mean the same amount of space.",
+    floats: "{d} is less than ocean water (about 1.03 g/mL), so this would float in the ocean.",
+    sinks: "{d} is more than ocean water (about 1.03 g/mL), so this would sink in the ocean.",
+    testIntro: "Test: 2 problems. Get both right on the first try to pass. (Unit key is off.)",
+    win: "Both right on the first try. You passed!",
+    lose: "Test finished: {n} of 2 right on the first try. Start a new test to try again.",
+    done: "All done. Nice work!", progress: "{n} of {t} solved",
+    calc: "Calculator", use: "Use result", useTip: "“Use result” puts the number in the answer box you clicked last.",
+    tri: "Density triangle", triTip: "Tap a letter to cover it. What's left is the formula.",
+    D: "Density", M: "Mass", V: "Volume",
+    keyOff: "The unit key is hidden during a test.", noVoice: "This device has no reading voice for this language.",
+    foot: "Densities are rounded real values for each material. Spanish and Vietnamese text should be checked by a native speaker.",
+    stories: [
+      "Your lab group tests a {o}. You record {a} and {b}.",
+      "A marine biologist measures a {o} and writes down {a} and {b}.",
+      "In class, you test a {o}. The data table shows {a} and {b}.",
+    ],
+    bare: "Given: {a} and {b}.",
+    mat: {
+      river: "sample of fresh river water", seaice: "chunk of sea ice", blubber: "piece of whale blubber",
+      shell: "seashell fragment", basalt: "piece of seafloor basalt rock", pumice: "pumice stone from the beach",
+      ppcap: "plastic bottle cap (polypropylene)", pet: "piece of a plastic water bottle (PET)",
+      nylon: "tangle of nylon fishing line", bag: "piece of a plastic bag (polyethylene)",
+      mud: "mud sample from the seafloor", anchor: "piece of a steel anchor", sinker: "lead fishing weight",
+    },
+    say: { "g": "grams", "mL": "milliliters", "cm³": "cubic centimeters", "g/mL": "grams per milliliter", "g/cm³": "grams per cubic centimeter" },
+    speechLang: "en-US",
+  },
+  es: {
+    tagline: "Te dan dos medidas. Usa las unidades para saber cuál es cuál y luego encuentra la que falta.",
+    mode: "Modo", practice: "Práctica", test: "Examen", count: "Problemas", style: "Tipo de problema",
+    story: "Historia", numbers: "Solo números", lang: "Idioma", keyctrl: "Ayuda", key: "Clave de unidades",
+    newSet: "Nuevos problemas", newTest: "Nuevo examen",
+    problem: "Problema", read: "Leer en voz alta", find: "Encuentra la medida que falta.",
+    answer: "Tu respuesta", unit: "Unidad", pickUnit: "Elige…", check: "Revisar",
+    correct: "¡Correcto!", wrong: "Casi. Inténtalo otra vez.",
+    hint: "Mira cada unidad. ¿Qué medida falta?",
+    numOk: "Tu número es correcto. Revisa la unidad.", unitOk: "Tu unidad es correcta. Revisa tus cálculos.",
+    needNum: "Primero escribe un número.", needUnit: "Primero elige una unidad.",
+    explTitle: "Esto era cada medida", means: "{u} significa {v}", missing: "Falta: {v}",
+    cover: "Tapa la {L} en el triángulo:", answerIs: "Respuesta:", alsoOk: "{u} también es correcto.",
+    mlcm: "Recuerda: 1 mL = 1 cm³, así que son la misma cantidad de espacio.",
+    floats: "{d} es menos que el agua de mar (cerca de 1.03 g/mL), así que esto flotaría en el océano.",
+    sinks: "{d} es más que el agua de mar (cerca de 1.03 g/mL), así que esto se hundiría en el océano.",
+    testIntro: "Examen: 2 problemas. Resuelve los dos bien al primer intento para aprobar. (La clave de unidades está apagada.)",
+    win: "¡Los dos correctos al primer intento! ¡Aprobaste!",
+    lose: "Examen terminado: {n} de 2 correctos al primer intento. Empieza un nuevo examen para intentarlo otra vez.",
+    done: "¡Terminaste! Buen trabajo.", progress: "{n} de {t} resueltos",
+    calc: "Calculadora", use: "Usar resultado", useTip: "“Usar resultado” pone el número en la última casilla de respuesta que tocaste.",
+    tri: "Triángulo de densidad", triTip: "Toca una letra para taparla. Lo que queda es la fórmula.",
+    D: "Densidad", M: "Masa", V: "Volumen",
+    keyOff: "La clave de unidades está oculta durante el examen.", noVoice: "Este dispositivo no tiene voz de lectura para este idioma.",
+    foot: "Las densidades son valores reales redondeados para cada material. Un hablante nativo debe revisar el texto en español y vietnamita.",
+    stories: [
+      "Tu grupo de laboratorio prueba {o}. Anotan {a} y {b}.",
+      "Una bióloga marina mide {o} y escribe {a} y {b}.",
+      "En clase, prueban {o}. La tabla de datos muestra {a} y {b}.",
+    ],
+    bare: "Datos: {a} y {b}.",
+    mat: {
+      river: "una muestra de agua dulce de río", seaice: "un trozo de hielo marino", blubber: "un trozo de grasa de ballena",
+      shell: "un fragmento de concha marina", basalt: "un trozo de roca basáltica del fondo marino", pumice: "una piedra pómez de la playa",
+      ppcap: "una tapa de botella de plástico (polipropileno)", pet: "un pedazo de botella de agua de plástico (PET)",
+      nylon: "un enredo de hilo de pesca de nailon", bag: "un pedazo de bolsa de plástico (polietileno)",
+      mud: "una muestra de lodo del fondo marino", anchor: "un pedazo de ancla de acero", sinker: "una plomada de pesca",
+    },
+    say: { "g": "gramos", "mL": "mililitros", "cm³": "centímetros cúbicos", "g/mL": "gramos por mililitro", "g/cm³": "gramos por centímetro cúbico" },
+    speechLang: "es-US",
+  },
+  vi: {
+    tagline: "Đề cho hai số đo. Hãy dùng đơn vị để biết số nào là gì, rồi tìm số đo còn thiếu.",
+    mode: "Chế độ", practice: "Luyện tập", test: "Kiểm tra", count: "Số bài", style: "Kiểu bài",
+    story: "Câu chuyện", numbers: "Chỉ có số", lang: "Ngôn ngữ", keyctrl: "Trợ giúp", key: "Bảng đơn vị",
+    newSet: "Bài mới", newTest: "Bài kiểm tra mới",
+    problem: "Bài", read: "Đọc to", find: "Tìm số đo còn thiếu.",
+    answer: "Đáp án", unit: "Đơn vị", pickUnit: "Chọn…", check: "Chấm bài",
+    correct: "Đúng rồi!", wrong: "Chưa đúng. Hãy thử lại.",
+    hint: "Hãy nhìn từng đơn vị. Số đo nào còn thiếu?",
+    numOk: "Số của em đúng. Hãy kiểm tra đơn vị.", unitOk: "Đơn vị của em đúng. Hãy kiểm tra phép tính.",
+    needNum: "Hãy nhập một số trước.", needUnit: "Hãy chọn đơn vị trước.",
+    explTitle: "Mỗi số đo là gì", means: "{u} là {v}", missing: "Còn thiếu: {v}",
+    cover: "Che chữ {L} trên tam giác:", answerIs: "Đáp án:", alsoOk: "{u} cũng đúng.",
+    mlcm: "Nhớ: 1 mL = 1 cm³, nên chúng là cùng một lượng không gian.",
+    floats: "{d} nhỏ hơn nước biển (khoảng 1.03 g/mL), nên vật này sẽ nổi trên biển.",
+    sinks: "{d} lớn hơn nước biển (khoảng 1.03 g/mL), nên vật này sẽ chìm trong biển.",
+    testIntro: "Kiểm tra: 2 bài. Làm đúng cả hai ngay lần đầu để đạt. (Bảng đơn vị bị tắt.)",
+    win: "Đúng cả hai ngay lần đầu. Em đã đạt!",
+    lose: "Hết bài kiểm tra: đúng {n}/2 ngay lần đầu. Hãy làm bài kiểm tra mới để thử lại.",
+    done: "Xong rồi. Làm tốt lắm!", progress: "Đã giải {n}/{t}",
+    calc: "Máy tính", use: "Dùng kết quả", useTip: "“Dùng kết quả” đưa số vào ô đáp án em bấm gần nhất.",
+    tri: "Tam giác khối lượng riêng", triTip: "Bấm vào một chữ để che nó. Phần còn lại là công thức.",
+    D: "Khối lượng riêng", M: "Khối lượng", V: "Thể tích",
+    keyOff: "Bảng đơn vị bị ẩn khi kiểm tra.", noVoice: "Thiết bị này không có giọng đọc cho ngôn ngữ này.",
+    foot: "Khối lượng riêng là giá trị thật đã làm tròn cho từng vật liệu. Người bản xứ nên kiểm tra phần tiếng Tây Ban Nha và tiếng Việt.",
+    stories: [
+      "Nhóm thí nghiệm của em kiểm tra {o}. Các em ghi lại {a} và {b}.",
+      "Một nhà sinh vật học biển đo {o} và ghi lại {a} và {b}.",
+      "Trong lớp, các em kiểm tra {o}. Bảng dữ liệu cho thấy {a} và {b}.",
+    ],
+    bare: "Cho biết: {a} và {b}.",
+    mat: {
+      river: "một mẫu nước sông (nước ngọt)", seaice: "một khối băng biển", blubber: "một miếng mỡ cá voi",
+      shell: "một mảnh vỏ sò", basalt: "một mẩu đá bazan dưới đáy biển", pumice: "một viên đá bọt trên bãi biển",
+      ppcap: "một nắp chai nhựa (polypropylen)", pet: "một mảnh chai nước bằng nhựa (PET)",
+      nylon: "một cuộn dây câu cá nylon", bag: "một mảnh túi nhựa (polyetylen)",
+      mud: "một mẫu bùn dưới đáy biển", anchor: "một mảnh mỏ neo bằng thép", sinker: "một cục chì câu cá",
+    },
+    say: { "g": "gam", "mL": "mi-li-lít", "cm³": "xăng-ti-mét khối", "g/mL": "gam trên mi-li-lít", "g/cm³": "gam trên xăng-ti-mét khối" },
+    speechLang: "vi-VN",
+  },
+};
+
+const UNITS = ["g", "mL", "cm³", "g/mL", "g/cm³"];
+const UNIT_TYPE = { "g": "M", "mL": "V", "cm³": "V", "g/mL": "D", "g/cm³": "D" };
+
+// ---------- App state ----------
+const state = {
+  mode: "practice",   // "practice" | "test"
+  count: 3,           // practice only; test is always 2
+  style: "story",     // "story" | "numbers"
+  lang: "en",
+  showKey: false,
+  problems: [],
+  lastInput: 0,       // index of the answer box clicked last (for calculator "Use result")
+  triCover: null,     // which letter is covered on the big triangle
+};
+
+// Remember a few personal preferences in this browser (safe if storage is blocked).
+try {
+  const saved = JSON.parse(localStorage.getItem("dd-prefs") || "{}");
+  if (T[saved.lang]) state.lang = saved.lang;
+  if (saved.style === "story" || saved.style === "numbers") state.style = saved.style;
+  if ([1, 2, 3].includes(saved.count)) state.count = saved.count;
+} catch (e) { /* storage not available: use defaults */ }
+function savePrefs() {
+  try { localStorage.setItem("dd-prefs", JSON.stringify({ lang: state.lang, style: state.style, count: state.count })); } catch (e) {}
+}
+
+// ---------- Small helpers ----------
+const $ = (id) => document.getElementById(id);
+const randInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const tx = () => T[state.lang];
+function fill(str, vars) { return str.replace(/\{(\w)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m)); }
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+// Format a value stored in tenths: 27 -> "2.7", 120 -> "12"
+function fmt(t10) { return t10 % 10 === 0 ? String(t10 / 10) : (t10 / 10).toFixed(1); }
+
+// ---------- Problem generator ----------
+function makeProblem(unknown, usedMaterials) {
+  let mat;
+  do { mat = pick(MATERIALS); } while (usedMaterials.includes(mat.k) && usedMaterials.length < MATERIALS.length);
+  usedMaterials.push(mat.k);
+
+  const D10 = randInt(mat.d[0], mat.d[1]);
+  let V10, M10;
+  // Half the time allow a volume with a tenths digit (e.g. 4.5 mL), but only
+  // when mass still comes out to an exact tenth. Otherwise use a whole-number volume.
+  for (let tries = 0; tries < 50; tries++) {
+    V10 = Math.random() < 0.5 ? randInt(mat.v[0] * 10, mat.v[1] * 10) : randInt(mat.v[0], mat.v[1]) * 10;
+    if ((D10 * V10) % 10 === 0) break;
+  }
+  if ((D10 * V10) % 10 !== 0) V10 = randInt(mat.v[0], mat.v[1]) * 10; // safe fallback
+  M10 = (D10 * V10) / 10;
+
+  const volUnit = Math.random() < 0.5 ? "mL" : "cm³";
+  // Usually match the density unit to the volume unit; sometimes mix them so students practice 1 mL = 1 cm³.
+  const denUnit = Math.random() < 0.7 ? (volUnit === "mL" ? "g/mL" : "g/cm³") : (volUnit === "mL" ? "g/cm³" : "g/mL");
+
+  const values = { D: { t10: D10, unit: denUnit }, M: { t10: M10, unit: "g" }, V: { t10: V10, unit: volUnit } };
+  const givenKeys = shuffle(["D", "M", "V"].filter((k) => k !== unknown)); // random order so position gives no clue
+
+  return {
+    mat: mat.k, unknown, values, givenKeys,
+    story: randInt(0, 2),
+    input: "", unitSel: "",
+    tries: 0, firstTry: null, solved: false,
+    fb: null,          // { key, cls, hint }
+    showExpl: false,
+    flash: null,       // "good" | "bad" (one-time animation)
+  };
+}
+
+function newSet() {
+  const n = state.mode === "test" ? 2 : state.count;
+  const unknowns = shuffle(["D", "M", "V"]).slice(0, n); // each problem asks for a different variable
+  const used = [];
+  state.problems = unknowns.map((u) => makeProblem(u, used));
+  state.lastInput = 0;
+  renderProblems();
+}
+
+// ---------- Density triangle (SVG) ----------
+// Regions of the triangle: top = M, bottom-left = D, bottom-right = V.
+const TRI = {
+  M: { poly: "120,10 183.7,120 56.3,120", x: 120, y: 98 },
+  D: { poly: "56.3,120 120,120 120,200 10,200", x: 80, y: 180 },
+  V: { poly: "120,120 183.7,120 230,200 120,200", x: 160, y: 180 },
+};
+const FORMULA = { D: "D = M ÷ V", M: "M = D × V", V: "V = M ÷ D" };
+
+function triangleSVG(cover, interactive, cls) {
+  let s = `<svg class="${cls}" viewBox="0 0 240 210" role="img" aria-label="Density triangle: M on top, D and V on the bottom">`;
+  for (const L of ["M", "D", "V"]) {
+    const on = cover === L;
+    s += `<g class="${interactive ? "region" : ""}" data-letter="${L}" ${interactive ? `tabindex="0" role="button" aria-label="Cover ${L}" aria-pressed="${on}"` : ""}>`;
+    s += `<polygon points="${TRI[L].poly}" fill="${on ? "var(--cover)" : "var(--surface)"}" />`;
+    s += `<text x="${TRI[L].x}" y="${TRI[L].y}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="46" fill="${on ? "var(--cover-ink)" : "var(--ink)"}">${L}</text></g>`;
+  }
+  // Outline and dividers
+  s += `<polygon points="120,10 230,200 10,200" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>`;
+  s += `<line x1="56.3" y1="120" x2="183.7" y2="120" stroke="var(--ink)" stroke-width="3"/>`;
+  s += `<line x1="120" y1="120" x2="120" y2="200" stroke="var(--ink)" stroke-width="3"/>`;
+  // ÷ on the horizontal line, × on the vertical line
+  s += `<circle cx="120" cy="120" r="13" fill="var(--chip)" stroke="var(--ink)" stroke-width="2"/><text x="120" y="127" text-anchor="middle" font-size="20" font-weight="700" fill="var(--ink)">÷</text>`;
+  s += `<circle cx="120" cy="165" r="13" fill="var(--chip)" stroke="var(--ink)" stroke-width="2"/><text x="120" y="172" text-anchor="middle" font-size="20" font-weight="700" fill="var(--ink)">×</text>`;
+  return s + `</svg>`;
+}
+
+function renderTriangle() {
+  $("tri-holder").innerHTML = triangleSVG(state.triCover, true, "tri-svg");
+  $("tri-formula").textContent = state.triCover ? FORMULA[state.triCover] : "D = M ÷ V";
+  $("tri-holder").querySelectorAll(".region").forEach((g) => {
+    const act = () => { const L = g.dataset.letter; state.triCover = state.triCover === L ? null : L; renderTriangle(); };
+    g.addEventListener("click", act);
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
+  });
+}
+
+// ---------- Unit key (cheat sheet) ----------
+function renderKey() {
+  const t = tx(), box = $("key-box");
+  if (!state.showKey && state.mode !== "test") { box.hidden = true; return; }
+  if (state.mode === "test") { box.hidden = !state.showKey; box.innerHTML = `<p class="off">${t.keyOff}</p>`; return; }
+  box.hidden = false;
+  box.innerHTML = `<table><tbody>
+    <tr><td>g</td><td>${t.M} (M)</td></tr>
+    <tr><td>mL, cm³</td><td>${t.V} (V)</td></tr>
+    <tr><td>g/mL, g/cm³</td><td>${t.D} (D)</td></tr>
+    <tr><td>1 mL</td><td>= 1 cm³</td></tr></tbody></table>`;
+}
+
+// ---------- Problem text ----------
+function givenText(p, k) { const v = p.values[k]; return `${fmt(v.t10)} ${v.unit}`; }
+function problemHTML(p) {
+  const t = tx();
+  const a = `<span class="given">${givenText(p, p.givenKeys[0])}</span>`;
+  const b = `<span class="given">${givenText(p, p.givenKeys[1])}</span>`;
+  return state.style === "story" ? fill(t.stories[p.story], { o: esc(t.mat[p.mat]), a, b }) : fill(t.bare, { a, b });
+}
+// Same text, with units spelled out, for read-aloud
+function problemSpeech(p) {
+  const t = tx();
+  const say = (k) => `${fmt(p.values[k].t10)} ${t.say[p.values[k].unit]}`;
+  const a = say(p.givenKeys[0]), b = say(p.givenKeys[1]);
+  const main = state.style === "story" ? fill(t.stories[p.story], { o: t.mat[p.mat], a, b }) : fill(t.bare, { a, b });
+  return `${main} ${t.find}`;
+}
+
+// ---------- Explanation shown after a wrong answer ----------
+function explanationHTML(p) {
+  const t = tx(), u = p.unknown, v = p.values;
+  const lines = p.givenKeys.map((k) =>
+    `<li><span class="given">${givenText(p, k)}</span> → ${fill(t.means, { u: esc(v[k].unit), v: `<span class="var">${t[k]} (${k})</span>` })}</li>`
+  ).join("");
+  let work;
+  if (u === "D") work = `${fmt(v.M.t10)} ÷ ${fmt(v.V.t10)} = ${fmt(v.D.t10)}`;
+  if (u === "M") work = `${fmt(v.D.t10)} × ${fmt(v.V.t10)} = ${fmt(v.M.t10)}`;
+  if (u === "V") work = `${fmt(v.M.t10)} ÷ ${fmt(v.D.t10)} = ${fmt(v.V.t10)}`;
+
+  // Best unit for the answer: match the units already in the problem
+  let ansUnit = v[u].unit, alt = "";
+  if (u === "D") { ansUnit = v.V.unit === "mL" ? "g/mL" : "g/cm³"; alt = ansUnit === "g/mL" ? "g/cm³" : "g/mL"; }
+  if (u === "V") { ansUnit = v.D.unit === "g/mL" ? "mL" : "cm³"; alt = ansUnit === "mL" ? "cm³" : "mL"; }
+
+  // Remind students that mL and cm³ are the same whenever cm³ shows up anywhere in this problem
+  const usesCm3 = v.V.unit === "cm³" || v.D.unit === "g/cm³";
+  // Marine connection: compare to ocean water to say float or sink
+  const dTxt = `${fmt(v.D.t10)} g/mL`;
+  const floatNote = v.D.t10 / 10 < OCEAN_DENSITY ? fill(t.floats, { d: dTxt }) : fill(t.sinks, { d: dTxt });
+
+  return `<div class="expl">
+    ${triangleSVG(u, false, "mini")}
+    <div>
+      <h3>${t.explTitle}</h3>
+      <ul>${lines}<li><strong>${fill(t.missing, { v: `${t[u]} (${u})` })}</strong></li></ul>
+      <p>${fill(t.cover, { L: u })} <strong style="font-family:var(--font-num)">${FORMULA[u]}</strong></p>
+      <span class="work">${work}</span>
+      <p><strong>${t.answerIs} ${fmt(v[u].t10)} ${ansUnit}</strong>${alt ? ` <span class="note">${fill(t.alsoOk, { u: alt })}</span>` : ""}</p>
+      ${usesCm3 ? `<p class="note">${t.mlcm}</p>` : ""}
+      <p class="note">${floatNote}</p>
+    </div>
+  </div>`;
+}
+
+// ---------- Render problems ----------
+function renderProblems() {
+  const t = tx(), main = $("main");
+  const solved = state.problems.filter((p) => p.solved).length, total = state.problems.length;
+  let html = "";
+
+  if (state.mode === "test") html += `<div class="banner">${t.testIntro}</div>`;
+
+  state.problems.forEach((p, i) => {
+    const locked = p.solved;
+    html += `<article class="card ${p.solved ? "solved" : ""} ${p.flash ? "flash-" + p.flash : ""}" id="card-${i}">
+      <div class="card-head">
+        <h2>${t.problem} ${i + 1}</h2>
+        ${p.solved ? `<span class="badge">✓ ${t.correct}</span>` : ""}
+        <button type="button" class="speak" data-speak="${i}" aria-label="${t.read}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>${t.read}
+        </button>
+      </div>
+      <p class="ptext">${problemHTML(p)}</p>
+      <p class="find">${t.find}</p>
+      <div class="answer-row">
+        <div class="field"><label for="ans-${i}">${t.answer}</label>
+          <input id="ans-${i}" data-i="${i}" type="text" inputmode="decimal" autocomplete="off" value="${esc(p.input)}" ${locked ? "disabled" : ""}></div>
+        <div class="field"><label for="unit-${i}">${t.unit}</label>
+          <select id="unit-${i}" data-i="${i}" ${locked ? "disabled" : ""}>
+            <option value="">${t.pickUnit}</option>
+            ${UNITS.map((u) => `<option value="${u}" ${p.unitSel === u ? "selected" : ""}>${u}</option>`).join("")}
+          </select></div>
+        <button type="button" class="btn" data-check="${i}" ${locked ? "disabled" : ""}>${t.check}</button>
+      </div>
+      <p class="feedback ${p.fb ? p.fb.cls : ""}" role="status">${p.fb ? t[p.fb.key] + (p.fb.hint ? `<span class="hint">${t.hint}</span>` : "") : ""}</p>
+      ${p.showExpl ? explanationHTML(p) : ""}
+    </article>`;
+  });
+
+  // Status line / end-of-round message
+  if (solved === total && total > 0) {
+    if (state.mode === "test") {
+      const firsts = state.problems.filter((p) => p.firstTry).length;
+      html += firsts === total ? `<div class="banner win">${t.win}</div>` : `<div class="banner lose">${fill(t.lose, { n: firsts })}</div>`;
+      html += `<div><button type="button" class="btn" id="again">${t.newTest}</button></div>`;
+    } else {
+      html += `<div class="banner win">${t.done}</div><div><button type="button" class="btn" id="again">${t.newSet}</button></div>`;
+    }
+  } else {
+    html += `<p class="progress">${fill(t.progress, { n: solved, t: total })}</p>`;
+  }
+
+  main.innerHTML = html;
+  state.problems.forEach((p) => (p.flash = null)); // flash plays once
+  wireProblemEvents();
+}
+
+function wireProblemEvents() {
+  const main = $("main");
+  main.querySelectorAll("input[data-i]").forEach((el) => {
+    const i = +el.dataset.i;
+    el.addEventListener("input", () => (state.problems[i].input = el.value));
+    el.addEventListener("focus", () => (state.lastInput = i));
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") checkAnswer(i); });
+  });
+  main.querySelectorAll("select[data-i]").forEach((el) => {
+    const i = +el.dataset.i;
+    el.addEventListener("change", () => (state.problems[i].unitSel = el.value));
+    el.addEventListener("focus", () => (state.lastInput = i));
+  });
+  main.querySelectorAll("[data-check]").forEach((b) => b.addEventListener("click", () => checkAnswer(+b.dataset.check)));
+  main.querySelectorAll("[data-speak]").forEach((b) => b.addEventListener("click", () => speak(+b.dataset.speak)));
+  const again = $("again"); if (again) again.addEventListener("click", newSet);
+}
+
+// ---------- Checking answers ----------
+function checkAnswer(i) {
+  const p = state.problems[i];
+  if (p.solved) return;
+  const raw = p.input.trim().replace(",", ".");
+  const num = Number(raw);
+  if (raw === "" || !isFinite(num)) { p.fb = { key: "needNum", cls: "bad" }; return rerenderKeepFocus(i, "ans"); }
+  if (!p.unitSel) { p.fb = { key: "needUnit", cls: "bad" }; return rerenderKeepFocus(i, "unit"); }
+
+  const target = p.values[p.unknown].t10;
+  const numRight = Math.abs(num * 10 - target) < 0.01;           // must match to the tenth (2.70 also OK)
+  const unitRight = UNIT_TYPE[p.unitSel] === p.unknown;           // g/mL and g/cm³ both count for density, mL and cm³ for volume
+  p.tries++;
+
+  if (numRight && unitRight) {
+    p.solved = true;
+    if (p.firstTry === null) p.firstTry = true;
+    p.fb = { key: "correct", cls: "good" };
+    p.flash = "good";
+    renderProblems();
+    afterSolve();
+    return;
+  }
+
+  if (p.firstTry === null) p.firstTry = false;
+  p.flash = "bad";
+  const key = numRight ? "numOk" : unitRight ? "unitOk" : "wrong";
+  if (state.mode === "test") {
+    // Test: show the explanation right away; student may still fix it, but no confetti.
+    p.fb = { key, cls: "bad" }; p.showExpl = true;
+  } else if (p.tries === 1) {
+    // Practice, 1st miss: try again + hint
+    p.fb = { key, cls: "bad", hint: key === "wrong" };
+  } else {
+    // Practice, 2nd miss or later: show what was what
+    p.fb = { key, cls: "bad" }; p.showExpl = true;
+  }
+  rerenderKeepFocus(i, "ans");
+}
+
+function rerenderKeepFocus(i, which) {
+  renderProblems();
+  const el = $(`${which}-${i}`); if (el) el.focus({ preventScroll: true });
+}
+
+function afterSolve() {
+  const all = state.problems.every((p) => p.solved);
+  if (all && state.mode === "test" && state.problems.every((p) => p.firstTry)) confetti();
+  // Move focus to the next unsolved problem
+  const next = state.problems.findIndex((p) => !p.solved);
+  if (next >= 0) { const el = $(`ans-${next}`); if (el) el.focus({ preventScroll: false }); }
+}
+
+// ---------- Read aloud (browser text-to-speech) ----------
+function speak(i) {
+  const t = tx();
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(problemSpeech(state.problems[i]));
+  u.lang = t.speechLang;
+  u.rate = 0.9; // slightly slower for EL students
+  const voices = speechSynthesis.getVoices();
+  const prefix = t.speechLang.slice(0, 2);
+  const voice = voices.find((v) => v.lang === t.speechLang) || voices.find((v) => v.lang && v.lang.startsWith(prefix));
+  if (voice) u.voice = voice;
+  else if (voices.length) { const p = state.problems[i]; p.fb = { key: "noVoice", cls: "bad" }; renderProblems(); return; }
+  speechSynthesis.speak(u);
+}
+
+// ---------- Calculator ----------
+// A small, safe calculator: builds an expression string and evaluates it with normal order of operations (no eval()).
+const calc = { expr: "", result: null };
+const CALC_KEYS = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "=", "+", "C", "⌫", "USE"];
+
+function calcEvaluate(expr) {
+  const tokens = expr.match(/\d+\.?\d*|\.\d+|[+−×÷]/g);
+  if (!tokens) return null;
+  const nums = [], ops = [];
+  const prec = { "+": 1, "−": 1, "×": 2, "÷": 2 };
+  const apply = () => {
+    const b = nums.pop(), a = nums.pop(), op = ops.pop();
+    if (a === undefined || b === undefined) throw new Error("bad");
+    if (op === "÷" && b === 0) throw new Error("div0");
+    nums.push(op === "+" ? a + b : op === "−" ? a - b : op === "×" ? a * b : a / b);
+  };
+  let expectNum = true;
+  for (const tk of tokens) {
+    if (prec[tk]) {
+      if (expectNum) { if (tk === "−") { nums.push(0); } else throw new Error("bad"); } // allow leading minus
+      while (ops.length && prec[ops[ops.length - 1]] >= prec[tk]) apply();
+      ops.push(tk); expectNum = true;
+    } else { nums.push(parseFloat(tk)); expectNum = false; }
+  }
+  if (expectNum) throw new Error("bad");
+  while (ops.length) apply();
+  return nums[0];
+}
+function calcFormat(n) { return String(Number(n.toFixed(6))); }
+
+function calcPress(k) {
+  const isOp = (c) => "+−×÷".includes(c);
+  if (k === "C") { calc.expr = ""; calc.result = null; }
+  else if (k === "⌫") { calc.expr = calc.expr.slice(0, -1); calc.result = null; }
+  else if (k === "=") {
+    try { const r = calcEvaluate(calc.expr); if (r !== null) { calc.result = r; } } catch (e) { calc.result = "Error"; }
+  }
+  else if (k === "USE") { useCalcResult(); return; }
+  else {
+    // After a result, typing an operator continues from it; typing a number starts fresh.
+    if (calc.result !== null && calc.result !== "Error") { calc.expr = isOp(k) ? calcFormat(calc.result) : ""; }
+    else if (calc.result === "Error") calc.expr = "";
+    calc.result = null;
+    if (isOp(k) && isOp(calc.expr.slice(-1))) calc.expr = calc.expr.slice(0, -1); // replace double operator
+    if (k === ".") { const last = calc.expr.split(/[+\−×÷]/).pop(); if (last.includes(".")) return; }
+    calc.expr += k;
+  }
+  renderCalc();
+}
+function renderCalc() {
+  const shown = calc.result === null ? (calc.expr || "0") : calc.result === "Error" ? "Error" : calcFormat(calc.result);
+  $("calc-expr").textContent = calc.result !== null ? calc.expr + " =" : "";
+  $("calc-val").textContent = shown;
+}
+function useCalcResult() {
+  let val = calc.result !== null && calc.result !== "Error" ? calcFormat(calc.result) : calc.expr;
+  if (!val || !/^-?\d*\.?\d+$/.test(val)) return;
+  let i = state.lastInput;
+  if (!state.problems[i] || state.problems[i].solved) i = state.problems.findIndex((p) => !p.solved);
+  if (i < 0) return;
+  state.problems[i].input = val;
+  const el = $(`ans-${i}`); if (el) { el.value = val; el.focus(); }
+}
+function buildCalc() {
+  const t = tx();
+  $("calc-keys").innerHTML = CALC_KEYS.map((k) => {
+    const cls = k === "=" ? "eq" : "+−×÷".includes(k) ? "op" : k === "USE" ? "use" : "";
+    const label = k === "USE" ? t.use : k;
+    const aria = { "÷": "divide", "×": "times", "−": "minus", "+": "plus", "C": "clear", "⌫": "delete", "=": "equals" }[k];
+    return `<button type="button" class="${cls}" data-k="${k}" ${aria ? `aria-label="${aria}"` : ""}>${label}</button>`;
+  }).join("");
+  $("calc-keys").querySelectorAll("button").forEach((b) => {
+    b.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus in the answer box
+    b.addEventListener("click", () => calcPress(b.dataset.k));
+  });
+}
+
+// ---------- Confetti (test mode, both correct on first try) ----------
+function confetti() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; // the green banner still shows
+  const cv = $("confetti"), ctx = cv.getContext("2d");
+  cv.hidden = false; cv.width = innerWidth; cv.height = innerHeight;
+  const colors = ["#0a7584", "#3ec1d0", "#f4a23c", "#1d7f47", "#e85d75", "#ffd54a"];
+  const bits = Array.from({ length: 160 }, () => ({
+    x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.5,
+    w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, vy: 2 + Math.random() * 3, vx: -1.5 + Math.random() * 3,
+    r: Math.random() * Math.PI, vr: -0.2 + Math.random() * 0.4, c: pick(colors),
+  }));
+  const start = performance.now();
+  (function frame(now) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    bits.forEach((b) => {
+      b.x += b.vx; b.y += b.vy; b.r += b.vr;
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
+    });
+    if (now - start < 3500) requestAnimationFrame(frame); else { ctx.clearRect(0, 0, cv.width, cv.height); cv.hidden = true; }
+  })(start);
+}
+
+// ---------- Settings bar ----------
+function renderChrome() {
+  const t = tx();
+  document.documentElement.lang = state.lang;
+  $("t-tagline").textContent = t.tagline;
+  $("t-mode").textContent = t.mode; $("t-count").textContent = t.count; $("t-style").textContent = t.style;
+  $("t-lang").textContent = t.lang; $("t-keyctrl").textContent = t.keyctrl;
+  $("mode-practice").textContent = t.practice; $("mode-test").textContent = t.test;
+  $("style-story").textContent = t.story; $("style-numbers").textContent = t.numbers;
+  $("key-toggle").textContent = t.key;
+  $("new-set").textContent = state.mode === "test" ? t.newTest : t.newSet;
+  $("t-tri").textContent = t.tri; $("t-tritip").textContent = t.triTip;
+  $("t-calc").textContent = t.calc; $("t-usetip").textContent = t.useTip;
+  $("foot").textContent = t.foot;
+
+  const press = (sel, attr, val) => document.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === String(val))));
+  press("#seg-mode button", "mode", state.mode);
+  press("#seg-style button", "style", state.style);
+  press("#seg-lang button", "lang", state.lang);
+  press("#seg-count button", "count", state.mode === "test" ? 2 : state.count);
+  document.querySelectorAll("#seg-count button").forEach((b) => (b.disabled = state.mode === "test"));
+  $("key-toggle").disabled = state.mode === "test";
+  $("key-toggle").setAttribute("aria-pressed", String(state.showKey && state.mode !== "test"));
+  buildCalc();
+  renderKey();
+}
+
+document.querySelectorAll("#seg-mode button").forEach((b) => b.addEventListener("click", () => {
+  if (state.mode === b.dataset.mode) return;
+  state.mode = b.dataset.mode; renderChrome(); newSet();
+}));
+document.querySelectorAll("#seg-count button").forEach((b) => b.addEventListener("click", () => {
+  state.count = +b.dataset.count; savePrefs(); renderChrome(); newSet();
+}));
+document.querySelectorAll("#seg-style button").forEach((b) => b.addEventListener("click", () => {
+  state.style = b.dataset.style; savePrefs(); renderChrome(); renderProblems();
+}));
+document.querySelectorAll("#seg-lang button").forEach((b) => b.addEventListener("click", () => {
+  state.lang = b.dataset.lang; savePrefs(); renderChrome(); renderProblems();
+}));
+$("key-toggle").addEventListener("click", () => { state.showKey = !state.showKey; renderChrome(); });
+$("new-set").addEventListener("click", newSet);
+if ("speechSynthesis" in window) speechSynthesis.getVoices(); // warm up voice list
+
+// ---------- Start ----------
+renderChrome();
+renderTriangle();
+renderCalc();
+newSet();
+</script>
+
+</body></html>

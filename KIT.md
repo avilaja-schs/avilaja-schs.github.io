@@ -54,3 +54,5 @@ The block is identical everywhere; only the settings on `<div id="kit-bar" ...>`
 - Lab pictures live in `thumbs/<repo>.jpg` (640x400). A lab with no picture shows its emoji.
 - In every tool's kit script, "All tools" now goes **back** to the class page the student came from (Home, Biology or Marine Biology) when they arrived from the site; otherwise it opens the home page. Organism of the Week slides have their own "← Back" button doing the same.
 - TEST PREP labs also carry the "SCORE SEND v1" block (sends passing scores to the Lab Scores sheet via score-collector/Code.gs).
+| biochemistry, cell-cycle-lab (folders in this repo, added Dec 31, 2026) | — · data-repo points at the folder's own file (like seaweed-id) | kit |
+| dna-replication, photosynthesis-lab, clam-dissection, density-detective, hotspot-studio (folders, Dec 31, 2026) | no bar yet (built before the kit) | — |
