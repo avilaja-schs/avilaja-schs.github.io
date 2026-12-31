@@ -71,3 +71,9 @@ The block is identical everywhere; only the settings on `<div id="kit-bar" ...>`
 Shared code for the newer labs: kit-core.js (language, read aloud, screens), kit-chart.js (graphs), kit-quiz.js (Practice, Test 2-of-2, TEST PREP certificate), kit.css.
 Each lab folder has settings.js (window.LAB: key, title, mix of TEST PREP topics, certificate line, footer), one or more lab files that push their screen names into ORDER, and qs.js (LAB_QS + LAB_MAKERS).
 A change in labkit/ changes all six labs, so test every lab after editing it.
+
+## v1.1 (Dec 31, 2026): big phone Back button
+- Kit bar block now adds `#kit-back` (bottom-left, only at ≤820 px wide or touch screens). It calls `window.kitBack()` first if the tool defines one (LAB KIT labs: go back to the lab list; in TEST PREP it asks before leaving), else acts like "All tools".
+- "All tools"/Back go to the class page the student came from, or back to avilasci.org if they came from there (no more `history.back()`, which hash-based labs broke).
+- Pages without the kit bar (dna-replication, photosynthesis-lab, clam-dissection, density-detective, seaweed-id, Biology and Marine Biology class pages) carry the stand-alone **BACK v1** block instead. Class pages use `data-up="1"`: Back goes up to Home, or to avilasci.org if the student started there (sessionStorage `avs-from`).
+- Pushed to all 15 tool repos and this repo. Study Cards (study-hub repo) has its own `#phone-back` in src/pub.js.
