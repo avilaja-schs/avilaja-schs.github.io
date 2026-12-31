@@ -56,3 +56,18 @@ The block is identical everywhere; only the settings on `<div id="kit-bar" ...>`
 - TEST PREP labs also carry the "SCORE SEND v1" block (sends passing scores to the Lab Scores sheet via score-collector/Code.gs).
 | biochemistry, cell-cycle-lab (folders in this repo, added Dec 31, 2026) | — · data-repo points at the folder's own file (like seaweed-id) | kit |
 | dna-replication, photosynthesis-lab, clam-dissection, density-detective, hotspot-studio (folders, Dec 31, 2026) | no bar yet (built before the kit) | — |
+
+## Labs built on the LAB KIT engine (Dec 31, 2026)
+| Folder | Engine | Bar | Added |
+|---|---|---|---|
+| natural-selection/ | LAB KIT engine (../labkit) | kit | Dec 31 2026 |
+| protein-synthesis/ | LAB KIT engine (../labkit) | kit | Dec 31 2026 |
+| homeostasis/ | LAB KIT engine (../labkit) | kit | Dec 31 2026 |
+| tides/ | LAB KIT engine (../labkit), live NOAA data + data.js snapshot | kit | Dec 31 2026 |
+| kelp-forest/ | LAB KIT engine (../labkit) | kit | Dec 31 2026 |
+| ocean-acidification/ | LAB KIT engine (../labkit) | kit | Dec 31 2026 |
+
+## LAB KIT engine (labkit/)
+Shared code for the newer labs: kit-core.js (language, read aloud, screens), kit-chart.js (graphs), kit-quiz.js (Practice, Test 2-of-2, TEST PREP certificate), kit.css.
+Each lab folder has settings.js (window.LAB: key, title, mix of TEST PREP topics, certificate line, footer), one or more lab files that push their screen names into ORDER, and qs.js (LAB_QS + LAB_MAKERS).
+A change in labkit/ changes all six labs, so test every lab after editing it.

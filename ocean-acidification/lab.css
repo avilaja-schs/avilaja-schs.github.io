@@ -1,0 +1,4 @@
+/* page-only looks */
+.beakers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.beaker{text-align:center}
+.steps2{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+input[type=range]{width:100%;height:40px;accent-color:#0b5c9e}

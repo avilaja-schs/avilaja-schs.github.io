@@ -1,0 +1,4 @@
+/* page-only looks */
+.loop{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.loop span{padding:8px 10px;border-radius:10px;background:var(--bg);border:2px solid var(--line);font-weight:700;font-size:15px}.loop span.on{border-color:#d55e00;background:#fff1e6;color:#5a2a00}.loop i{font-style:normal;color:var(--soft)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}.sort{background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px}.sort.ok{border-color:var(--ok);background:var(--okbg)}.sort p{font-weight:700;margin-bottom:8px}
+input[type=range]{width:100%;height:36px;accent-color:#0b5c9e}

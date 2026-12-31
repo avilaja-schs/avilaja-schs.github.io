@@ -1,0 +1,8 @@
+/* page-only looks */
+.bases{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.base{width:38px;height:44px;display:grid;place-items:center;border-radius:8px;font:800 20px/1 ui-monospace,Consolas,monospace;color:#fff}
+.codon{display:inline-flex;gap:2px;padding:3px;border-radius:10px;border:2px dashed transparent}.codon.now{border-color:#d55e00}
+.A{background:#d55e00}.T{background:#0b5c9e}.U{background:#7a3fa0}.G{background:#19733f}.C{background:#b58900}.empty{background:var(--panel);color:var(--soft);border:2px dashed var(--line)}
+.keys .b{min-width:64px;font:800 24px/1 ui-monospace,Consolas,monospace;justify-content:center;text-align:center}
+.chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.aa{min-width:58px;padding:8px 10px;border-radius:999px;background:#f3d9b1;color:#3a2600;font-weight:800;text-align:center;border:2px solid #b07a2a}.aa.diff{background:#ffd0c4;border-color:#c0392b}.aa.stop{background:#ddd;border-color:#888}
+table.code td,table.code th{padding:4px 6px;font-size:14px;text-align:center}table.code td b{font-family:ui-monospace,Consolas,monospace}
+.mbase{cursor:pointer;border:0}

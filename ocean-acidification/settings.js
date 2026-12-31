@@ -1,0 +1,14 @@
+/* OCEAN ACIDIFICATION LAB (Marine Biology) - page settings. Lab 1: the chemistry. Lab 2: CO2 into seawater vs. water with no buffer. Lab 3: shell builders. */
+window.LAB = {
+  key: 'oa',
+  title: ['Ocean Acidification Lab', 'Laboratorio de Acidificación del Océano', 'Phòng thí nghiệm Axit hóa đại dương'],
+  order: [],
+  mix: ['chem', 'chem', 'chem', 'beakers', 'beakers', 'beakers', 'beakers', 'shells', 'shells', 'shells'],
+  line: ['passed the Ocean Acidification Lab test prep', 'pasó el TEST PREP del Laboratorio de Acidificación del Océano', 'đã đạt TEST PREP bài Axit hóa đại dương'],
+  home: ['The ocean soaks up carbon dioxide (CO₂) from the air. Find out what that does to the water and to animals with shells.', 'El océano absorbe dióxido de carbono (CO₂) del aire. Descubre qué le hace al agua y a los animales con concha.', 'Đại dương hấp thụ khí cacbonic (CO₂) từ không khí. Hãy tìm hiểu điều đó ảnh hưởng thế nào đến nước biển và động vật có vỏ.'],
+  colors: ['#cfe6f5', '#d9cdf0', '#f6dccb'],
+  foot: [
+    'Mr. Avila\'s Science · Marine Biology. The beaker lab is a computer model (carbonate chemistry at 25 °C, simplified). Facts: <a href="https://www.pmel.noaa.gov/co2/story/What+is+Ocean+Acidification%3F">NOAA PMEL: What is ocean acidification?</a>, Mauna Loa CO₂ annual means from <a href="https://gml.noaa.gov/ccgg/trends/data.html">NOAA Global Monitoring Laboratory</a> (and Scripps), <a href="https://doi.org/10.4319/lo.2012.57.3.0698">Barton et al. 2012</a> (Oregon oyster hatchery), <a href="https://doi.org/10.1098/rspb.2014.0123">Bednaršek et al. 2014</a> (pteropods off the U.S. West Coast).',
+    'Ciencias del Sr. Avila · Biología Marina. El laboratorio de vasos es un modelo de computadora (química del carbonato a 25 °C, simplificada). Datos: <a href="https://www.pmel.noaa.gov/co2/story/What+is+Ocean+Acidification%3F">NOAA PMEL: ¿Qué es la acidificación del océano?</a>, promedios anuales de CO₂ de Mauna Loa del <a href="https://gml.noaa.gov/ccgg/trends/data.html">Laboratorio de Monitoreo Global de NOAA</a> (y Scripps), <a href="https://doi.org/10.4319/lo.2012.57.3.0698">Barton et al. 2012</a> (criadero de ostras de Oregón), <a href="https://doi.org/10.1098/rspb.2014.0123">Bednaršek et al. 2014</a> (pterópodos de la costa oeste de EE. UU.).',
+    'Lớp Khoa học của thầy Avila · Sinh học Biển. Thí nghiệm cốc là mô hình máy tính (hóa học cacbonat ở 25 °C, đơn giản hóa). Thông tin: <a href="https://www.pmel.noaa.gov/co2/story/What+is+Ocean+Acidification%3F">NOAA PMEL: Axit hóa đại dương là gì?</a>, CO₂ trung bình năm ở Mauna Loa từ <a href="https://gml.noaa.gov/ccgg/trends/data.html">Phòng thí nghiệm Giám sát Toàn cầu NOAA</a> (và Scripps), <a href="https://doi.org/10.4319/lo.2012.57.3.0698">Barton và cộng sự 2012</a> (trại nuôi hàu ở Oregon), <a href="https://doi.org/10.1098/rspb.2014.0123">Bednaršek và cộng sự 2014</a> (ốc bướm ngoài khơi bờ Tây Hoa Kỳ).']
+};
