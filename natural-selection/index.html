@@ -38,6 +38,14 @@
   min-height: 34px; padding: 6px 12px; border-radius: 8px; align-items: center; gap: 6px; }
 #kit-bar.kit-teacher .kit-edit { display: inline-flex; }
 #kit-bar a:focus-visible, #kit-bar button:focus-visible { outline: 3px solid #f4a23c !important; outline-offset: 2px; }
+/* v1.1: big Back button on phones and tablets (Safari on iPhone has no easy back) */
+#kit-back { display: none; }
+@media (max-width: 820px), (pointer: coarse) {
+  #kit-back { display: inline-flex; align-items: center; gap: 6px; position: fixed; z-index: 2147483000; left: max(12px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    min-height: 52px; padding: 0 20px; border-radius: 999px; border: 2px solid #ffffff; background: #0a7584; color: #ffffff; font: 700 18px/1 "Lexend", "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; }
+  body.kit-has-back { padding-bottom: 84px !important; }
+}
+@media print { #kit-back { display: none !important; } }
 @media print { #kit-bar { display: none; } }
 </style>
 <div id="kit-bar" data-repo="avilaja-schs.github.io/edit/main/natural-selection/index.html?" data-adopt="" data-dark="kit">
@@ -70,7 +78,7 @@
     if (homeLink) homeLink.addEventListener("click", function (e) {
       try {
         var ref = document.referrer ? new URL(document.referrer) : null;
-        if (ref && ref.host === location.host && /^\/(biology\/|marine-biology\/)?(index\.html)?$/.test(ref.pathname) && history.length > 1) { e.preventDefault(); history.back(); }
+        if (ref && ref.host === location.host && /^\/(biology\/|marine-biology\/)?(index\.html)?$/.test(ref.pathname) ) { e.preventDefault(); location.href = ref.href; }
       } catch (x) {}
     });
     document.getElementById("kit-edit").href = "https://github.com/avilaja-schs/" + bar.getAttribute("data-repo") + "/edit/main/index.html";
@@ -92,6 +100,14 @@
       b.addEventListener("click", function () { var next = isDark() ? "light" : "dark"; root.setAttribute("data-theme", next); store(THEME, next); label(); });
       label(); slot.insertBefore(b, slot.firstChild);
     }
+    // v1.1: big Back button for phones. A tool can set window.kitBack = function () { ...; return true; } to go back inside itself first.
+    var back = document.createElement("button"); back.type = "button"; back.id = "kit-back"; back.setAttribute("aria-label", "Back");
+    back.innerHTML = '<span aria-hidden="true">&#8592;</span> Back';
+    back.addEventListener("click", function () {
+      if (typeof window.kitBack === "function" && window.kitBack()) return;
+      if (homeLink) homeLink.click(); else history.back();
+    });
+    document.body.appendChild(back); document.body.classList.add("kit-has-back");
     var on = store(KEY) === "1";
     function show() { bar.classList.toggle("kit-teacher", on); }
     show();

@@ -107,5 +107,7 @@ document.addEventListener('click', e => {
   if (d.a === 'goPractice') { PR.topic = d.v; PR.q = null; return go('practice'); }
   if (d.a) VIEWS[view].act(d.a, d.v, b);
 });
+// phone Back button (kit bar v1.1): inside a lab, go back to this page's list of labs first; in TEST PREP, ask before leaving
+window.kitBack = () => { if (!$('pop').hidden) { unpop(); return true; } if (locked()) { $('prepBtn').click(); return true; } if (view !== 'home') { go('home'); return true; } return false; };
 addEventListener('hashchange', () => { const h = location.hash.slice(1) || 'home'; if (h === view) return; if (locked()) { location.hash = view; return; } go(h, true); });
 const FOOT = LAB.foot;

@@ -197,8 +197,10 @@ def topbar(rel, current):
     nav = "".join(f'<a href="{h}"{" aria-current=page" if k == current else ""}>{e(t)}</a>' for t, h, k in links)
     return f'<header class="site-head"><div class="wrap"><a class="brand" href="{rel}">🔬 {e(SITE_TITLE)}</a><nav class="nav" aria-label="Main">{nav}</nav></div></header>'
 
-def foot():
-    return '<footer class="site-foot"><div class="wrap">Every lab works on a phone or Chromebook, no sign-in needed. Labs marked <b>TEST PREP</b> send your passing score to Mr. Avila.</div></footer>\n</body>\n</html>\n'
+BACK_BLOCK = '<!-- ===== BACK v1 (big Back button on phones; same block on every page without the kit bar) ===== -->\n<style id="back-v1-css">\n#kit-back { display: none; }\n@media (max-width: 820px), (pointer: coarse) {\n  #kit-back { display: inline-flex; align-items: center; gap: 6px; position: fixed; z-index: 2147483000; left: max(12px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));\n    min-height: 52px; padding: 0 20px; border-radius: 999px; border: 2px solid #ffffff; background: #0a7584; color: #ffffff; font: 700 18px/1 "Lexend", "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; }\n  body.kit-has-back { padding-bottom: 84px !important; }\n}\n@media print { #kit-back { display: none !important; } }\n</style>\n<script id="back-v1-js" data-home="../">\n(function () {\n  // Goes back to the page the student came from on this site; otherwise to HOME (set on the script tag).\n  var HOME = (document.currentScript && document.currentScript.getAttribute("data-home")) || "https://avilaja-schs.github.io/";\n  function start() {\n    var b = document.createElement("button"); b.type = "button"; b.id = "kit-back"; b.setAttribute("aria-label", "Back");\n    b.innerHTML = \'<span aria-hidden="true">&#8592;</span> Back\';\n    b.addEventListener("click", function () {\n      if (typeof window.kitBack === "function" && window.kitBack()) return;\n      try { var ref = document.referrer ? new URL(document.referrer) : null; if (ref && ref.host === location.host && ref.href !== location.href) { location.href = ref.href; return; } } catch (e) {}\n      location.href = HOME;\n    });\n    document.body.appendChild(b); document.body.classList.add("kit-has-back");\n  }\n  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();\n})();\n</script>\n<!-- ===== BACK v1 END ===== -->\n'  # big phone Back button (BACK v1), class pages only
+
+def foot(back=False):
+    return (BACK_BLOCK if back else '') + '<footer class="site-foot"><div class="wrap">Every lab works on a phone or Chromebook, no sign-in needed. Labs marked <b>TEST PREP</b> send your passing score to Mr. Avila.</div></footer>\n</body>\n</html>\n'
 
 def href(slug):
     """Where a lab opens: its own address if it has one, else its folder on this site."""
@@ -262,7 +264,7 @@ def section(k):
             f'<section class="sec-hero"><div class="wrap"><h1>{S["emo"]} {e(S["title"])}</h1><p>{e(S["blurb"])}</p>'
             f'<nav class="jump" aria-label="Units">{jump}</nav></div></section>'
             f'<main class="wrap">{week_box([k], rel, False)}{units}</main></div>')
-    write(f"{k}/index.html", head(f'{S["title"]} · {SITE_TITLE}', rel) + body + foot())
+    write(f"{k}/index.html", head(f'{S["title"]} · {SITE_TITLE}', rel) + body + foot(True))
 
 if __name__ == "__main__":
     for k in SECTIONS: assert all(s in LABS for u in SECTIONS[k]["units"] for s in u[2]), k

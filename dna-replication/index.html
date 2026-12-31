@@ -990,4 +990,32 @@ F.order=shuffle(TK);newBP(1);newDrag();renderAll();
 }
 </script>
 
+<!-- ===== BACK v1 (big Back button on phones; same block on every page without the kit bar) ===== -->
+<style id="back-v1-css">
+#kit-back { display: none; }
+@media (max-width: 820px), (pointer: coarse) {
+  #kit-back { display: inline-flex; align-items: center; gap: 6px; position: fixed; z-index: 2147483000; left: max(12px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    min-height: 52px; padding: 0 20px; border-radius: 999px; border: 2px solid #ffffff; background: #0a7584; color: #ffffff; font: 700 18px/1 "Lexend", "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; }
+  body.kit-has-back { padding-bottom: 84px !important; }
+}
+@media print { #kit-back { display: none !important; } }
+</style>
+<script id="back-v1-js" data-home="https://avilaja-schs.github.io/">
+(function () {
+  // Goes back to the page the student came from on this site; otherwise to HOME (set on the script tag).
+  var HOME = (document.currentScript && document.currentScript.getAttribute("data-home")) || "https://avilaja-schs.github.io/";
+  function start() {
+    var b = document.createElement("button"); b.type = "button"; b.id = "kit-back"; b.setAttribute("aria-label", "Back");
+    b.innerHTML = '<span aria-hidden="true">&#8592;</span> Back';
+    b.addEventListener("click", function () {
+      if (typeof window.kitBack === "function" && window.kitBack()) return;
+      try { var ref = document.referrer ? new URL(document.referrer) : null; if (ref && ref.host === location.host && ref.href !== location.href) { location.href = ref.href; return; } } catch (e) {}
+      location.href = HOME;
+    });
+    document.body.appendChild(b); document.body.classList.add("kit-has-back");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+<!-- ===== BACK v1 END ===== -->
 </body></html>
