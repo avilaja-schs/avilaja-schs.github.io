@@ -69,7 +69,7 @@ LABS = {
   "homeostasis": dict(name="Homeostasis Lab", emo="🌡️", tags=["TEST PREP", "EN · ES · VI"],
      desc="Keep body temperature, blood sugar and water in balance, then help a salmon move between salt and fresh water."),
   "tides": dict(name="Tides and Tide Pools", emo="🌕", tags=["Real data", "TEST PREP", "EN · ES · VI"],
-     desc="Live NOAA tides for Monterey, the moon's spring and neap pattern, intertidal zones, and a tide pool trip planner."),
+     desc="Live NOAA tides, an Earth–moon–sun tide simulator for 5 places, spring and neap tides, intertidal zones, and a tide pool trip planner."),
   "kelp-forest": dict(name="Kelp Forest Lab", emo="🦦", tags=["Game", "TEST PREP", "EN · ES · VI"],
      desc="Solve the otter–urchin–kelp food web puzzle, then keep a California kelp forest alive for 20 years."),
   "ocean-acidification": dict(name="Ocean Acidification Lab", emo="🫧", tags=["Simulation", "TEST PREP", "EN · ES · VI"],
