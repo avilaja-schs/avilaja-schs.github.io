@@ -1,0 +1,5 @@
+# Test helpers (made by the test scripts; not part of the website)
+node_modules/
+classroom-screen/src/Screen.h.html
+classroom-screen/src/*.png
+!classroom-screen/src/sample.png
