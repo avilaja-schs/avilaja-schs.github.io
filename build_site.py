@@ -52,7 +52,7 @@ LABS = {
      desc="A new living thing each week, with how it is classified and why it is amazing."),
   # url = a lab that lives somewhere else (not avilaja-schs.github.io/<slug>/), e.g. a Google Apps Script game
   "ocean-battleship": dict(name="Ocean Battleship", emo="🚢", tags=["Game", "2 players", "EN · ES · VI"],
-     url="OCEAN_BATTLESHIP_URL",
+     url="https://script.google.com/a/macros/esuhsd.org/s/AKfycbw5i1YyCNziHWD1nSFCDBfGQxUfQ33AgAOtCpeeuCvJUI7rWELhuVjoy133LG7cVQJx/exec",
      desc="Hide 5 currents, oceans and seas, then take turns finding your partner's on the world map. Sign in with your school Google account."),
   "video-response": dict(name="Video Submission", emo="🎥", tags=["Turn in work"],
      desc="Record a video response and turn it in."),
