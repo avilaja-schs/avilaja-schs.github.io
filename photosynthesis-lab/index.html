@@ -1983,13 +1983,20 @@ requestAnimationFrame(drawScene);
 <script id="back-v1-js" data-home="https://avilaja-schs.github.io/">
 (function () {
   // Goes back to the page the student came from on this site; otherwise to HOME (set on the script tag).
-  var HOME = (document.currentScript && document.currentScript.getAttribute("data-home")) || "https://avilaja-schs.github.io/";
+  var me = document.currentScript, HOME = (me && me.getAttribute("data-home")) || "https://avilaja-schs.github.io/", UP = !!(me && me.getAttribute("data-up")); // data-up: class page, Back goes up to Home
+  // remember avilasci.org if the student started there, so class pages can send them back to it
+  try { var r0 = document.referrer ? new URL(document.referrer) : null; if (r0 && /(^|\.)avilasci\.org$/.test(r0.host)) sessionStorage.setItem("avs-from", r0.href); } catch (e) {}
   function start() {
     var b = document.createElement("button"); b.type = "button"; b.id = "kit-back"; b.setAttribute("aria-label", "Back");
     b.innerHTML = '<span aria-hidden="true">&#8592;</span> Back';
     b.addEventListener("click", function () {
       if (typeof window.kitBack === "function" && window.kitBack()) return;
-      try { var ref = document.referrer ? new URL(document.referrer) : null; if (ref && ref.host === location.host && ref.href !== location.href) { location.href = ref.href; return; } } catch (e) {}
+      try {
+        var ref = document.referrer ? new URL(document.referrer) : null;
+        if (!UP && ref && ref.host === location.host && ref.href !== location.href) { location.href = ref.href; return; }
+        if (ref && /(^|\.)avilasci\.org$/.test(ref.host)) { location.href = ref.href; return; }
+        var from = sessionStorage.getItem("avs-from"); if (from) { location.href = from; return; }
+      } catch (e) {}
       location.href = HOME;
     });
     document.body.appendChild(b); document.body.classList.add("kit-has-back");

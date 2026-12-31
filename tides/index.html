@@ -79,6 +79,7 @@
       try {
         var ref = document.referrer ? new URL(document.referrer) : null;
         if (ref && ref.host === location.host && /^\/(biology\/|marine-biology\/)?(index\.html)?$/.test(ref.pathname) ) { e.preventDefault(); location.href = ref.href; }
+        else if (ref && /(^|\.)avilasci\.org$/.test(ref.host)) { e.preventDefault(); location.href = ref.href; } // came from avilasci.org
       } catch (x) {}
     });
     document.getElementById("kit-edit").href = "https://github.com/avilaja-schs/" + bar.getAttribute("data-repo") + "/edit/main/index.html";
