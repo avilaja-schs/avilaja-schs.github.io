@@ -50,6 +50,10 @@ LABS = {
      desc="Read a scenario and find the independent variable, dependent variable, and the groups."),
   "bio-organims-of-the-week": dict(name="Biology Organism of the Week", emo="🦋", tags=["Weekly"],
      desc="A new living thing each week, with how it is classified and why it is amazing."),
+  # url = a lab that lives somewhere else (not avilaja-schs.github.io/<slug>/), e.g. a Google Apps Script game
+  "ocean-battleship": dict(name="Ocean Battleship", emo="🚢", tags=["Game", "2 players", "EN · ES · VI"],
+     url="OCEAN_BATTLESHIP_URL",
+     desc="Hide 5 currents, oceans and seas, then take turns finding your partner's on the world map. Sign in with your school Google account."),
   "video-response": dict(name="Video Submission", emo="🎥", tags=["Turn in work"],
      desc="Record a video response and turn it in."),
 }
@@ -70,7 +74,7 @@ SECTIONS = {
     blurb="The properties of seawater, how the ocean moves, and the life it holds.",
     units=[
       ("Water and lab skills", "Measure carefully and see what makes water special.", ["GC-practice", "G-cylinder-water-displacement-", "density", "cohesion-adhesion-simulation", "salinity"]),
-      ("Ocean systems", "Currents, gyres, and the seas they connect.", ["Oceans-Seas-and-Currents"]),
+      ("Ocean systems", "Currents, gyres, and the seas they connect.", ["Oceans-Seas-and-Currents", "ocean-battleship"]),
       ("Ocean life", "Seaweeds, algal blooms, marine food webs, and counting populations with mark and recapture.", ["seaweed-id", "HAB", "Food-webs", "sampling-methods"]),
       ("Every week", "", ["marine-organism-of-the-week", "video-response"]),
     ]),
@@ -167,20 +171,24 @@ def topbar(rel, current):
 def foot():
     return '<footer class="site-foot"><div class="wrap">Every lab works on a phone or Chromebook, no sign-in needed. Labs marked <b>TEST PREP</b> send your passing score to Mr. Avila.</div></footer>\n</body>\n</html>\n'
 
+def href(slug):
+    """Where a lab opens: its own address if it has one, else its folder on this site."""
+    return LABS[slug].get("url") or f"{BASE}{slug}/"
+
 def pic(slug, rel):
     L = LABS[slug]
     if os.path.exists(os.path.join(HERE, "thumbs", slug + ".jpg")):
         inner = f'<img src="{rel}thumbs/{slug}.jpg" alt="" loading="lazy" width="640" height="400">'
     else:
         inner = f'<span class="tile" aria-hidden="true">{L["emo"]}</span>'
-    return f'<a class="pic" href="{BASE}{slug}/" tabindex="-1" aria-hidden="true">{inner}</a>'
+    return f'<a class="pic" href="{href(slug)}" tabindex="-1" aria-hidden="true">{inner}</a>'
 
 def lab_card(slug, rel):
     L = LABS[slug]
     tags = "".join(f'<span class="tag{" prep" if t == "TEST PREP" else ""}">{e(t)}</span>' for t in L["tags"])
-    return (f'<article class="lab">{pic(slug, rel)}<div><h3><a href="{BASE}{slug}/">{L["emo"]} {e(L["name"])}</a></h3>'
+    return (f'<article class="lab">{pic(slug, rel)}<div><h3><a href="{href(slug)}">{L["emo"]} {e(L["name"])}</a></h3>'
             f'<p>{e(L["desc"])}</p><div class="tags">{tags}</div>'
-            f'<a class="open" href="{BASE}{slug}/">Open lab <span aria-hidden="true">→</span></a></div></article>')
+            f'<a class="open" href="{href(slug)}">Open lab <span aria-hidden="true">→</span></a></div></article>')
 
 def sec_vars(S):
     return f'style="--sec:{S["color"]}"'
@@ -190,7 +198,7 @@ def week_box(keys, rel, show_class):
     for k in keys:
         for slug in THIS_WEEK[k]:
             cls = f' <span class="cls">· {e(SECTIONS[k]["title"])}</span>' if show_class else ""
-            items.append(f'<li><a href="{BASE}{slug}/">{LABS[slug]["emo"]} {e(LABS[slug]["name"])}</a>{cls}</li>')
+            items.append(f'<li><a href="{href(slug)}">{LABS[slug]["emo"]} {e(LABS[slug]["name"])}</a>{cls}</li>')
     return f'<section class="week" aria-labelledby="wk"><h2 id="wk">⭐ This week</h2><div>Start here. These are the labs we are using in class right now.</div><ul>{"".join(items)}</ul></section>'
 
 DARK_FIX = "".join(
