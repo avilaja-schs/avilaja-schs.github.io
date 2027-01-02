@@ -21,7 +21,7 @@
     getScreenData: () => (load(), { today, classes: db.classes, boards: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('class:')).map(([k, v]) => [k.slice(6), v])),
       templates: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('tpl:')).map(([k, v]) => [k.slice(4), v])), settings: db.items.settings || null,
       decks: Object.fromEntries(Object.entries(db.items).filter(([k]) => k.startsWith('deck:')).map(([k, v]) => [k.slice(5), v])),
-      groups: db.groups, version: 4, appUrl: '' }),
+      groups: db.groups, version: 4, appUrl: location.protocol === 'file:' ? '' : location.origin + location.pathname }),
     saveScreenItem: (k, j) => { if (j.length > 400000) throw new Error('too big'); db.items[k] = j; persist(); return true; },
     deleteScreenItem: (k) => { delete db.items[k]; persist(); return true; },
     saveScreenPic: (d) => { const id = 'p' + Object.keys(db.pics).length + Date.now(); db.pics[id] = d; persist(); return id; },
@@ -61,7 +61,9 @@
       }, 25);
     } });
   }
-  window.google = { script: { get run() { return runner(null, null); } } };
+  window.google = { script: { get run() { return runner(null, null); },
+    // like Apps Script: tells the page the ?parameters of its address
+    url: { getLocation(cb) { const q = {}; new URLSearchParams(location.search).forEach((v, k) => (q[k] = v)); setTimeout(() => cb({ parameter: q, hash: location.hash.slice(1) }), 0); } } } };
 })();
 
 // Preview note on the Home page
@@ -958,6 +960,8 @@ function fixBoard(b) {
   b.page = clamp(b.page | 0, 0, b.pages.length - 1);
   return b;
 }
+/** Copies of a screen (duplicate, template) must not share a screen id: keep the first, the others get a new one when needed. */
+function dedupePids() { const seen = new Set(); Object.values(state.decks).forEach((d) => d.pages.forEach((p) => { if (p.pid && seen.has(p.pid)) delete p.pid; else if (p.pid) seen.add(p.pid); })); Object.values(state.templates).forEach((t) => delete t.pid); }
 const newId = (c) => c + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 /** Decks keep the order you drag them into (deck.order: smaller = higher up). */
 const topOrder = () => Object.values(state.decks).reduce((m, d) => Math.min(m, d.order == null ? 0 : d.order), 0);
@@ -1009,7 +1013,9 @@ async function load() {
     state.loaded = true;
     state.folder = store.get('folder', '');
     if (state.folder && !folderName(state.folder)) state.folder = '';
+    dedupePids();
     showHome();
+    try { google.script.url.getLocation((loc) => openFromLink((loc && loc.parameter) || {})); } catch (e) {}
   } catch (err) {
     // Couldn't reach the Sheet (often a short internet hiccup). Nothing is saved until it loads
     // (see queueSave), so your screens and settings can't be overwritten. Try again by itself.
@@ -1104,6 +1110,39 @@ function openDeck(id, screen) {
   renderBoard();
   saveBoard();
   refreshGroups(true);
+}
+// ---------- Direct links to a deck or one screen ----------
+// A link looks like  <web app address>?page=screen&deck=<deck id>&screen=<screen id>
+// It uses hidden ids, so renaming a deck or moving the screen keeps the link working.
+function pidOf(p, d) { if (!p.pid) { p.pid = newId('s'); queueSave('deck:' + d.id); } return p.pid; }
+function deckLink(d, p) {
+  if (!state.appUrl) return '';
+  return state.appUrl + (state.appUrl.indexOf('?') < 0 ? '?' : '&') + 'page=screen&deck=' + encodeURIComponent(d.id) + (p ? '&screen=' + encodeURIComponent(pidOf(p, d)) : '');
+}
+/** Copies a link. If the browser blocks copying, shows the link in a box to copy by hand. */
+function copyLink(url, what, anchor) {
+  if (!url) { toast('No web app address yet. Open the Classroom Screen from your web app link first.', true); return; }
+  const shown = () => openPop(anchor, (pop) => {
+    pop.appendChild(el('h3', {}, '🔗 Link to ' + esc(what)));
+    const box = el('input', { type: 'text', readonly: 'readonly', value: url, 'aria-label': 'Link' }); box.style.width = '100%';
+    pop.appendChild(box); pop.appendChild(el('p', { class: 'hint' }, 'Press Ctrl+C to copy it. Then paste it on your teacher page, in a bookmark, or anywhere.'));
+    setTimeout(() => { box.focus(); box.select(); }, 30);
+  });
+  const done = () => { closePop(); toast('🔗 Link copied: ' + what + '. Paste it anywhere (Ctrl+V).'); };
+  const old = () => { const t = el('textarea', {}); t.value = url; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); ok ? done() : shown(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, old); else old();
+}
+/** When the page opens from a direct link, go straight to that deck and screen. */
+function openFromLink(params) {
+  const deckId = params.deck, pid = params.screen, num = parseInt(params.s, 10);
+  if (!deckId && !pid) return;
+  if (pid) {                                   // the screen may have been moved to another deck: look everywhere
+    for (const d of Object.values(state.decks)) { const i = d.pages.findIndex((p) => p.pid === pid); if (i >= 0) { openDeck(d.id, i); return; } }
+  }
+  const d = state.decks[deckId];
+  if (!d) { toast('That deck was deleted, so the link could not open it. Here are your decks.', true); return; }
+  openDeck(d.id, num > 0 ? num - 1 : (pid ? 0 : null));
+  if (pid) toast('That screen was deleted, so the deck opened at screen 1.', true);
 }
 function ago(t) {
   if (!t) return '';
@@ -1284,7 +1323,7 @@ function deckMenu(id, anchor) {
     const row2 = el('div', { class: 'row' }); row2.style.marginTop = '.6rem';
     const copy = el('button', { class: 'small-btn' }, '⧉ Make a copy');
     copy.onclick = () => {
-      const pages = clone(d.pages); pages.forEach((p) => p.widgets.forEach((w) => (w.id = uid())));
+      const pages = clone(d.pages); pages.forEach((p) => { delete p.pid; p.widgets.forEach((w) => (w.id = uid())); });
       makeDeck(d.name + ' (copy)', d.folder, pages); closePop(); renderHome();
     };
     const del = el('button', { class: 'small-btn' }, '🗑 Delete deck');
@@ -1295,7 +1334,10 @@ function deckMenu(id, anchor) {
       call('deleteScreenItem', 'deck:' + id).catch(() => toast('Couldn\'t delete it from your Sheet.', true));
       closePop(); renderHome(); toast('Deck deleted.');
     };
-    row2.append(copy, del);
+    const link = el('button', { class: 'small-btn' }, '🔗 Copy link');
+    link.title = 'A link that opens this deck (screen 1)';
+    link.onclick = () => copyLink(deckLink(d), 'deck "' + d.name + '"', anchor);
+    row2.append(link, copy, del);
     pop.appendChild(row2);
   });
 }
@@ -1482,7 +1524,7 @@ $('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
   if (store.get(COPY_KEY, null)) item('📋 Paste ' + ((TYPES[store.get(COPY_KEY).type] || {}).title || 'widget') + ' (Ctrl+V)', () => { closePop(); pasteWidget(); });
   item('⧉ Duplicate this screen', () => {
     const b = board(), copy = clone(page());
-    copy.widgets.forEach((w) => (w.id = uid()));
+    copy.widgets.forEach((w) => (w.id = uid())); delete copy.pid;
     if (copy.name) copy.name += ' (copy)';
     b.pages.splice(b.page + 1, 0, copy);
     closePop(); goPage(b.page + 1);
@@ -1500,6 +1542,8 @@ $('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
     });
     p2.appendChild(list);
   }));
+  item('🔗 Copy link to this screen', () => { const d = board(), p = page(); copyLink(deckLink(d, p), (p.name || d.name + ' screen ' + (d.page + 1)), $('menuBtn')); });
+  item('🔗 Copy link to this deck', () => copyLink(deckLink(board()), 'deck "' + board().name + '"', $('menuBtn')));
   item('🏷 Name this screen', () => openPop($('menuBtn'), (p2) => {
     p2.appendChild(el('h3', {}, 'Name this screen'));
     nameForm(p2, 'Screen name (e.g. Lab roles)', page().name, (v) => { page().name = v; $('screenName').textContent = v !== board().name ? v : ''; saveBoard(); closePop(); toast('Named "' + v + '".'); });
@@ -1508,7 +1552,7 @@ $('menuBtn').onclick = (e) => openPop(e.currentTarget, (pop) => {
     p2.appendChild(el('h3', {}, 'Save as a template'));
     p2.appendChild(el('p', { class: 'hint' }, 'It shows on the Home page under "Create something new".'));
     nameForm(p2, 'Template name (e.g. Lab day)', page().name, (v) => {
-      state.templates[v] = clone(page()); state.templates[v].name = v; queueSave('tpl:' + v, true);
+      state.templates[v] = clone(page()); state.templates[v].name = v; delete state.templates[v].pid; queueSave('tpl:' + v, true);
       closePop(); toast('Saved template "' + v + '".');
     });
   }));

@@ -62,5 +62,7 @@
       }, 25);
     } });
   }
-  window.google = { script: { get run() { return runner(null, null); } } };
+  window.google = { script: { get run() { return runner(null, null); },
+    // like Apps Script: tells the page the ?parameters of its address
+    url: { getLocation(cb) { const q = {}; new URLSearchParams(location.search).forEach((v, k) => (q[k] = v)); setTimeout(() => cb({ parameter: q, hash: location.hash.slice(1) }), 0); } } } };
 })();
